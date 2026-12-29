@@ -1,0 +1,134 @@
+/// Tests of `schema`: the types of each island, the format of the data file, and what it refuses.
+/// What a line of its text looks like stands in `seam_schema` only.
+namespace darq_twin
+
+priv const LEVELS: str = "Empty, Half, Full"
+priv const NO_YES: str = "false, true"
+priv fn kettle_and_lamp() -> Vec<Island> { [an_island(Sample { types: .Kettle, file: "/kettle.json" }), an_island(Sample { types: .Lamp, file: "/lamp.json" })] }
+/// What `schema` says about these islands, without any data file. If it refuses them, the test fails with the reason.
+priv fn schema_of(islands: Vec<Island>) -> ToldSchema needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let r = asked(islands, [], ["schema"])?
+    assert r.err == ""
+    assert r.code == 0
+    seam_schema(r.out)
+}
+priv fn lines(all: Vec<str>) -> str { std.text.join(all, "\n") }
+
+// ---------- The types
+
+test "schema shows each island under its data file, with every fact, note, step, form and part and all their values" {
+    let told = schema_of(kettle_and_lamp())?
+    assert lines([t.file.clone() for t in told.islands]) == "/kettle.json\n/lamp.json"
+    let (k, l) = (told.islands[0].clone(), told.islands[1].clone())
+    assert lines(k.facts) == "level: $LEVELS\nhot: $NO_YES\nshown: $LEVELS"
+    assert lines(k.notes) == "was_hot: $NO_YES"
+    assert lines(k.steps) == "SomebodyFills\nSomebodyPours\nKettleHeats\nKettleShows"
+    // The first form is silence, and nothing else says that a step can be silent.
+    assert lines(k.forms) == "Nothing\nHeats(level: $LEVELS)\nShows(level: $LEVELS; hot: $NO_YES)"
+    assert lines(l.facts) == "on: $NO_YES\nlit: $NO_YES\ncolor: White, Red"
+    assert lines(l.notes) == "was_lit: $NO_YES"
+    assert lines(l.steps) == "SomebodyPresses\nSomebodyTurns\nLampLights\nLampGoesDark"
+    assert lines(l.forms) == "Nothing\nLights(color: White, Red)\nDark"
+}
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum FourLevels { Empty, Half, Full, Over }
+/// The kettle, with one more value in the type of one fact.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct TallKettle { pub level: FourLevels = .Empty, pub hot: bool = false, pub shown: Level = .Empty }
+
+test "a new value in the type of a fact is in the schema, and nothing else changes" {
+    let before = schema_of([an_island(Sample { types: .Kettle, file: "/kettle.json" })])?
+    let after = schema_of([island<TallKettle, KettleNotes, KettleStep, KettleSays>(TallKettle {}, KettleNotes {}, "/kettle.json")])?
+    assert before.islands.len() == 1 && after.islands.len() == 1
+    assert lines(before.islands[0].facts) == "level: $LEVELS\nhot: $NO_YES\nshown: $LEVELS"
+    assert lines(after.islands[0].facts) == "level: $LEVELS, Over\nhot: $NO_YES\nshown: $LEVELS"
+    assert lines(after.islands[0].notes) == lines(before.islands[0].notes)
+    assert lines(after.islands[0].forms) == lines(before.islands[0].forms)
+}
+
+// ---------- The format
+
+/// Every key of the data file, read from the types that `explore` reads the file with.
+priv fn keys_of(schema: std.json.Value, at: str) -> Vec<str> {
+    let needed: Vec<str> = [k.as_str() ?? "" for k in items_of(schema.get("required") ?? .Null)]
+    let found: Vec<str> = []
+    for (key, field) in pairs(schema.get("properties") ?? .Null) {
+        let words: Vec<str> = [w.as_str() ?? "" for w in items_of(field.get("enum") ?? .Null)]
+        found.push("$at$key${if needed.contains(key) { "" } else { "?" }}${if words.is_empty() { "" } else { ": ${std.text.join(words, ", ")}" }}")
+        found.append_cloned(keys_of(field, "$at$key."))
+        found.append_cloned(keys_of(field.get("items") ?? .Null, "$at$key[]."))
+    }
+    found
+}
+test "schema shows every key that explore takes, if it can be left out, and the words that fit" {
+    let told = schema_of(kettle_and_lamp())?
+    let right = keys_of(std.JsonSchema.json_schema<Data>(), "")
+    // The comparison below says nothing if this list is empty.
+    assert right.contains("flows[].entries[].status?") && right.contains("steps[].by: Product, Others")
+    told.keys.sort()
+    right.sort()
+    assert lines(told.keys) == lines(right)
+}
+test "schema says how a condition and a new value are written, and what only the notes have" {
+    let told = schema_of(kettle_and_lamp())?
+    assert lines(told.condition) == "value\nlist\nas\nnot"
+    assert lines(told.new_value) == "value\nas\nafter\nsaid only in the notes"
+}
+
+/// The text behind this key.
+priv fn text_of(told: ToldSchema, key: str) -> str { told.texts.find({ t => t.0 == key }).map_or("no key $key", { move t => t.1.clone() }) }
+test "schema says how a response is written, what the notes write in another way, and what n is" {
+    let told = schema_of(kettle_and_lamp())?
+    assert lines(told.response) == "form\nform with new values\nform with conditions only in the notes"
+    for key in ["others[].n", "flows[].entries[].n"] { assert text_of(told, key).contains("from 1 on") }
+}
+test "schema says that all entries that fit are put together, and that a place without an entry is a hole" {
+    let told = schema_of(kettle_and_lamp())?
+    // An entry without a response doesn't say that the step is silent, and one without a next status doesn't say that every fact stays.
+    for key in ["flows[].entries[].response?", "flows[].entries[].next?"] { assert text_of(told, key).contains("no entry that fits") }
+    let out = asked(kettle_and_lamp(), [], ["schema"])?.out
+    assert out.contains("put together") && out.contains("is a hole")
+    // At the end of a type, two entries disagree if only one of them asks for the next value. If they don't disagree, the step can't happen there.
+    assert out.contains("the value after the last one differs from every value")
+    assert out.contains("value after the last one, the step can't happen there")
+    // Silence without a next status says something about the facts too, and a line of the notes isn't checked against the forms of its step.
+    assert text_of(told, "flows[].entries").contains("with the first form")
+    assert text_of(told, "steps[].answers?").contains("An entry or a case with another form")
+}
+
+// ---------- No data file
+
+test "schema says the same without a data file, with one that doesn't fit, and with a right one" {
+    let without = asked(kettle_and_lamp(), [], ["schema"])?
+    assert without.code == 0
+    let wrong = asked(kettle_and_lamp(), [("/kettle.json", "level: Empty"), ("/lamp.json", "{\"island\": \"\", \"speed\": 3}")], ["schema"])?
+    assert wrong.code == 0 && wrong.out == without.out
+    let right = asked(kettle_and_lamp(), [("/kettle.json", file_of(kettle())), ("/lamp.json", file_of(lamp()))], ["schema"])?
+    assert right.code == 0 && right.out == without.out
+}
+
+// ---------- What it refuses
+
+test "types that the walk can't take are refused, and every one of both islands is named" {
+    let islands: Vec<Island> = [
+        island<NumberFact, NumberNote, KettleStep, KettleSays>(NumberFact {}, NumberNote {}, "/kettle.json"),
+        an_island(Sample { types: .TextPart, file: "/second.json" }),
+    ]
+    let r = asked(islands, [], ["schema"])?
+    assert not_refused_for(r, [["\"degrees\""], ["\"how_often\""], ["\"words\""]]) == ""
+    // Files that don't fit add nothing, because nobody reads them.
+    assert asked(islands, [("/kettle.json", "{}"), ("/second.json", "{}")], ["schema"])?.err == r.err
+}
+test "schema on a twin without an island is refused, and the reason is the island" {
+    let r = asked([], [], ["schema"])?
+    assert r.code == 2
+    assert r.err.contains("no island")
+}
+test "schema takes no other word" {
+    assert asked(kettle_and_lamp(), [], ["schema"])?.code == 0
+    let r = asked(kettle_and_lamp(), [], ["schema", "kettle"])?
+    assert r.code == 2
+    assert r.err.contains("schema kettle")
+}

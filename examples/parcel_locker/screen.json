@@ -1,0 +1,16 @@
+{
+  "island": "screen",
+  "steps": [
+    {"name": "ScreenGreets", "by": "Product", "answers": ["Greets"], "source": {"doc": "locker.md", "number": "Use", "line": 6}}
+  ],
+  "flows": [],
+  "notes": [
+    {"steps": ["ScreenGreets"], "response": {"Greets": {"friendly": false}}, "next": {"rude": true}, "source": {"doc": "locker.md", "number": "P3", "line": 22}}
+  ],
+  "promises": [
+    {"promise": "P3", "when": "Always", "never": {"rude": true}, "source": {"doc": "locker.md", "number": "P3", "line": 22}}
+  ],
+  "cases": [
+    {"criterion": "AC4", "promises": ["P3"], "step": "ScreenGreets", "response": {"Greets": {"friendly": true}}, "source": {"doc": "locker.md", "number": "AC4", "line": 17}}
+  ]
+}

@@ -1,0 +1,172 @@
+/// Tests of the notes: when a line of the notes writes, what it writes, and what the walk does with it.
+/// Nobody sees a note from outside. So a promise forbids it, and its shortest way tells when the note was written first.
+namespace darq_twin
+
+/// The shortest way on which the kettle breaks a promise that forbids this, with these lines of the notes. If nothing breaks: the word of the island.
+priv fn first_break(notes: Vec<str>, forbidden: str) -> str needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let t = told_of(.Logged, kettle_with(notes, [never("P1", forbidden, 30)]))?
+    if t.breaks.is_empty() { t.word.clone() } else { breaks_at(t, promise_at("P1", 1, 30)) }
+}
+priv const NOTED: str = "{'noted': true}"
+
+// ---------- When a line writes
+
+test "a line of the notes writes when its step, its status and the response fit, and only then" {
+    let lines: Vec<(str, str, str)> = [
+        // One step with one form. At the start the kettle shows nothing, so the first time is after a fill.
+        ("KettleShows", "'response': {'Shows': {}}", "SomebodyFills · KettleShows"),
+        // A part of the response.
+        ("KettleShows", "'response': {'Shows': {'level': 'Full'}}", "SomebodyFills · SomebodyFills · KettleShows"),
+        ("KettleShows", "'response': {'Shows': {'level': {'not': ['Empty', 'Half']}}}", "SomebodyFills · SomebodyFills · KettleShows"),
+        // A part that is the same as a note. Nobody writes this note here, so it stays empty.
+        ("KettleShows", "'response': {'Shows': {'level': {'as': 'told'}}}", "SomebodyFills · KettleShows · SomebodyPours · KettleShows"),
+        // A status, alone and with a response.
+        ("KettleHeats", "'status': {'level': 'Full'}", "SomebodyFills · SomebodyFills · KettleHeats"),
+        ("KettleShows", "'status': {'hot': true}, 'response': {'Shows': {}}", "SomebodyFills · KettleHeats · KettleShows"),
+        // The status and the response both have to fit.
+        ("KettleShows", "'status': {'level': 'Half'}, 'response': {'Shows': {'level': 'Full'}}", "UNSURE"),
+        ("KettleHeats", "'response': {'Shows': {}}", "UNSURE"),
+    ]
+    for (step, fits, way) in lines { assert first_break([a_note([step.clone()], fits, NOTED, 20)], NOTED)? == way }
+}
+test "a line also writes at a step of others, and at a step where nothing happens" {
+    assert first_break([a_note(["SomebodyPours"], "'status': {'hot': true}", NOTED, 20)], NOTED)? == "SomebodyFills · KettleHeats · SomebodyPours"
+    // An empty kettle doesn't heat: AC1 says that nothing happens.
+    assert first_break([a_note(["KettleHeats"], "", NOTED, 20)], NOTED)? == "KettleHeats"
+    assert first_break([a_note(["KettleShows"], "'status': {'level': 'Half'}, 'response': 'Nothing'", NOTED, 20)], NOTED)? == "SomebodyFills · KettleShows · KettleShows"
+}
+test "a line can watch more than one step, and a line without steps watches every step" {
+    let half = "'status': {'level': 'Half', 'hot': false, 'shown': 'Empty'}"
+    // Each step changes one thing in a half kettle, so the promise tells which step wrote the note.
+    let steps: Vec<(str, str)> = [("SomebodyFills", "'level': 'Full'"), ("SomebodyPours", "'level': 'Empty'"), ("KettleHeats", "'hot': true"), ("KettleShows", "'shown': 'Half', 'level': 'Half'")]
+    for (step, after) in steps {
+        let forbidden = "{'noted': true, $after}"
+        assert first_break([a_note([], half, NOTED, 20)], forbidden)? == "SomebodyFills · $step"
+        assert first_break([a_note(["SomebodyFills", "SomebodyPours", "KettleHeats", "KettleShows"], half, NOTED, 20)], forbidden)? == "SomebodyFills · $step"
+    }
+    // Two of the four: the fill is not one of them.
+    assert first_break([a_note(["SomebodyPours", "KettleHeats"], half, NOTED, 20)], "{'noted': true, 'hot': true}")? == "SomebodyFills · KettleHeats"
+    assert first_break([a_note(["SomebodyPours", "KettleHeats"], half, NOTED, 20)], "{'noted': true, 'level': 'Full', 'hot': false, 'shown': 'Empty'}")? == "SomebodyFills · SomebodyPours · SomebodyFills · SomebodyFills"
+}
+
+// ---------- What a line reads and writes
+
+test "all lines that fit a step read the notes from before it" {
+    // The second line needs the note of the first one, so it writes when the kettle heats for the second time.
+    let first = a_note(["KettleHeats"], "'response': {'Heats': {}}", NOTED, 20)
+    let second = a_note(["KettleHeats"], "'status': {'noted': true}, 'response': {'Heats': {}}", "{'told': 'Full'}", 21)
+    let orders: Vec<Vec<str>> = [[first.clone(), second.clone()], [second, first]]
+    for notes in orders { assert first_break(notes, "{'told': 'Full'}")? == "SomebodyFills · KettleHeats · SomebodyPours · SomebodyFills · KettleHeats" }
+}
+test "a line reads a fact from before the step that changes it" {
+    assert first_break([a_note(["SomebodyFills"], "'status': {'level': 'Half'}", NOTED, 20)], NOTED)? == "SomebodyFills · SomebodyFills"
+    assert first_break([a_note(["SomebodyFills"], "", "{'told': {'as': 'level'}}", 20)], "{'told': 'Half'}")? == "SomebodyFills · SomebodyFills"
+}
+test "a line writes a value, a part of the response, a fact, or the value after a note" {
+    let shows = "'response': {'Shows': {}}"
+    assert first_break([a_note(["KettleShows"], shows, "{'told': 'Half'}", 20)], "{'told': 'Half'}")? == "SomebodyFills · KettleShows"
+    assert first_break([a_note(["KettleShows"], shows, "{'told': {'said': 'level'}}", 20)], "{'told': 'Full'}")? == "SomebodyFills · SomebodyFills · KettleShows"
+    assert first_break([a_note(["KettleHeats"], "", "{'told': {'as': 'level'}}", 20)], "{'told': 'Full'}")? == "SomebodyFills · SomebodyFills · KettleHeats"
+    let count = a_note(["SomebodyPours"], "'status': {'hot': true}", "{'times': {'after': 'times'}}", 20)
+    assert first_break([count.clone()], "{'times': 'Once'}")? == "SomebodyFills · KettleHeats · SomebodyPours"
+    assert first_break([count], "{'times': 'Often'}")? == "SomebodyFills · KettleHeats · SomebodyPours · SomebodyFills · KettleHeats · SomebodyPours"
+}
+test "a line sees the response as the entries join it" {
+    // AC2 gives the level, and AC3 says that the kettle is hot.
+    assert first_break([a_note(["KettleShows"], "'response': {'Shows': {'level': 'Half', 'hot': true}}", NOTED, 20)], NOTED)? == "SomebodyFills · KettleHeats · KettleShows"
+    // In a cold kettle no entry gives this part, so it has the first value of its type.
+    assert first_break([a_note(["KettleShows"], "'response': {'Shows': {'hot': false}}", NOTED, 20)], NOTED)? == "SomebodyFills · KettleShows"
+    let said = a_note(["KettleShows"], "'response': {'Shows': {}}", "{'noted': {'said': 'hot'}}", 21)
+    assert first_break([a_note(["SomebodyFills"], "", NOTED, 20), said], "{'noted': false, 'shown': 'Half'}")? == "SomebodyFills · KettleShows"
+}
+
+// ---------- The notes and the walk
+
+test "two situations with the same facts and other notes are two situations" {
+    // The note says that the kettle was hot once. Without it there are 15 situations, and 9 of them are cold.
+    let heats = a_note(["KettleHeats"], "'response': {'Heats': {}}", NOTED, 20)
+    let t = told_of(.Logged, kettle_with([heats.clone()], []))?
+    assert t.word == "UNSURE"
+    assert counts(t) == [24, 9]
+    // The facts are those of the first fill.
+    assert first_break([heats], "{'noted': true, 'level': 'Half', 'hot': false}")? == "SomebodyFills · KettleHeats · SomebodyPours · SomebodyFills"
+}
+test "a note stays at its last value, and its step still happens" {
+    let d = kettle()
+    d.others[1] = an_entry(2, "SomebodyPours", "'next': {'level': 'Empty'}", kettle_md("Use", 4))
+    d.flows = [DraftFlow { criterion: "AC1", entries: [an_entry(1, "KettleHeats", "", kettle_md("AC1", 10)), an_entry(2, "KettleShows", "", kettle_md("AC1", 11))] }]
+    d.notes = [a_note(["SomebodyPours"], "", "{'times': {'after': 'times'}}", 20)]
+    // 3 levels, each with 3 values of the note. Only the full kettle is cut, because nobody can fill it.
+    let t = told_of(.Logged, d)?
+    assert t.word == "UNSURE"
+    // Nobody counts a third time, so the note is a reason.
+    assert t.whys.contains(.StopsNote) && t.stops == [note_at(1, 20)]
+    assert counts(t) == [9, 3]
+    // The third time, the note is at its end already, and there it stays.
+    d.notes.push(a_note(["SomebodyPours"], "'status': {'times': 'Often'}", NOTED, 21))
+    d.promises = [never("P1", "{'noted': true, 'times': 'Often'}", 30)]
+    assert breaks_at(told_of(.Logged, d)?, promise_at("P1", 1, 30)) == "SomebodyPours · SomebodyPours · SomebodyPours"
+}
+
+// ---------- Lines that disagree
+
+priv fn heats_and_writes(what: str, line: u64) -> str { a_note(["KettleHeats"], "'response': {'Heats': {}}", what, line) }
+
+test "two lines that write different values into one note disagree, and both are shown" {
+    let r = explored([(.Logged, kettle_with([heats_and_writes("{'told': 'Half'}", 20), heats_and_writes("{'told': 'Full'}", 21)], []))])?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["DISAGREE"]
+    assert r.told[0].clashes.len() == 1
+    assert r.told[0].clashes[0].kind == "note"
+    assert shows(r.told[0], note_at(1, 20), note_at(2, 21), "told")
+}
+test "the first and the last of three lines disagree" {
+    let t = told_of(.Logged, kettle_with([a_note(["KettleHeats"], "", "{'told': 'Half'}", 20), a_note(["KettleHeats"], "", "{'noted': true}", 21), a_note(["KettleHeats"], "", "{'told': 'Full'}", 22)], []))?
+    assert t.word == "DISAGREE"
+    assert shows(t, note_at(1, 20), note_at(3, 22), "told")
+}
+test "two lines that disagree at two steps are shown for each of the two" {
+    let half = "'status': {'level': 'Half', 'hot': false, 'shown': 'Empty'}"
+    let two: Vec<str> = [a_note(["KettleHeats", "KettleShows"], half, "{'told': 'Half'}", 20), a_note(["KettleHeats", "KettleShows"], half, "{'told': 'Full'}", 21)]
+    let r = explored([(.Logged, kettle_with(two, []))])?
+    assert [t.word.clone() for t in r.told] == ["DISAGREE"]
+    assert r.told[0].clashes.len() == 2
+    for step in ["KettleHeats", "KettleShows"] { assert r.out.contains("$step: two lines of the notes") }
+}
+test "two lines that write the same value into one note don't disagree" {
+    let t = told_of(.Logged, kettle_with([heats_and_writes("{'told': {'said': 'level'}}", 20), heats_and_writes("{'told': {'as': 'level'}}", 21)], []))?
+    assert t.word == "UNSURE"
+    assert t.clashes.is_empty()
+}
+test "a line that writes what the note has already, a part of the response or a fact disagrees with another value, and only with another one" {
+    // A half kettle heats, and the response and the fact both say half. The lines fit only while the note is empty, so a later step can't show what this one missed.
+    let half = "'status': {'level': 'Half', 'told': 'Empty'}, 'response': {'Heats': {}}"
+    let writes: Vec<(str, str)> = [("'Empty'", "'Empty'"), ("{'said': 'level'}", "'Half'"), ("{'as': 'level'}", "'Half'")]
+    for (write, same) in writes {
+        let pairs: Vec<(str, str, str)> = [(write.clone(), "'Full'", "DISAGREE"), ("'Full'", write.clone(), "DISAGREE"), (write.clone(), same.clone(), "UNSURE"), (same.clone(), write.clone(), "UNSURE")]
+        for (one, other, word) in pairs {
+            let t = told_of(.Logged, kettle_with([a_note(["KettleHeats"], half, "{'told': $one}", 20), a_note(["KettleHeats"], half, "{'told': $other}", 21)], []))?
+            assert "$one and $other: ${t.word}" == "$one and $other: $word"
+            assert shows(t, note_at(1, 20), note_at(2, 21), "told") == (word == "DISAGREE")
+        }
+    }
+}
+test "a line that writes the value after the one of the note disagrees with another value, and only with another one" {
+    // The note is empty before the step, so the value after it is half. The lines fit only this once.
+    let once = "'status': {'level': 'Half', 'told': 'Empty'}, 'response': {'Heats': {}}"
+    for (one, other, word) in [("{'after': 'told'}", "'Full'", "DISAGREE"), ("'Full'", "{'after': 'told'}", "DISAGREE"), ("{'after': 'told'}", "'Half'", "UNSURE")] {
+        let t = told_of(.Logged, kettle_with([a_note(["KettleHeats"], once, "{'told': $one}", 20), a_note(["KettleHeats"], once, "{'told': $other}", 21)], []))?
+        assert "$one and $other: ${t.word}" == "$one and $other: $word"
+        assert shows(t, note_at(1, 20), note_at(2, 21), "told") == (word == "DISAGREE")
+    }
+}
+test "behind a step where two lines of the notes disagree the walk doesn't go on, and the other steps are still tried" {
+    let hot = never("P1", "{'hot': true}", 30)
+    let first = heats_and_writes("{'told': 'Half'}", 20)
+    assert breaks_at(told_of(.Logged, kettle_with([first.clone()], [hot.clone()]))?, promise_at("P1", 1, 30)) == "SomebodyFills · KettleHeats"
+    // Now the kettle never gets hot. The 9 cold situations are left.
+    let t = told_of(.Logged, kettle_with([first, heats_and_writes("{'told': 'Full'}", 21)], [hot]))?
+    assert t.word == "DISAGREE"
+    assert t.breaks.is_empty()
+    assert counts(t) == [9, 3]
+}

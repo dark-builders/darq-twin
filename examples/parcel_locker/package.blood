@@ -1,0 +1,8 @@
+/// An example to learn from: a small twin with two islands, and the product of one of them only answers. Its plan is `locker.md`.
+Package {
+    name: "parcel_locker"
+    version: "0.1.0"
+    entry: "parcel_locker.main"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "darq_twin", source: .Path { path: "../.." }, caps: [.Fs, .Stdio] }]
+}

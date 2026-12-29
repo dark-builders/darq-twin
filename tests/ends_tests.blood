@@ -1,0 +1,297 @@
+/// Tests of the lines that say "in the end": what an end is, what is none, and what the result says if the walk reaches no end.
+namespace darq_twin
+
+/// The kettle, and it shows its level only while it is hot. So a full kettle that nobody touches heats first, then shows, and then has no work left.
+priv fn shows_while_hot(promises: Vec<str>) -> Draft {
+    let d = kettle_with([], promises)
+    d.flows[2].entries = [
+        an_entry(1, "KettleShows", "'status': {'shown': {'not': {'as': 'level'}}, 'hot': true}, 'response': {'Shows': {'level': {'as': 'level'}}}, 'next': {'shown': {'as': 'level'}}", kettle_md("AC2", 13)),
+        an_entry(2, "KettleShows", "'status': {'shown': {'as': 'level'}}", kettle_md("AC2", 14)),
+        an_entry(3, "KettleShows", "'status': {'shown': {'not': {'as': 'level'}}, 'hot': false}", kettle_md("AC2", 17)),
+    ]
+    d
+}
+priv const HOT_END: str = "SomebodyFills · KettleHeats · KettleShows"
+priv const HOT: str = "{'hot': true}"
+
+// ---------- What an end is
+
+test "a line about the end breaks where the product has no work left, with the shortest way" {
+    // After two steps the kettle is hot too, but it still has to show its level. Pouring it out and starting again gets to the same end, three steps later.
+    let r = explored([(.Logged, shows_while_hot([in_the_end("P1", HOT, 30)]))])?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["BREAKS"]
+    assert r.told[0].breaks == [ToldBreak { line: promise_at("P1", 1, 30), way: .Some(["SomebodyFills", "KettleHeats", "KettleShows"]), cases: [] }]
+    // Not only the nearest end counts. The start is an end too, and this one is far away.
+    let full = told_of(.Logged, shows_while_hot([in_the_end("P1", "{'hot': true, 'level': 'Full'}", 30)]))?
+    assert breaks_at(full, promise_at("P1", 1, 30)) == "SomebodyFills · SomebodyFills · KettleHeats · KettleShows"
+}
+test "a start where the product has no work is an end, and a line about the end breaks there without a step" {
+    let t = told_of(.Logged, kettle_with([], [in_the_end("P1", "{'level': 'Empty'}", 30)]))?
+    assert t.word == "BREAKS"
+    assert breaks_at(t, promise_at("P1", 1, 30)) == "the start"
+}
+test "a step of the product that gives a response, and a line that writes a note, are no work" {
+    // In a hot kettle, heating gives a response each time, and the first one writes the note. No fact changes.
+    let d = shows_while_hot([in_the_end("P1", "{'hot': true, 'noted': false}", 30)])
+    d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'status': {'hot': true}, 'response': {'Heats': {}}", kettle_md("AC1", 11))
+    d.notes = [a_note(["KettleHeats"], "'status': {'hot': true}", "{'noted': true}", 20)]
+    let t = told_of(.Logged, d)?
+    assert t.word == "BREAKS"
+    assert breaks_at(t, promise_at("P1", 1, 30)) == HOT_END
+}
+test "a step that gives a fact the value that it has already is no work" {
+    // The kettle shows its level again and again, and only the first time something changes.
+    let d = kettle_with([], [in_the_end("P1", "{'hot': true, 'level': 'Half'}", 30)])
+    d.flows[2].entries = [an_entry(1, "KettleShows", "'response': {'Shows': {'level': {'as': 'level'}}}, 'next': {'shown': {'as': 'level'}}", kettle_md("AC2", 13))]
+    let t = told_of(.Logged, d)?
+    assert t.word == "BREAKS"
+    assert breaks_at(t, promise_at("P1", 1, 30)).split(" · ").len() == 3
+    // Showing the same level again is no circle either. In an end, a half kettle is hot. Nothing here needs AC3.
+    d.promises = [in_the_end("P1", "{'hot': false, 'level': 'Half'}", 30)]
+    d.flows = [d.flows[0].clone(), d.flows[1].clone(), d.flows[2].clone()]
+    assert not_right(told_of(.Logged, d)?) == ""
+}
+test "a line about the end and a line that says always: both break in an end, and only the second one where the product still has work" {
+    let work = "{'level': 'Half', 'hot': false, 'shown': 'Empty'}"
+    let first = told_of(.Logged, shows_while_hot([in_the_end("P1", work, 30), never("P2", work, 31)]))?
+    assert [b.line.clone() for b in first.breaks] == [promise_at("P2", 2, 31)]
+    let end = "{'level': 'Half', 'hot': true, 'shown': 'Half'}"
+    let second = told_of(.Logged, shows_while_hot([in_the_end("P1", end, 30), never("P2", end, 31)]))?
+    assert [b.line.clone() for b in second.breaks] == [promise_at("P1", 1, 30), promise_at("P2", 2, 31)]
+    for b in second.breaks { assert breaks_at(second, b.line) == HOT_END }
+}
+test "the step of a case takes no end away" {
+    let d = kettle_with_cases()
+    d.flows[2].entries = shows_while_hot([]).flows[2].entries.clone()
+    d.promises[1] = in_the_end("P2", HOT, 31)
+    let t = told_of(.Cased, d)?
+    assert t.word == "BREAKS"
+    assert breaks_at(t, promise_at("P2", 2, 31)) == HOT_END
+    // Now each step of the product has only a case. So each situation is an end.
+    d.flows = []
+    d.cases = [a_case("KettleHeats", "{'Heats': {}}", 40), a_case("KettleShows", "{'Shows': {}}", 41), a_case("KettleBeeps", "{'Heats': {}}", 42), a_case("KettleBlinks", "{'Heats': {}}", 43)]
+    d.promises[1] = in_the_end("P2", "{'level': 'Full'}", 31)
+    assert breaks_at(told_of(.Cased, d)?, promise_at("P2", 2, 31)) == "SomebodyFills · SomebodyFills"
+}
+test "a step of others takes no end away: without an entry, cut by a type, or with entries that disagree" {
+    // Somebody pours, and nobody says what happens to a hot kettle.
+    let open = shows_while_hot([in_the_end("P1", HOT, 30)])
+    open.others[1] = an_entry(2, "SomebodyPours", "'status': {'hot': false}, 'next': {'level': 'Empty'}", kettle_md("Use", 4))
+    // Two entries give a hot kettle another level.
+    let disagrees = shows_while_hot([in_the_end("P1", HOT, 30)])
+    disagrees.others.push(an_entry(3, "SomebodyPours", "'status': {'hot': true}, 'next': {'level': 'Half'}", kettle_md("Use", 7)))
+    // Nobody can fill a full kettle.
+    let full = shows_while_hot([in_the_end("P1", "{'hot': true, 'level': 'Full'}", 30)])
+    for d in [open, disagrees, full] {
+        let t = told_of(.Logged, d)?
+        assert t.word == "BREAKS"
+        assert [b.line.clone() for b in t.breaks] == [promise_at("P1", 1, 30)]
+    }
+}
+
+// ---------- Behind an end that breaks
+
+/// 4 situations in a row: empty, half, half and hot, empty and hot. The product has work only in the second one.
+priv fn heats_once(promises: Vec<str>) -> Draft {
+    let d = a_row([HEATS_ONCE, "'status': {'hot': true}", "'status': {'level': 'Empty', 'hot': false}"], [""])
+    d.promises = promises.clone()
+    d
+}
+test "no step is tried behind an end where a promise breaks" {
+    assert counts(told_of(.Logged, heats_once([]))?) == [4, 0]
+    // The last one is only behind the third one, and there somebody pours it out.
+    let t = told_of(.Logged, heats_once([in_the_end("P1", "{'level': 'Half', 'hot': true}", 30)]))?
+    assert breaks_at(t, promise_at("P1", 1, 30)) == "SomebodyFills · KettleHeats"
+    assert counts(t) == [3, 0]
+}
+test "a way is only called the shortest of all if no shorter one can lead through an end where a promise breaks" {
+    // The product never has work here. Two fills lead to a full kettle, and so do three pours.
+    let d = kettle()
+    let start = "'level': 'Empty', 'hot': false, 'shown'"
+    d.others = [
+        an_entry(1, "SomebodyFills", "'status': {$start: 'Empty'}, 'next': {'level': 'Half'}", kettle_md("Use", 3)),
+        an_entry(2, "SomebodyFills", "'status': {'level': 'Half'}, 'next': {'level': 'Full'}", kettle_md("Use", 3)),
+        an_entry(3, "SomebodyFills", "'status': {'level': 'Empty', 'shown': {'not': 'Empty'}}", kettle_md("Use", 3)),
+        an_entry(4, "SomebodyFills", "'status': {'level': 'Full'}", kettle_md("Use", 3)),
+        an_entry(5, "SomebodyPours", "'status': {$start: 'Empty'}, 'next': {'shown': 'Half'}", kettle_md("Use", 4)),
+        an_entry(6, "SomebodyPours", "'status': {$start: 'Half'}, 'next': {'shown': 'Full'}", kettle_md("Use", 4)),
+        an_entry(7, "SomebodyPours", "'status': {$start: 'Full'}, 'next': {'level': 'Full'}", kettle_md("Use", 4)),
+        an_entry(8, "SomebodyPours", "'status': {'level': {'not': 'Empty'}}", kettle_md("Use", 4)),
+    ]
+    d.flows = [DraftFlow { criterion: "AC1", entries: [an_entry(1, "KettleHeats", "", kettle_md("AC1", 10)), an_entry(2, "KettleShows", "", kettle_md("AC1", 11))] }]
+    d.promises = [in_the_end("P1", "{'level': 'Half'}", 30), never("P2", "{'level': 'Full'}", 31)]
+    let r = explored([(.Logged, d.clone())])?
+    assert breaks_at(r.told[0], promise_at("P1", 1, 30)) == "SomebodyFills"
+    assert r.out.contains("the shortest way that the walk found is SomebodyPours · SomebodyPours · SomebodyPours\n")
+    d.promises = [d.promises[1].clone()]
+    assert explored([(.Logged, d)])?.out.contains("the shortest way is SomebodyFills · SomebodyFills\n")
+}
+
+// ---------- What is no end
+
+test "a situation where a step of the product has no entry is no end, and the hole is shown" {
+    // Heating a hot kettle has no entry, then showing a level that is shown already has none, and then no entry names showing at all. The other step of the product has nothing to do there.
+    let heats = kettle_with_a_hole()
+    let shows = kettle()
+    shows.flows[2].entries = [shows.flows[2].entries[0].clone()]
+    let not_named = kettle()
+    not_named.flows = [not_named.flows[0].clone(), not_named.flows[1].clone()]
+    let holes: Vec<(Draft, str)> = [(heats, "KettleHeats"), (shows, "KettleShows"), (not_named, "KettleShows")]
+    for (hole, step) in holes {
+        let d = hole.clone()
+        d.promises = [in_the_end("P1", HOT, 30)]
+        let t = told_of(.Logged, d)?
+        assert t.word == "HOLE"
+        assert [h.step.clone() for h in t.holes] == [step.clone()]
+        assert t.breaks.is_empty()
+    }
+    // With all entries it is an end.
+    assert told_of(.Logged, kettle_with([], [in_the_end("P1", HOT, 30)]))?.word == "BREAKS"
+}
+test "a situation where two entries for a step of the product disagree is no end, and both are shown" {
+    // One entry says that nothing happens there, and the other one gives a response.
+    let others: Vec<(str, str)> = [("KettleHeats", "'status': {'hot': true}, 'response': {'Heats': {}}"), ("KettleShows", "'status': {'hot': true, 'shown': {'as': 'level'}}, 'response': {'Shows': {}}")]
+    for (step, what) in others {
+        let d = kettle_with([], [in_the_end("P1", HOT, 30)])
+        assert told_of(.Logged, d)?.word == "BREAKS"
+        d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, step, what, kettle_md("AC4", 16))] })
+        let t = told_of(.Logged, d)?
+        assert t.word == "DISAGREE"
+        assert t.clashes.len() == 1
+        assert t.breaks.is_empty()
+    }
+}
+test "a situation where two lines of the notes disagree at a step of the product is no end, and both are shown" {
+    let hot = "'status': {'hot': true}"
+    let first = a_note(["KettleHeats"], hot, "{'told': 'Half'}", 20)
+    assert told_of(.Logged, kettle_with([first.clone()], [in_the_end("P1", HOT, 30)]))?.word == "BREAKS"
+    let t = told_of(.Logged, kettle_with([first, a_note(["KettleHeats"], hot, "{'told': 'Full'}", 21)], [in_the_end("P1", HOT, 30)]))?
+    assert t.word == "DISAGREE"
+    assert shows(t, note_at(1, 20), note_at(2, 21), "told")
+    assert t.breaks.is_empty()
+}
+test "an end is none any more if one more entry disagrees about a part or a fact, asks for a value after the last one, or leads back to the start" {
+    // Two entries for heating a hot kettle. With the first one alone, a full and hot kettle is an end.
+    let rows: Vec<(str, str, str)> = [
+        ("'response': {'Heats': {'level': 'Full'}}", "'response': {'Heats': {'level': 'Half'}}", "DISAGREE"),
+        ("'next': {'level': 'Full'}", "'next': {'level': 'Half'}", "DISAGREE"),
+        ("'response': {'Heats': {}}", "'response': {'Heats': {'level': {'after': 'level'}}}", "UNSURE"),
+        ("'response': {'Heats': {}}", "'next': {'level': 'Empty', 'hot': false, 'shown': 'Empty'}", "UNSURE"),
+    ]
+    for (one, other, word) in rows {
+        let d = shows_while_hot([in_the_end("P1", "{'level': 'Full', 'hot': true}", 30)])
+        d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'status': {'hot': true}, $one", kettle_md("AC1", 11))
+        assert told_of(.Logged, d)?.word == "BREAKS"
+        d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "KettleHeats", "'status': {'hot': true}, $other", kettle_md("AC4", 16))] })
+        assert told_of(.Logged, d)?.word == word
+    }
+}
+
+// ---------- No end at all
+
+/// The kettle fills itself up to the last level, and a type cuts the step there. Somebody can make an empty kettle hot. `heats`: the entries of the only step with work.
+priv fn fills_itself(heats: Vec<str>, promises: Vec<str>) -> Draft {
+    let d = a_row(heats, [""])
+    d.others = [
+        an_entry(1, "SomebodyFills", "'status': {'level': 'Empty'}, 'next': {'hot': true}", kettle_md("Use", 3)),
+        an_entry(2, "SomebodyFills", "'status': {'level': {'not': 'Empty'}}", kettle_md("Use", 3)),
+        an_entry(3, "SomebodyPours", "", kettle_md("Use", 4)),
+    ]
+    d.promises = promises.clone()
+    d
+}
+priv const FILLS: str = "'next': {'level': {'after': 'level'}}"
+
+test "an island whose walk reaches no end is unsure, and the reason names each line about the end" {
+    // Only a full kettle has no work, and there a type cuts the step: once cold and once hot.
+    let promises: Vec<str> = [in_the_end("P1", "{'level': 'Full', 'hot': true}", 30), never("P2", "{'shown': 'Full'}", 31), in_the_end("P3", "{'shown': 'Half'}", 32)]
+    let r = explored([(.Logged, fills_itself([FILLS], promises))])?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["UNSURE"]
+    assert r.told[0].whys.contains(.NoEnd)
+    assert r.told[0].unchecked == [promise_at("P1", 1, 30), promise_at("P3", 3, 32)]
+    // The type cuts a step of the product there, and that is a reason too.
+    assert not_only(r.told[0], [.NoEnd, .StopsStep]) == ""
+    assert r.told[0].stops == ["KettleHeats"]
+    assert counts(r.told[0]) == [6, 2]
+    // Without a line about the end, nobody misses an end.
+    assert not_only(told_of(.Logged, fills_itself([FILLS], [promises[1].clone()]))?, [.StopsStep]) == ""
+}
+test "one end is enough to check a line about the end" {
+    // Now a hot kettle doesn't fill itself. So the empty and hot one is an end, and the only one.
+    let heats: Vec<str> = ["'status': {'hot': false}, $FILLS", "'status': {'hot': true}"]
+    let t = told_of(.Logged, fills_itself(heats, [in_the_end("P1", "{'level': 'Full'}", 30)]))?
+    // Only the full and cold kettle is a reason, because a type cuts its step.
+    assert not_only(t, [.StopsStep]) == ""
+    assert t.unchecked.is_empty()
+    assert counts(t) == [4, 1]
+    let there = told_of(.Logged, fills_itself(heats, [in_the_end("P1", "{'level': 'Empty', 'hot': true}", 30)]))?
+    assert breaks_at(there, promise_at("P1", 1, 30)) == "SomebodyFills"
+}
+test "the start can be the only end, also in an island with cases" {
+    // Somebody makes the kettle hot, and from there on it fills itself. If it also does that while it is cold, there is no end.
+    let d = kettle_with_cases()
+    let heats: Vec<(Vec<str>, Vec<str>)> = [(["'status': {'hot': false}", "'status': {'hot': true}, $FILLS"], []), ([FILLS], [promise_at("P2", 2, 31)])]
+    for (entries, unchecked) in heats {
+        let row = fills_itself(entries, [])
+        d.others = row.others.clone()
+        d.flows = row.flows.clone()
+        let t = told_of(.Cased, d)?
+        assert t.word == "UNSURE"
+        assert t.unchecked == unchecked
+    }
+}
+test "a walk that stops at its limit before an end is unsure, for the limit and for the line that nobody checked" {
+    // This kettle is hot at the start, and it still has to show its level.
+    let d = kettle_with([], [in_the_end("P1", "{'level': 'Full', 'hot': true}", 30)])
+    assert breaks_at(told_of(.LateCased, with_two_cases(d))?, promise_at("P1", 1, 30)) == "KettleShows"
+    let r = explored_within([(.LateCased, with_two_cases(d))], .Some(1))?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["UNSURE"]
+    assert r.told[0].stopped
+    for why in [Why.Stopped, Why.NoEnd] { assert r.told[0].whys.contains(why) }
+    assert r.told[0].unchecked == [promise_at("P1", 1, 30)]
+}
+/// The types of the kettle that starts hot have two more steps, and each of them has a case.
+priv fn with_two_cases(d: Draft) -> Draft {
+    let cased = kettle_with_cases()
+    cased.notes = []
+    cased.flows = d.flows.clone()
+    cased.promises = d.promises.clone()
+    for i in 0..cased.cases.len() { cased.cases[i] = cased.cases[i].replace("\"promises\":[\"P1\"],", "") }
+    cased
+}
+
+// ---------- The end is played again, and what isn't checked
+
+test "a way to an end that is no end when it is played again is unsure, and nothing breaks" {
+    let d = shows_while_hot([in_the_end("P1", HOT, 30)])
+    let same = seam_judged(file_of(d), file_of(d))
+    assert same.word == "BREAKS"
+    assert breaks_at(same, promise_at("P1", 1, 30)) == HOT_END
+    // The way leads to a cold kettle.
+    let elsewhere = d.clone()
+    elsewhere.flows[0].entries[0] = an_entry(1, "KettleHeats", "'status': {'level': {'not': 'Empty'}, 'hot': false}, 'response': {'Heats': {}}", kettle_md("AC1", 10))
+    // The way leads to the same situation, and the product still has work there.
+    let has_work = d.clone()
+    has_work.flows[0].entries[1] = an_entry(2, "KettleHeats", "'status': {'hot': true}, 'next': {'shown': 'Empty'}", kettle_md("AC1", 11))
+    // The same, and there a step of the product has no entry.
+    let has_a_hole = d.clone()
+    has_a_hole.flows[0].entries = [d.flows[0].entries[0].clone()]
+    for again in [elsewhere, has_work, has_a_hole] {
+        let t = seam_judged(file_of(d), file_of(again))
+        assert t.word == "UNSURE"
+        assert t.differs == [promise_at("P1", 1, 30)]
+        assert t.breaks.is_empty()
+    }
+}
+test "an island with both kinds of lines where nothing is found has none that nobody checked" {
+    let r = explored([(.Cased, kettle_with_cases())])?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["UNSURE"]
+    assert not_only(r.told[0], [.NotForIts, .UnusedNote]) == ""
+    assert r.told[0].unchecked.is_empty()
+    // No reason only names the lines that say always.
+    assert !r.out.contains("Always") || r.out.contains("InTheEnd") || r.out.contains("in the end")
+}

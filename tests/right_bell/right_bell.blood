@@ -1,0 +1,24 @@
+/// A door bell with a light that shows how often somebody rang. Everything that HOLDS needs is true here.
+/// P1: the light never shows a wrong number. P2: in the end it has shown the last one. P3: at night it blinks once.
+/// Run it in this folder: `blood run right_bell.main -- explore`
+namespace right_bell
+
+/// After "Often" nobody can ring any more, because the type ends there.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Times { Never, Once, Often }
+/// The start: nobody rang, and the light shows no number.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Bell { pub rung: Times = .Never, pub shown: Times = .Never }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct BellNotes { pub wrong_number: bool = false, pub wrong_blink: bool = false }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum BellStep { SomebodyRings, LightShows, LightBlinksAtNight }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum BellSays { Nothing, Shows { count: Times = .Never }, Blinks { times: Times = .Never } }
+
+/// The islands of this twin, for `main` and for a test.
+pub fn islands() -> Vec<darq_twin.Island> { [darq_twin.island<Bell, BellNotes, BellStep, BellSays>(Bell {}, BellNotes {}, "bell.json")] }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } { darq_twin.run(islands(), std.os.args()) }

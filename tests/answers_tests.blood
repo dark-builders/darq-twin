@@ -1,0 +1,396 @@
+/// Tests of the wrong answers: which ones the tool makes from the data, and what an island proves with them.
+/// The right island is the bell: every line of a promise breaks for a wrong answer there. Each test changes one thing in it.
+namespace darq_twin
+
+// ---------- Which wrong answers there are
+
+/// Wrong answers of one entry or case: for this part or fact, each of these values.
+priv fn wrong_for(who: str, what: str, values: Vec<str>) -> Vec<ToldWrong> { [ToldWrong { who: who.clone(), what: what.clone(), to: json(to) } for to in values] }
+priv fn small_entry(n: u64) -> str { "AC1, flow 1, entry $n (small.md:${9 + n})" }
+/// Why these aren't exactly the wrong answers of this island. Empty: they are.
+priv fn not_these(d: Draft, expected: Vec<Vec<ToldWrong>>) -> str {
+    let all: Vec<ToldWrong> = []
+    for some in expected { all.append_cloned(some) }
+    let found = seam_wrong(.Small, d)
+    if same_wrong(found, all) { "" } else { "${all.len()} expected, and found: ${std.text.join(["${w.who}, ${w.what}: ${w.to}" for w in found], "; ")}" }
+}
+
+test "a value in an entry has each other value of its type as a wrong answer, and the same value as each fact of this type, also as the fact itself" {
+    let d = small([("Shows", "'response': {'Says': {'shown': 'Once'}}, 'next': {'done': true}")])
+    assert not_these(d, [wrong_for(small_entry(1), "shown", ["'Never'", "'Often'", "as a", "as b"]), wrong_for(small_entry(1), "done", ["false", "as done"])]) == ""
+}
+test "an entry that takes the value of a fact, or the value after it, has each value of the type as a wrong answer, and every other fact" {
+    let d = small([("Shows", "'response': {'Says': {'shown': {'as': 'a'}}}"), ("Works", "'status': {'a': {'not': 'Often'}}, 'next': {'a': {'after': 'a'}}"), ("Works", "'status': {'a': 'Often'}")])
+    assert not_these(d, [wrong_for(small_entry(1), "shown", ["'Never'", "'Once'", "'Often'", "as b"]), wrong_for(small_entry(2), "a", ["'Never'", "'Once'", "'Often'", "as a", "as b"])]) == ""
+}
+test "a single case has the same wrong answers for each part of its response" {
+    let d = small([])
+    d.flows[0].entries = [an_entry(1, "Works", "", small_md("AC1", 10)), an_entry(2, "Shows", "", small_md("AC1", 11))]
+    d.cases = [a_case("Moves", "{'Says': {'shown': 'Once'}}", 40)]
+    assert not_these(d, [wrong_for(case_at(1, 40), "shown", ["'Never'", "'Often'", "as a", "as b"])]) == ""
+}
+test "no wrong answer changes a form, an entry where nothing happens, or what others do by themselves" {
+    let d = when_asked(small([
+        ("Shows", "'status': {'a': 'Never'}, 'response': 'Beeps'"), ("Shows", "'status': {'a': 'Once'}, 'response': {'Says': {}}"), ("Shows", "'status': {'a': 'Often'}, 'response': 'Nothing'"),
+        ("Moves", "'next': {}"), ("Works", "'response': 'Beeps', 'next': {'done': true}"),
+    ]), "'next': {'a': {'after': 'a'}}")
+    assert not_these(d, [wrong_for(small_entry(5), "done", ["false", "as done"])]) == ""
+}
+test "a step of others has wrong answers if a criterion says what happens" {
+    let d = small([])
+    d.others = []
+    d.flows.push(DraftFlow { criterion: "AC2", entries: [an_entry(1, "SomebodyAsks", "'response': 'Beeps', 'next': {'done': true}", small_md("AC2", 20))] })
+    assert not_these(d, [wrong_for("AC2, flow 1, entry 1 (small.md:20)", "done", ["false", "as done"])]) == ""
+}
+
+// ---------- Each line of a promise has to break
+
+test "a line of a promise that can't break is named with its source, also next to a line of the same promise that breaks" {
+    for promise in ["P4", "P1"] {
+        let d = bell()
+        d.promises.push(never(promise, CANT_BREAK, 33))
+        let r = explored([(.Bell, d)])?
+        assert r.code == 1
+        assert not_only(r.told[0], [.NeverBreaks]) == ""
+        assert r.told[0].never_breaks == [promise_at(promise, 4, 33)]
+    }
+}
+test "a line that breaks only without a criterion proves something" {
+    // No entry here gives a part or a next status, so nothing else can break P1.
+    assert not_right(told_of(.Bell, bell_with_a_sound())?) == ""
+}
+test "a hole, entries that disagree and work that never ends don't break a promise" {
+    // With one wrong answer the light goes off too early. Then nobody says what it does, or two entries do, or its work never ends.
+    let hole: Vec<(str, str)> = [("'glow': 'Bright'", "'next': {'glow': 'Dim'}"), ("'glow': 'Dim'", "")]
+    let disagree: Vec<(str, str)> = [("'glow': {'not': 'Dim'}", "'next': {'glow': 'Dim'}"), ("'glow': {'not': 'Bright'}", "")]
+    for entries in [hole, disagree, FADES] {
+        let d = bell_then(entries)
+        assert not_right(told_of(.Bell, d)?) == ""
+        let promises = d.promises.clone()
+        d.promises = [never("P4", CANT_BREAK, 29)]
+        d.promises.append_cloned(promises)
+        let t = told_of(.Bell, d)?
+        assert not_only(t, [.NeverBreaks]) == ""
+        assert t.never_breaks == [promise_at("P4", 1, 29)]
+    }
+}
+test "a line that needs two wrong values of one entry at the same time never breaks" {
+    // One entry shows the number and remembers it. P4 needs a wrong number and a wrong memory, and only one value is wrong at a time.
+    let d = bell()
+    d.flows = [shows_for("AC1", ["P1"], ["'status': {$NEW}, 'response': {'Shows': {'count': {'as': 'rung'}}}, 'next': {'shown': {'as': 'rung'}}", SHOWN], 10)]
+    // P2 isn't here: it would break before the light shows the number, and behind a break no step is tried.
+    d.promises = [d.promises[0].clone(), never("P4", "{'wrong_number': true, $NEW}", 31), d.promises[2].clone()]
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.NeverBreaks]) == ""
+    assert t.never_breaks == [promise_at("P4", 2, 31)]
+}
+test "a line that needs a wrong value of two entries at the same time never breaks" {
+    // Each number has an entry of its own, and the light shows each one once. P4 needs two wrong numbers, and only one entry is wrong at a time.
+    let d = bell()
+    d.flows[0] = shows_for("AC1", [], ["'status': {$NEW, 'rung': 'Once'}, 'response': {'Shows': {'count': 'Once'}}", "'status': {$NEW, 'rung': 'Often'}, 'response': {'Shows': {'count': 'Often'}}", SHOWN], 10)
+    d.notes[0] = a_note(["LightShows"], "'response': {'Shows': {'count': {'not': {'as': 'rung'}}}}", "{'flashes': {'after': 'flashes'}}", 20)
+    d.promises[0] = never("P4", "{'flashes': 'Often'}", 30)
+    let r = explored([(.Bell, d)])?
+    assert r.code == 1
+    assert not_only(r.told[0], [.NeverBreaks]) == ""
+    assert r.told[0].never_breaks == [promise_at("P4", 1, 30)]
+}
+test "a line that only another form breaks never breaks" {
+    // Each new number gives a flash. Only a light that answers in another form could forget it.
+    let d = bell()
+    d.notes.push(a_note(["LightShows"], "'response': {'Shows': {}}", "{'flashes': 'Once'}", 22))
+    d.promises.push(never("P4", "{'shown': {'not': 'Never'}, 'flashes': 'Never'}", 33))
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.NeverBreaks]) == ""
+    assert t.never_breaks == [promise_at("P4", 4, 33)]
+}
+test "a line that only another act of others breaks never breaks" {
+    // A ring starts the first try. Only if the ring itself were another one, there would be two.
+    let d = bell()
+    d.others.push(an_entry(2, "SomebodyRings", "'next': {'tries': 'Once'}", bell_md("Use", 6)))
+    d.promises.push(never("P4", "{'tries': 'Often'}", 33))
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.NeverBreaks]) == ""
+    assert t.never_breaks == [promise_at("P4", 4, 33)]
+}
+test "a line that only a response of an entry where nothing happens breaks never breaks" {
+    // A second flash after one ring. The light has shown the number, and there AC1 says that nothing happens.
+    let d = bell()
+    d.notes.push(a_note(["LightShows"], "'response': {'Shows': {}}", "{'flashes': {'after': 'flashes'}}", 22))
+    d.promises.push(never("P4", "{'rung': 'Once', 'flashes': 'Often'}", 33))
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.NeverBreaks]) == ""
+    assert t.never_breaks == [promise_at("P4", 4, 33)]
+}
+
+// ---------- A promise has to break for the criterion that names it
+
+test "a promise that breaks only for another criterion is named with the criterion that names it" {
+    // AC3 only fades the light, and P1 is about the number.
+    let flow = bell_then(FADES, ["P1"])
+    // AC9 is the case of the blink.
+    let case = bell()
+    case.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once'}}", 40, ["P1"])]
+    // P1 breaks only without AC3 here.
+    let gone = bell_with_a_sound()
+    gone.flows[0].promises = ["P1"]
+    // Two promises break for AC1, but only the case of AC9 breaks P3.
+    let two = bell()
+    two.flows[0].promises = ["P1", "P3"]
+    let islands: Vec<(Draft, str, str)> = [(flow, "AC3", "P1"), (case, "AC9", "P1"), (gone, "AC1", "P1"), (two, "AC1", "P3")]
+    for (d, criterion, promise) in islands {
+        let r = explored([(.Bell, d.clone())])?
+        assert r.code == 1
+        assert not_only(r.told[0], [.NotForIts]) == ""
+        assert r.told[0].not_for == [(criterion.clone(), promise.clone())]
+    }
+}
+test "a break for AC10 proves nothing for AC1, and a break of P10 proves nothing for P1" {
+    // The blink breaks P3 for AC10, and AC1 names P3.
+    let ac10 = bell()
+    ac10.flows[0].promises = ["P1", "P3"]
+    ac10.cases = [ac10.cases[0].replace("AC9", "AC10")]
+    // The blink of AC9 breaks P10, and AC9 names P1.
+    let p10 = bell()
+    p10.promises[2] = never("P10", "{'wrong_blink': true}", 32)
+    p10.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once'}}", 40, ["P1"])]
+    let islands: Vec<(Draft, str, str)> = [(ac10, "AC1", "P3"), (p10, "AC9", "P1")]
+    for (d, criterion, promise) in islands {
+        let t = told_of(.Bell, d)?
+        assert not_only(t, [.NotForIts]) == ""
+        assert t.not_for == [(criterion.clone(), promise.clone())]
+    }
+}
+test "the flows and the cases of a criterion prove the promises that any of them names" {
+    // The flow for the number names the promise about the end, and the other way round.
+    let crossed = bell()
+    crossed.flows[0].promises = ["P2"]
+    crossed.flows[1].promises = ["P1"]
+    // Now the blink is a case of AC1. A flow names the promise that only the case breaks, or the case names the one that only a flow breaks.
+    let flow_names = bell()
+    flow_names.flows[0].promises = ["P1", "P3"]
+    flow_names.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once'}}", 40).replace("AC9", "AC1")]
+    let case_names = bell()
+    case_names.flows[0].promises = []
+    case_names.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once'}}", 40, ["P1", "P3"]).replace("AC9", "AC1")]
+    // P1 has two lines. The one that breaks for AC9 isn't the first one.
+    let two_lines = bell()
+    two_lines.promises[2] = never("P1", "{'wrong_blink': true}", 32)
+    two_lines.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once'}}", 40, ["P1"])]
+    for d in [crossed, flow_names, case_names, two_lines] { assert not_right(told_of(.Bell, d)?) == "" }
+}
+test "two islands with a promise and a criterion of the same names: each one needs its own breaks" {
+    // In the second bell the first line can't break, and it has the same name, the same place and the same criterion.
+    let second = bell()
+    second.name = "second bell"
+    second.promises[0] = never("P1", CANT_BREAK, 30)
+    let orders: Vec<Vec<Draft>> = [[bell(), second.clone()], [second, bell()]]
+    for islands in orders {
+        let r = explored([(Types.Bell, d.clone()) for d in islands])?
+        assert r.code == 1
+        assert r.told.len() == 2
+        for t in r.told {
+            if t.island == "bell" { assert not_right(t) == ""; continue }
+            assert not_only(t, [.NeverBreaks, .NotForIts]) == ""
+            assert t.never_breaks == [promise_at("P1", 1, 30)]
+            assert t.not_for == [("AC1", "P1")]
+        }
+    }
+}
+
+// ---------- Single cases, and the lines of the notes
+
+test "a line that only a wrong answer of a case breaks proves something, also for the criterion of the case" {
+    assert not_right(told_of(.Bell, bell())?) == ""
+    // Without its line of the notes, P3 can't see the blink.
+    let d = bell()
+    d.notes = [d.notes[0].clone()]
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.NeverBreaks, .NotForIts]) == ""
+    assert t.never_breaks == [promise_at("P3", 3, 32)]
+    assert t.not_for == [("AC9", "P3")]
+}
+test "a line about the end never breaks behind a wrong answer of a case" {
+    let d = bell()
+    d.promises[2] = in_the_end("P3", "{'wrong_blink': true}", 32)
+    d.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once'}}", 40)]
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.NeverBreaks]) == ""
+    assert t.never_breaks == [promise_at("P3", 3, 32)]
+}
+test "a line that only a wrong answer of a case behind other steps would break never breaks" {
+    // P4 needs a wrong blink after two rings, and a case is only tried at the start.
+    let d = bell()
+    d.promises.push(never("P4", "{'wrong_blink': true, 'rung': 'Often'}", 33))
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.NeverBreaks]) == ""
+    assert t.never_breaks == [promise_at("P4", 4, 33)]
+}
+/// The light always shows "Once", so after two rings it is wrong. Line 1 of the notes looks at the number after one ring, and line 3 at the one after two. `writes`: what line 3 writes then.
+priv fn always_once(writes: str) -> Draft {
+    let d = bell()
+    d.flows[0] = shows_for("AC1", ["P1"], ["'status': {$NEW}, 'response': {'Shows': {'count': 'Once'}}", SHOWN], 10)
+    d.notes[0] = a_note(["LightShows"], "'status': {'rung': 'Once'}, 'response': {'Shows': {'count': {'not': 'Once'}}}", "{'wrong_number': true}", 20)
+    d.notes.push(a_note(["LightShows"], "'status': {'rung': 'Often'}, 'response': {'Shows': {'count': {'not': 'Often'}}}", writes, 22))
+    d
+}
+test "a line of the notes that fits and changes no note is named with its source" {
+    // Line 3 sees the wrong number. If it writes that, P1 breaks.
+    assert breaks_at(told_of(.Bell, always_once("{'wrong_number': true}"))?, promise_at("P1", 1, 30)) == "SomebodyRings · SomebodyRings · LightShows"
+    for writes in ["{'wrong_number': false}", "{}", "{'wrong_number': {'as': 'wrong_number'}}"] {
+        let r = explored([(.Bell, always_once(writes))])?
+        assert r.code == 1
+        assert [not_only(t, [.UnusedNote]) for t in r.told] == [""]
+        assert r.told[0].unused_notes == [note_at(3, 22)]
+    }
+}
+test "a line of the notes that fits only for a wrong answer of a case, and changes no note there, is named too" {
+    let d = bell()
+    d.notes.push(a_note(["LightBlinks"], "'response': {'Blinks': {'times': 'Often'}}", "{'wrong_number': false}", 22))
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.UnusedNote]) == ""
+    assert t.unused_notes == [note_at(3, 22)]
+}
+test "a line of the notes is used if it changes a note only for a wrong answer, or together with another line" {
+    // In the right bell each line writes only for a wrong answer: line 1 in a walk, and line 2 for the case.
+    let d = bell()
+    assert told_of(.Bell, d)?.unused_notes.is_empty()
+    // Both lines write the same new value at the same time. And line 5 gives one note its old value, and another one a new one.
+    d.notes.push(d.notes[0].clone())
+    d.notes.push(d.notes[1].clone())
+    d.notes.push(a_note(["LightShows"], "'response': {'Shows': {}}", "{'wrong_blink': false, 'flashes': 'Once'}", 24))
+    assert not_right(told_of(.Bell, d)?) == ""
+}
+test "a line of the notes that fits nowhere is named with its source" {
+    let d = bell()
+    d.notes.push(fits_nowhere())
+    let r = explored([(.Bell, d)])?
+    assert r.code == 1
+    assert not_only(r.told[0], [.UnusedNote]) == ""
+    assert r.told[0].unused_notes == [note_at(3, 29)]
+}
+test "a line of the notes is used if it writes only for a wrong answer, only for a case, or only without a criterion" {
+    // Both lines of the bell write only for a wrong answer: one of an entry, and one of the case.
+    let for_a_case = bell()
+    for_a_case.notes.push(a_note(["LightBlinks"], "'response': {'Blinks': {'times': 'Once'}}", "{'flashes': 'Once'}", 22))
+    // The only line of the last one needs a ring without a sound, and that is only so without AC3.
+    for d in [bell(), for_a_case, bell_with_a_sound()] { assert not_right(told_of(.Bell, d)?) == "" }
+}
+
+// ---------- When there are no wrong answers yet
+
+test "an island with a reason that comes before the wrong answers has only this one" {
+    // Both also have a line that can't break, and a line of the notes that fits nowhere. Nobody tried that.
+    let unused = bell()
+    unused.flows[0] = shows_for("AC1", ["P1"], [SHOWS, SHOWN, "'status': {'rung': 'Never', 'shown': 'Often'}"], 10)
+    let idle = bell()
+    idle.flows.push(shows_for("AC3", [], [SHOWN], 14))
+    let islands: Vec<(Draft, Why)> = [(unused, .Unused), (idle, .NotNoticed)]
+    for (island, why) in islands {
+        let d = island.clone()
+        d.promises.push(never("P4", CANT_BREAK, 33))
+        d.notes.push(fits_nowhere())
+        assert not_only(told_of(.Bell, d)?, [why]) == ""
+    }
+}
+
+// ---------- The limit
+
+/// The light shows the rings that came before it, and then it switches the bell off. 6 situations: 0, 1 or 2 rings, before that and after it.
+/// With one wrong answer the bell stays on, and somebody can still ring. P2 breaks then, and these are 8 situations. `after`: where the light is quiet.
+priv fn switches_off(after: str = "'glow': {'not': 'Bright'}") -> Draft {
+    let d = bell()
+    d.others = [an_entry(1, "SomebodyRings", "'status': {'power': true}, $RINGS", bell_md("Use", 3)), an_entry(2, "SomebodyRings", "'status': {'power': false}", bell_md("Use", 6))]
+    d.flows = [
+        shows_for("AC1", ["P1"], ["'status': {'glow': 'Bright'}, 'response': {'Shows': {'count': {'as': 'rung'}}}", "'status': {$after}"], 10),
+        shows_for("AC1", ["P2"], ["'status': {'glow': 'Bright'}, 'next': {'shown': {'as': 'rung'}, 'glow': 'Dim', 'power': false}"], 12),
+    ]
+    d
+}
+/// The last one of the 8 situations: two rings, and the light showed both. The bell is still on.
+priv const STILL_ON: str = "{'glow': 'Dim', 'power': true, 'rung': 'Often'}"
+
+test "a walk for a wrong answer that stops at its limit is the reason, and nobody knows what is behind it" {
+    // P2 breaks in this walk before it stops.
+    let breaks_before = switches_off()
+    // P4 breaks only behind the limit, and the line of the notes writes only there.
+    let breaks_behind = switches_off()
+    breaks_behind.promises.push(never("P4", STILL_ON, 33))
+    let writes_behind = switches_off()
+    writes_behind.notes.push(a_note(["LightShows"], "'status': $STILL_ON", "{'flashes': 'Once'}", 22))
+    // Here the walk finds a hole first: nobody says what the light does while the bell is still on.
+    let hole = switches_off("'glow': {'not': 'Bright'}, 'power': false")
+    for d in [breaks_before, breaks_behind, writes_behind, hole] {
+        assert not_right(told_of(.Bell, d)?) == ""
+        let r = explored_within([(.Bell, d.clone())], .Some(6))?
+        assert r.code == 1
+        assert not_only(r.told[0], [.StoppedWrong]) == ""
+        // The walk of the data didn't stop, and the last line counts its situations.
+        assert counts(r.told[0]) == [6, 1]
+        assert !r.told[0].stopped
+        assert line_with(r, STOPPED_WRONG).contains("6")
+    }
+}
+test "a limit for a wrong answer, a line that can't break and a line of the notes that fits nowhere never hold together" {
+    let d = switches_off()
+    d.promises.push(never("P4", CANT_BREAK, 33))
+    d.notes.push(fits_nowhere())
+    assert not_only(told_of(.Bell, d)?, [.NeverBreaks, .UnusedNote]) == ""
+    let r = explored_within([(.Bell, d)], .Some(6))?
+    assert r.code == 1
+    // Behind the limit both could still be right, so only the limit is a reason.
+    assert not_only(r.told[0], [.StoppedWrong]) == ""
+}
+test "each walk for a wrong answer has the whole limit for itself" {
+    assert not_right(explored_within([(.Bell, bell())], .Some(6))?.told[0]) == ""
+    assert explored_within([(.Bell, bell())], .Some(5))?.told[0].whys.contains(.Stopped)
+}
+
+// ---------- A break for a wrong answer is played again
+
+/// In this second machine, the line of the notes for P1 waits for a number that never comes. So no wrong number breaks P1 there.
+priv fn deaf() -> Draft {
+    let d = bell()
+    d.notes[0] = a_note(["LightShows"], "'status': {'tries': 'Often'}", "{'wrong_number': true}", 20)
+    d
+}
+test "a promise that breaks for a wrong answer only until it is played again isn't proved" {
+    assert not_right(seam_judged(file_of(bell()), file_of(bell()), 1_000, .Bell)) == ""
+    let t = seam_judged(file_of(bell()), file_of(deaf()), 1_000, .Bell)
+    assert t.word == "UNSURE"
+    // The reason comes from the wrong answers, and the walk of the data has none.
+    assert t.whys.any({ w => AFTER_TRYING.contains(w) })
+}
+test "a single case with a wrong answer is tried again, too" {
+    // In this second machine, the line of the notes for P3 waits for a number that never comes. So no wrong blink breaks P3 there.
+    let second = bell()
+    second.notes[1] = a_note(["LightBlinks"], "'status': {'tries': 'Often'}", "{'wrong_blink': true}", 21)
+    let t = seam_judged(file_of(bell()), file_of(second), 1_000, .Bell)
+    assert not_only(t, [.WrongDiffers]) == ""
+    assert t.never_breaks.is_empty()
+}
+test "after a break that gives another result, nobody says that its line never breaks" {
+    let t = seam_judged(file_of(bell()), file_of(deaf()), 1_000, .Bell)
+    assert not_only(t, [.WrongDiffers]) == ""
+    assert t.never_breaks.is_empty()
+}
+test "a break that gives another result is a reason, also if the same line breaks for other wrong answers" {
+    // This second machine sees a wrong number only after the first ring. "Once" is wrong only after the second one.
+    let first_ring = bell()
+    first_ring.notes[0] = a_note(["LightShows"], "'status': {'rung': 'Once'}, 'response': {'Shows': {'count': {'not': {'as': 'rung'}}}}", "{'wrong_number': true}", 20)
+    assert not_only(seam_judged(file_of(bell()), file_of(first_ring), 1_000, .Bell), [.WrongDiffers]) == ""
+}
+
+// ---------- Every reason
+
+test "each reason that comes from the wrong answers is named, and none hides another one" {
+    let d = bell_then(FADES, ["P1", "P2"])
+    d.promises.push(never("P1", CANT_BREAK, 33))
+    d.promises.push(never("P4", CANT_BREAK, 34))
+    d.notes.push(fits_nowhere())
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.NeverBreaks, .NotForIts, .UnusedNote]) == ""
+    assert t.never_breaks == [promise_at("P1", 4, 33), promise_at("P4", 5, 34)]
+    assert t.not_for.len() == 2 && t.not_for.contains(("AC3", "P1")) && t.not_for.contains(("AC3", "P2"))
+    assert t.unused_notes == [note_at(3, 29)]
+}

@@ -1,0 +1,8 @@
+/// A small twin that breaks two promises. It is made up for the tests, and it isn't the twin of a real product.
+Package {
+    name: "beeping_kettle"
+    version: "0.1.0"
+    entry: "beeping_kettle.main"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "darq_twin", source: .Path { path: "../.." }, caps: [.Fs, .Stdio] }]
+}

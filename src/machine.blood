@@ -1,0 +1,621 @@
+/// The data of an island, checked against its types, and what one step does in one situation. Behind this file every name is a number.
+namespace darq_twin
+
+/// The value of `slot` is one of `values`, or the value of one of the facts and notes in `same`. With `negate` it is none of them.
+/// `slot` is a place in a situation, or a part of the response that a line of the notes watches.
+priv struct Cond { priv slot: u64, priv negate: bool, priv values: Vec<u64>, priv same: Vec<u64> }
+/// Where a new value comes from: it stands in the data, or it is the value of a fact or a note, or the next one of its type after that.
+@derive(Copy, Eq)
+pub enum Put { Value(u64), Same(u64), After(u64) }
+/// A new value for a fact, or for a part of the response.
+@derive(Copy)
+priv struct Gift { priv slot: u64, priv put: Put }
+
+/// One entry of the data. `name` is for people, such as `AC2, flow 1, entry 1 (locker.md:13)`.
+/// `criterion`: the place of its criterion in the list of the machine. `.None`: it stands in `others`, and no criterion owns it.
+priv struct Rule { priv name: str, priv criterion: Option<u64>, priv step: u64, priv status: Vec<Cond>, priv form: Option<u64>, priv parts: Vec<Gift>, priv next: Vec<Gift> }
+/// It says "nothing happens": no next status, and no response or the form of silence.
+priv fn Rule.is_quiet(r: Rule) -> bool { r.next.is_empty() && (r.form ?? 0) == 0 }
+
+/// What a line of the notes writes into a note: a new value as an entry gives it, or the value of this part of the response.
+@derive(Copy)
+priv enum Write { New(Put), Said(u64) }
+/// One line of the notes. Without steps it watches every step, and without a form every response. `parts`: the conditions on the parts of this form.
+priv struct NoteRule { priv name: str, priv steps: Vec<u64>, priv status: Vec<Cond>, priv form: Option<u64>, priv parts: Vec<Cond>, priv next: Vec<(u64, Write)> }
+/// One line of a promise. It forbids each situation where all of `never` fits, or only each end like that.
+/// `name` is for people, and `promise` is the name in the data, such as `P1`. A promise can have several lines.
+priv struct PromiseRule { priv name: str, priv promise: str, priv when: When, priv never: Vec<Cond> }
+/// One single case: a step of the product and its response. It has no status and no next status.
+priv struct CaseRule { priv name: str, priv criterion: u64, priv step: u64, priv form: u64, priv parts: Vec<Gift> }
+
+/// An island that fits, ready for its walk. `criteria`: the criterion of each flow and each case, once. `product`: the steps of the product.
+/// `named`: each criterion with each promise that one of its flows or cases names, once.
+/// `walked`: the steps that have no case. `own`: the steps of the product among them.
+pub struct Machine {
+    priv island: str
+    priv shape: Shape
+    priv rules: Vec<Rule>
+    priv notes: Vec<NoteRule>
+    priv promises: Vec<PromiseRule>
+    priv cases: Vec<CaseRule>
+    priv criteria: Vec<str>
+    priv named: Vec<(u64, str)>
+    priv product: Vec<u64>
+    priv walked: Vec<u64>
+    priv own: Vec<u64>
+}
+
+/// Nobody can read a data file, and this is why.
+pub struct Unread { pub why: str }
+/// What is wrong with a data file: nobody can read it, or these places of it don't fit. Without a place, nobody found anything wrong in it.
+pub enum InFile { Unread(str), Places(Vec<str>) }
+/// Everything that keeps an island from its walk: what is wrong in its types, and in its data file.
+pub struct Unfit { pub file: str, pub types: Vec<str>, pub data: InFile }
+
+/// Checks the types and the data file of an island. It fails with everything that doesn't fit, so nothing wrong comes to a walk.
+/// `names` has the islands before this one, each with its file, and this one joins them.
+pub fn Machine.read(i: Island, text: Result<str, Unread>, mut names: Vec<(str, str)>) -> Machine fails { Unfit } {
+    let types: Vec<str> = []
+    let shape = Shape.of(i, mut types)
+    let words = match text { .Ok(all) => all.clone(), .Err(Unread { why }) => fail Unfit { file: i.file.clone(), types, data: .Unread(why.clone()) } }
+    let v = try { std.json.Value.parse(words)? } catch {
+        std.json.Bad { at, expected, found, .. } => fail Unfit { file: i.file.clone(), types, data: .Places(["it is no JSON: line ${line_of(words, at)} needs ${needed(expected, found)}"]) }
+    }
+    let file = Part { at: "the file", v }
+    let data = format_misfits(file)
+    if file.text("island") is .Some(name) && !file.is_blank("island") {
+        if names.find({ n => n.0 == name }) is .Some(first) { data.push("the file: \"$name\" is also the name of the island in ${first.1}") }
+        names.push((name.clone(), i.file.clone()))
+    }
+    match try Machine.of(shape, file) {
+        // `Machine.of` can't judge what depends on a wrong type, and says nothing about it. So a wrong type gives no machine.
+        .Ok(m) if types.is_empty() && data.is_empty() => return m.clone(),
+        .Ok(_) => {},
+        .Err(Misfits { wrong }) => data.append_cloned(wrong),
+    }
+    fail Unfit { file: i.file.clone(), types, data: .Places(data) }
+}
+/// What a line of a broken file needs, in words for people. Only "str" is a word of Blood: it stands for a key, and for a text with a wrong \ in it.
+priv fn needed(expected: str, found: std.json.Token) -> str {
+    if expected != "str" { return expected.clone() }
+    match found {
+        .Str => "\\\\ in place of \\ in its text",
+        // An object can be empty, so only a comma in front of the end asks for one more key.
+        .Close => "a key in quotes, or no comma in front of the }",
+        _ => "a key in quotes",
+    }
+}
+/// The line of this byte, from 1 on.
+priv fn line_of(text: str, at: u64) -> u64 {
+    let line: u64 = 1
+    for k in 0..std.num.min(at, text.len()) { if text.byte(k) == '\n' { line += 1 } }
+    line
+}
+
+// ---------- The names and the values of the data
+
+/// The names and the values that don't fit the types.
+priv struct Misfits { priv wrong: Vec<str> }
+/// The line of a step: who does it, and the forms that it can answer with. `.None`: `by` has another word, or the answers are no list of names, so nobody knows it.
+priv struct Line { priv by: Option<By>, priv forms: Option<Vec<u64>> }
+
+/// The names that can stand in one place of the data. Only a line of the notes or of a promise names a note, and a line of the notes writes no fact.
+@derive(Copy, Eq)
+priv enum Names { Facts, Notes, Both }
+
+/// Checks every name and every value, also in a part where `format_misfits` found something.
+/// It can fail without a line of its own: then `format_misfits` or `Shape.of` has one.
+priv fn Machine.of(shape: Shape, file: Part) -> Machine fails { Misfits } {
+    let wrong: Vec<str> = []
+    let lines = lines_of_steps(shape, file, mut wrong)
+    // Every part is a rule, or a reason to refuse the file. It is never left out.
+    let whole = true
+
+    let rules: Vec<Rule> = []
+    // The criterion of each flow and each case, once. So a flow without an entry has its criterion here too.
+    let criteria: Vec<str> = []
+    let named: Vec<(u64, str)> = []
+    let lists: Vec<(Option<u64>, Vec<Part>)> = [(.None, file.list("others"))]
+    for flow in file.list("flows") {
+        check_promises(file, flow, mut wrong)
+        let criterion = criterion_of(flow, mut criteria)
+        add_named(flow, criterion, mut named)
+        lists.push((.Some(criterion), flow.list("entries")))
+    }
+    // The steps that an entry names, also a wrong entry.
+    let entered: Vec<str> = []
+    for (criterion, entries) in lists {
+        for k in 0..entries.len() {
+            if entries[k].text("step") is .Some(step) { entered.push(step.clone()) }
+            match try rule_of(shape, lines, entries[k], k + 1, criterion) {
+                .Ok(r) => rules.push(r.clone()),
+                .Err(Misfits { wrong: more }) => { whole = false; wrong.append_cloned(more) },
+            }
+        }
+    }
+    let notes: Vec<NoteRule> = []
+    for p in file.list("notes") {
+        match try note_of(shape, p) {
+            .Ok(n) => notes.push(n.clone()),
+            .Err(Misfits { wrong: more }) => { whole = false; wrong.append_cloned(more) },
+        }
+    }
+    let promises: Vec<PromiseRule> = []
+    for p in file.list("promises") {
+        // `format_misfits` refuses every other word.
+        let when: When = if p.text("when") == .Some("Always") { .Always } else { .InTheEnd }
+        promises.push(PromiseRule { name: p.at.clone(), promise: p.text("promise") ?? "", when, never: conds_in(shape, p, "never", .Both, mut wrong) })
+    }
+    let cases: Vec<CaseRule> = []
+    for p in file.list("cases") {
+        check_promises(file, p, mut wrong)
+        let criterion = criterion_of(p, mut criteria)
+        add_named(p, criterion, mut named)
+        match try case_of(shape, lines, entered, p, criterion) {
+            .Ok(c) => cases.push(c.clone()),
+            .Err(Misfits { wrong: more }) => { whole = false; wrong.append_cloned(more) },
+        }
+    }
+    if !whole || !wrong.is_empty() { fail Misfits { wrong } }
+    let product = [s for s in 0..lines.len() if lines[s] is .Some(Line { by: .Some(.Product), .. })]
+    let m = Machine { island: file.text("island") ?? "", shape: shape.clone(), rules, notes, promises, cases, criteria, named, product, walked: [], own: [] }
+    m.choose_steps()
+    m
+}
+/// The place of the criterion of this flow or this case in the list. A new one joins it.
+priv fn criterion_of(p: Part, mut criteria: Vec<str>) -> u64 {
+    // `format_misfits` refuses a flow and a case without one.
+    let name = p.text("criterion") ?? ""
+    if index_of(criteria, name) is .Some(known) { return known }
+    criteria.push(name)
+    criteria.len() - 1
+}
+/// The promises that this flow or this case names join the ones that its criterion has.
+priv fn add_named(p: Part, criterion: u64, mut named: Vec<(u64, str)>) {
+    for v in items_of(p.value("promises") ?? .Null) {
+        if v.as_str() is .Some(promise) && !named.contains((criterion, promise.clone())) { named.push((criterion, promise.clone())) }
+    }
+}
+/// The walk tries each step that has no case.
+priv fn Machine.choose_steps(mut m: Machine) {
+    m.walked = [s for s in 0..m.shape.steps.len() if !m.cases.any({ c => c.step == s })]
+    m.own = [s for s in m.walked if m.product.contains(s)]
+}
+/// The same island without the entries and the cases of this criterion, in memory only. If a step has no other case, it comes back into the walk.
+/// The entries and the cases have other numbers here, so nothing that this machine finds can be shown. The criteria, the notes and the promises keep theirs.
+pub fn Machine.without(m: Machine, criterion: u64) -> Machine {
+    let rest = m.clone()
+    rest.rules = [r.clone() for r in m.rules if r.criterion != .Some(criterion)]
+    rest.cases = [c.clone() for c in m.cases if c.criterion != criterion]
+    rest.choose_steps()
+    rest
+}
+/// The same island with this wrong answer, in memory only. Everything keeps its number.
+pub fn Machine.with(m: Machine, w: Wrong) -> Machine {
+    let other = m.clone()
+    match w.given {
+        .Part { entry, at } => { other.rules[entry].parts[at].put = w.put },
+        .Next { entry, at } => { other.rules[entry].next[at].put = w.put },
+        .Case { case, at } => { other.cases[case].parts[at].put = w.put },
+    }
+    other
+}
+/// A flow and a case name only promises that the island has.
+priv fn check_promises(file: Part, p: Part, mut wrong: Vec<str>) {
+    // If `promises` of the file is no list, `format_misfits` says so once.
+    if file.value("promises") is .Some(v) && !v.is_array() { return }
+    let schema = std.JsonSchema.json_schema<PromiseLine>()
+    let known: Vec<str> = []
+    for line in file.list("promises") { known.append_cloned(line.meant("promise", schema)) }
+    for v in items_of(p.value("promises") ?? .Null) {
+        if v.as_str() is .Some(name) && !known.contains(name) { wrong.push("${p.at}: this island has no promise \"$name\"") }
+    }
+}
+
+/// The line of each step, in the order of the types.
+priv fn lines_of_steps(shape: Shape, file: Part, mut wrong: Vec<str>) -> Vec<Option<Line>> {
+    let lines: Vec<Option<Line>> = [.None for _ in shape.steps]
+    // Without this list no step has a line, and `format_misfits` says so once.
+    if !file.value("steps").map_or(false, { move v => v.is_array() }) { return lines }
+    for p in file.list("steps") {
+        // The forms come before the name, so a wrong name hides no wrong form. Every step can be silent, and silence is the first form.
+        let forms: Vec<u64> = [0]
+        let answers = p.value("answers")
+        for answer in items_of(answers ?? .Null) {
+            if answer.as_str() is .Some(form) && form_named(p.at, shape, form, mut wrong) is .Some(f) { forms.push(f) }
+        }
+        let known = answers.map_or(true, { move v => v.is_array() && items_of(v).all({ a => a.is_str() }) })
+        let .Some(name) = p.text("name") else { continue }
+        let .Some(step) = index_of(shape.steps, name) else {
+            if !shape.steps.is_empty() { wrong.push("${p.at}: the types have no such step") }
+            continue
+        }
+        if lines[step].is_some() { wrong.push("${p.at} has a second line in steps") }
+        lines[step] = .Some(Line { by: who_does(p), forms: if known { .Some(forms) } else { .None } })
+    }
+    for s in 0..lines.len() { if lines[s].is_none() { wrong.push("the step ${shape.steps[s]} has no line in steps") } }
+    lines
+}
+
+/// Who does this step. A word such as "product" still says it, and `format_misfits` refuses it. `.None`: nobody knows, so no other line of the refusal may say it.
+priv fn who_does(p: Part) -> Option<By> {
+    let words: Vec<str> = [std.text.lower(w) for w in p.meant("by", std.JsonSchema.json_schema<StepLine>())]
+    if words.contains("product") { .Some(.Product) } else if words.contains("others") { .Some(.Others) } else { .None }
+}
+
+/// One entry. `place`: where it stands in its list, from 1 on. `criterion`: `.None` in the list of what others do by themselves.
+priv fn rule_of(shape: Shape, lines: Vec<Option<Line>>, p: Part, place: u64, criterion: Option<u64>) -> Rule fails { Misfits } {
+    let others = criterion.is_none()
+    let wrong: Vec<str> = []
+    if p.value("n").and_then({ move n => n.as_u64() }) is .Some(n) && n != place { wrong.push("${p.at}: \"n\" is $n, and this is entry $place") }
+    let step = step_in(shape, p, mut wrong)
+    let line = line_of_step(lines, step)
+    if others && line is .Some(Line { by: .Some(.Product), .. }) { wrong.push("${p.at}: the product does ${p.text("step") ?? ""}, so this entry belongs to a criterion") }
+
+    let status = conds_in(shape, p, "status", .Facts, mut wrong)
+    if others && p.value("response").is_some() { wrong.push("${p.at}: what others do has no response") }
+    let (form, parts): (Option<u64>, Vec<Gift>) = if others { (.None, []) } else { answer_in(shape, line, p, mut wrong) }
+    let next: Vec<Gift> = []
+    for (fact, v) in names_in(p, "next", mut wrong) {
+        let .Some(slot) = slot_named(p.at, shape, fact, .Facts, mut wrong) else { continue }
+        let .Some(put) = put_of(p.at, shape, shape.slot(slot), v, .Facts, mut wrong) else { continue }
+        // Such an entry changes nothing, and it would hide every hole of its step.
+        if put == .Same(slot) { wrong.push("${p.at}: the next status sets \"$fact\" to itself, and a fact that no entry changes stays anyway") }
+        next.push(Gift { slot, put })
+    }
+    let .Some(s) = step else { fail Misfits { wrong } }
+    if !wrong.is_empty() { fail Misfits { wrong } }
+    Rule { name: p.at.clone(), criterion, step: s, status, form, parts, next }
+}
+
+/// One line of the notes.
+priv fn note_of(shape: Shape, p: Part) -> NoteRule fails { Misfits } {
+    let wrong: Vec<str> = []
+    let named = p.value("steps") ?? .Null
+    if named.is_array() && items_of(named).is_empty() { wrong.push("${p.at}: \"steps\" is an empty list, so nothing fits") }
+    let steps: Vec<u64> = []
+    for v in items_of(named) { if v.as_str() is .Some(name) && step_named(p.at, shape, name, mut wrong) is .Some(s) { steps.push(s) } }
+
+    let status = conds_in(shape, p, "status", .Both, mut wrong)
+    let form: Option<u64> = .None
+    let parts: Vec<Cond> = []
+    if response_in(shape, p, mut wrong) is .Some((f, given)) {
+        form = .Some(f)
+        for (slot, v) in given { if cond_of(p.at, shape, slot, shape.forms[f].parts[slot], v, .Both, mut wrong) is .Some(c) { parts.push(c.clone()) } }
+    }
+    let next: Vec<(u64, Write)> = []
+    for (note, v) in names_in(p, "next", mut wrong) {
+        let .Some(slot) = slot_named(p.at, shape, note, .Notes, mut wrong) else { continue }
+        let target = shape.slot(slot)
+        if only(v, "said") is .Some(part) {
+            if said_of(shape, p, form, target, part, mut wrong) is .Some(said) { next.push((slot, .Said(said))) }
+        } else if put_of(p.at, shape, target, v, .Both, mut wrong) is .Some(put) { next.push((slot, .New(put))) }
+    }
+    if !wrong.is_empty() { fail Misfits { wrong } }
+    NoteRule { name: p.at.clone(), steps, status, form, parts, next }
+}
+/// The part behind "said", in the form that this line of the notes names.
+priv fn said_of(shape: Shape, p: Part, form: Option<u64>, target: Slot, name: std.json.Value, mut wrong: Vec<str>) -> Option<u64> {
+    let .Some(f) = form else {
+        // A response with a wrong form has its own misfit.
+        if p.value("response").is_none() { wrong.push("${p.at}: \"said\" needs a response with its form in this line") }
+        return .None
+    }
+    let .Some(text) = name.as_str() else { wrong.push("${p.at}: \"${target.name}\" needs the name of a part, and not ${name.encode()}"); return .None }
+    let .Some(part) = part_named(p.at, shape.forms[f], text, mut wrong) else { return .None }
+    if same_values(p.at, target, shape.forms[f].parts[part], mut wrong) { .Some(part) } else { .None }
+}
+
+/// One single case. `entered`: the steps that an entry names.
+priv fn case_of(shape: Shape, lines: Vec<Option<Line>>, entered: Vec<str>, p: Part, criterion: u64) -> CaseRule fails { Misfits } {
+    let wrong: Vec<str> = []
+    let step = step_in(shape, p, mut wrong)
+    let line = line_of_step(lines, step)
+    let name = p.text("step") ?? ""
+    // The walk leaves out the step of a case. If others do it, nobody would hear that it is never tried.
+    if line is .Some(Line { by: .Some(.Others), .. }) { wrong.push("${p.at}: others do $name, and a case is a step of the product") }
+    else if entered.contains(name) { wrong.push("${p.at}: $name also has an entry, and the step of a case stands in no flow") }
+    let (form, parts) = answer_in(shape, line, p, mut wrong)
+    if step is .Some(s) && form is .Some(f) && wrong.is_empty() { return CaseRule { name: p.at.clone(), criterion, step: s, form: f, parts } }
+    fail Misfits { wrong }
+}
+
+/// The step of an entry or a case. If there is none at all, `format_misfits` says so.
+priv fn step_in(shape: Shape, p: Part, mut wrong: Vec<str>) -> Option<u64> {
+    let .Some(name) = p.text("step") else { return .None }
+    step_named(p.at, shape, name, mut wrong)
+}
+priv fn line_of_step(lines: Vec<Option<Line>>, step: Option<u64>) -> Option<Line> { match step { .Some(s) => lines[s].clone(), .None => .None } }
+/// The response that an entry or a case gives: its form, and a new value for each part that it names. `line`: the line of its step.
+priv fn answer_in(shape: Shape, line: Option<Line>, p: Part, mut wrong: Vec<str>) -> (Option<u64>, Vec<Gift>) {
+    let .Some((form, given)) = response_in(shape, p, mut wrong) else { return (.None, []) }
+    if line is .Some(l) && l.forms is .Some(named) && !named.contains(form) { wrong.push("${p.at}: the line of ${p.text("step") ?? ""} doesn't name the form \"${shape.forms[form].name}\"") }
+    let parts: Vec<Gift> = []
+    for (slot, v) in given { if put_of(p.at, shape, shape.forms[form].parts[slot], v, .Facts, mut wrong) is .Some(put) { parts.push(Gift { slot, put }) } }
+    (.Some(form), parts)
+}
+
+/// The names of a status, a next status or a `never`, with what stands behind each one.
+priv fn names_in(p: Part, key: str, mut wrong: Vec<str>) -> Vec<(str, std.json.Value)> {
+    let .Some(v) = p.value(key) else { return [] }
+    if !v.is_object() { wrong.push("${p.at}: \"$key\" needs names with their values, such as {\"NAME\": VALUE}, and not ${v.encode()}") }
+    pairs(v)
+}
+/// The conditions of a status or a `never`.
+priv fn conds_in(shape: Shape, p: Part, key: str, names: Names, mut wrong: Vec<str>) -> Vec<Cond> {
+    let found: Vec<Cond> = []
+    for (name, v) in names_in(p, key, mut wrong) {
+        if slot_named(p.at, shape, name, names, mut wrong) is .Some(slot) && cond_of(p.at, shape, slot, shape.slot(slot), v, names, mut wrong) is .Some(c) { found.push(c.clone()) }
+    }
+    found
+}
+/// The form of a response, and what stands behind each of its parts: `"Dark"`, or `{"Shows": {"hot": true}}`.
+priv fn response_in(shape: Shape, p: Part, mut wrong: Vec<str>) -> Option<(u64, Vec<(u64, std.json.Value)>)> {
+    let .Some(v) = p.value("response") else { return .None }
+    let all = pairs(v)
+    let (name, given): (str, std.json.Value) = if v.as_str() is .Some(form) { (form.clone(), .Null) } else if all.len() == 1 && all[0].1.is_object() { all[0].clone() } else {
+        wrong.push("${p.at}: a response is one form with its parts, such as {\"FORM\": {\"PART\": VALUE}}, and not ${v.encode()}")
+        return .None
+    }
+    let .Some(form) = form_named(p.at, shape, name, mut wrong) else { return .None }
+    let parts: Vec<(u64, std.json.Value)> = []
+    for (part, x) in pairs(given) { if part_named(p.at, shape.forms[form], part, mut wrong) is .Some(slot) { parts.push((slot, x.clone())) } }
+    .Some((form, parts))
+}
+
+/// The place of a fact or a note in a situation. If nobody knows all names of the types, they are refused already, and this says nothing.
+priv fn slot_named(at: str, shape: Shape, name: str, names: Names, mut wrong: Vec<str>) -> Option<u64> {
+    let fact = shape.facts.find_index({ f => f.name == name })
+    let note = shape.notes.find_index({ n => n.name == name }).map({ move n => n + shape.facts.len() })
+    let (found, known, what): (Option<u64>, bool, str) = match names {
+        .Facts => (fact, shape.facts_known, "fact"),
+        .Notes => (note, shape.notes_known, "note"),
+        .Both => (if fact.is_some() { fact } else { note }, shape.facts_known && shape.notes_known, "fact and no note"),
+    }
+    if found.is_some() { return found }
+    if names == .Facts && note.is_some() { wrong.push("$at: \"$name\" is a note, and only a line of the notes or of a promise names a note") }
+    else if names == .Notes && fact.is_some() { wrong.push("$at: \"$name\" is a fact, and a line of the notes writes no fact") }
+    else if known { wrong.push("$at: the types have no $what \"$name\"") }
+    .None
+}
+priv fn step_named(at: str, shape: Shape, name: str, mut wrong: Vec<str>) -> Option<u64> {
+    let found = index_of(shape.steps, name)
+    if found.is_none() && !shape.steps.is_empty() { wrong.push("$at: the types have no step \"$name\"") }
+    found
+}
+priv fn part_named(at: str, form: Form, name: str, mut wrong: Vec<str>) -> Option<u64> {
+    let found = form.parts.find_index({ s => s.name == name })
+    if found.is_none() { wrong.push("$at: the form \"${form.name}\" has no part \"$name\"") }
+    found
+}
+priv fn form_named(at: str, shape: Shape, name: str, mut wrong: Vec<str>) -> Option<u64> {
+    let found = shape.forms.find_index({ f => f.name == name })
+    if found.is_none() && !shape.forms.is_empty() { wrong.push("$at: the response has no form \"$name\"") }
+    found
+}
+
+/// A condition on `target`: a value, a list (one of these), `{"as": fact or note}`, or `{"not": ...}` around one of the three. `names`: which of the two may stand here.
+priv fn cond_of(at: str, shape: Shape, slot: u64, target: Slot, v: std.json.Value, names: Names, mut wrong: Vec<str>) -> Option<Cond> {
+    let before = wrong.len()
+    let negated = only(v, "not")
+    let c = Cond { slot, negate: negated.is_some(), values: [], same: [] }
+    let inner = negated ?? v.clone()
+    let choices: Vec<std.json.Value> = if inner.is_array() { items_of(inner) } else { [inner] }
+    if choices.is_empty() { wrong.push("$at: \"${target.name}\" has an empty list, so nothing fits") }
+    for choice in choices {
+        if only(choice, "as") is .Some(name) { if other_slot(at, shape, target, name, names, mut wrong) is .Some(other) { c.same.push(other) }; continue }
+        if value_in(at, target, choice, mut wrong) is .Some(value) { c.values.push(value) }
+    }
+    if wrong.len() == before { .Some(c) } else { .None }
+}
+/// A new value: a value, `{"as": fact or note}` or `{"after": fact or note}`. `names`: which of the two may stand here.
+priv fn put_of(at: str, shape: Shape, target: Slot, v: std.json.Value, names: Names, mut wrong: Vec<str>) -> Option<Put> {
+    if only(v, "as") is .Some(name) { return other_slot(at, shape, target, name, names, mut wrong).map({ move other => Put.Same(other) }) }
+    if only(v, "after") is .Some(name) { return other_slot(at, shape, target, name, names, mut wrong).map({ move other => Put.After(other) }) }
+    value_in(at, target, v, mut wrong).map({ move i => Put.Value(i) })
+}
+/// The place of this value in the type of `target`. If the type is refused already, nobody knows its values, and this says nothing.
+priv fn value_in(at: str, target: Slot, v: std.json.Value, mut wrong: Vec<str>) -> Option<u64> {
+    let found = index_of(target.values, v.encode())
+    if found.is_none() && !target.values.is_empty() { wrong.push("$at: \"${target.name}\" can't be ${v.encode()}") }
+    found
+}
+/// What stands behind the only key of an object, if it is this key.
+priv fn only(v: std.json.Value, key: str) -> Option<std.json.Value> {
+    let all = pairs(v)
+    if all.len() == 1 && all[0].0 == key { .Some(all[0].1.clone()) } else { .None }
+}
+/// The fact or the note behind "as" or "after".
+priv fn other_slot(at: str, shape: Shape, target: Slot, name: std.json.Value, names: Names, mut wrong: Vec<str>) -> Option<u64> {
+    let .Some(text) = name.as_str() else { wrong.push("$at: \"${target.name}\" needs the name of a fact${if names == .Facts { "" } else { " or a note" }}, and not ${name.encode()}"); return .None }
+    let .Some(other) = slot_named(at, shape, text, names, mut wrong) else { return .None }
+    if same_values(at, target, shape.slot(other), mut wrong) { .Some(other) } else { .None }
+}
+/// Can `target` take every value of `other`? If one of the types is refused already, nobody knows its values, and this says nothing.
+priv fn same_values(at: str, target: Slot, other: Slot, mut wrong: Vec<str>) -> bool {
+    if other.values == target.values { return true }
+    if !other.values.is_empty() && !target.values.is_empty() { wrong.push("$at: \"${target.name}\" and \"${other.name}\" don't have the same list of values") }
+    false
+}
+
+// ---------- One step in one situation
+
+/// What two entries give differently: if anything happens at all, the form, a part of this form, or a fact.
+/// Or the note into which two lines of the notes write different values, by its place in a situation, or the whole response of two cases.
+@derive(Copy, Eq)
+pub enum About { Happens, Form, Part { form: u64, part: u64 }, Fact(u64), Note(u64), Response }
+/// Two entries, two lines of the notes or two cases that disagree, by their numbers in the machine.
+@derive(Copy, Eq)
+pub struct Clash { pub one: u64, pub other: u64, pub about: About }
+
+/// What a step does in one situation, when all entries that fit are put together, and then all lines of the notes.
+@derive(Eq)
+pub enum Place {
+    /// No entry fits.
+    Hole,
+    Disagree(Vec<Clash>),
+    /// An entry asks for the value after the last one of its type, and nothing disagrees. The step isn't possible here.
+    Cut,
+    /// The form of the response, the values of its parts, and the situation after the step.
+    Goes { form: u64, parts: Vec<u64>, after: Vec<u64> },
+}
+
+/// Does this entry speak about this step in this situation?
+pub fn Machine.covers(m: Machine, entry: u64, now: Vec<u64>, step: u64) -> bool { m.rules[entry].step == step && fits(now, m.rules[entry].status) }
+/// `now`: the value of each fact, and then of each note, by its place in the type.
+pub fn Machine.place(m: Machine, now: Vec<u64>, step: u64) -> Place {
+    match m.outcome(now, step) { .Goes { form, parts, after } => m.noted(now, step, form, parts, after), nothing => nothing }
+}
+/// The same without the lines of the notes. No entry reads a note, so here `now` can also have the facts alone.
+pub fn Machine.outcome(m: Machine, now: Vec<u64>, step: u64) -> Place {
+    let here = [i for i in 0..m.rules.len() if m.covers(i, now, step)]
+    if here.is_empty() { return .Hole }
+    let clashes: Vec<Clash> = []
+    for a in 0..here.len() { for b in a + 1..here.len() { m.compare(now, here[a], here[b], mut clashes) } }
+    if !clashes.is_empty() { return .Disagree(clashes) }
+
+    // From here on, two entries that give the same thing give the same value. What no entry gives is silence, the first value, or the fact as it was.
+    let form: u64 = 0
+    for r in here { form = m.rules[r].form ?? form }
+    let slots = m.shape.forms[form].parts
+    let parts: Vec<u64> = [0 for _ in slots]
+    let after = now.clone()
+    for r in here {
+        for g in m.rules[r].parts { let .Some(v) = value_of(now, g.put, slots[g.slot]) else { return .Cut }; parts[g.slot] = v }
+        for g in m.rules[r].next { let .Some(v) = value_of(now, g.put, m.shape.facts[g.slot]) else { return .Cut }; after[g.slot] = v }
+    }
+    .Goes { form, parts, after }
+}
+/// What the lines of the notes add to a step. All that fit write at the same time: each one reads the situation before the step and the response, and never what another one writes.
+/// `after`: the situation after the step, with the notes as they were.
+priv fn Machine.noted(m: Machine, now: Vec<u64>, step: u64, form: u64, parts: Vec<u64>, after: Vec<u64>) -> Place {
+    // Each note that a line writes: the line, the note and its value.
+    let written: Vec<(u64, u64, u64)> = []
+    let clashes: Vec<Clash> = []
+    for l in m.writers(now, step, form, parts) {
+        for (note, write) in m.notes[l].next {
+            let v = m.written(now, parts, note, write)
+            for (one, same, other) in written { if same == note && other != v { clashes.push(Clash { one, other: l, about: .Note(note) }) } }
+            written.push((l, note, v))
+        }
+    }
+    if !clashes.is_empty() { return .Disagree(clashes) }
+    let noted = after.clone()
+    for (_, note, v) in written { noted[note] = v }
+    .Goes { form, parts: parts.clone(), after: noted }
+}
+/// The value that a line of the notes writes into this note. After the last value of its type a note stays as it is, and the step still happens.
+priv fn Machine.written(m: Machine, now: Vec<u64>, parts: Vec<u64>, note: u64, write: Write) -> u64 {
+    match write { .Said(part) => parts[part], .New(put) => value_of(now, put, m.shape.slot(note)) ?? now[note] }
+}
+/// Does this line of the notes give a note another value than it has before the step? Ask this only of a line that writes here.
+pub fn Machine.changes_note(m: Machine, line: u64, now: Vec<u64>, parts: Vec<u64>) -> bool { m.notes[line].next.any({ n => m.written(now, parts, n.0, n.1) != now[n.0] }) }
+/// The lines of the notes that write when this step happens here with this response.
+pub fn Machine.writers(m: Machine, now: Vec<u64>, step: u64, form: u64, parts: Vec<u64>) -> Vec<u64> { [l for l in 0..m.notes.len() if m.notes[l].watches(now, step, form, parts)] }
+priv fn NoteRule.watches(l: NoteRule, now: Vec<u64>, step: u64, form: u64, parts: Vec<u64>) -> bool {
+    if !l.steps.is_empty() && !l.steps.contains(step) { return false }
+    if l.form is .Some(f) && f != form { return false }
+    fits(now, l.status) && l.parts.all({ c => c.is_met(now, parts[c.slot]) })
+}
+priv fn fits(now: Vec<u64>, status: Vec<Cond>) -> bool { status.all({ c => c.is_met(now, now[c.slot]) }) }
+/// Does this value of a fact, a note or a part of the response meet the condition?
+priv fn Cond.is_met(c: Cond, now: Vec<u64>, value: u64) -> bool { (c.values.contains(value) || c.same.any({ other => now[other] == value })) != c.negate }
+
+/// The situation without its notes. An entry reads no note, so only the facts decide what the product does next.
+pub fn Machine.facts(m: Machine, now: Vec<u64>) -> Vec<u64> { now.slice(0, m.shape.facts.len()) }
+/// The situation after a step that is work: it happens here and changes a fact. `.None`: it does no work here.
+pub fn Machine.work(m: Machine, now: Vec<u64>, step: u64) -> Option<Vec<u64>> {
+    if m.place(now, step) is .Goes { after, .. } && m.facts(after) != m.facts(now) { .Some(after.clone()) } else { .None }
+}
+/// The end: each step of the product happens here, and none of them changes a fact. A hole, a cut or something that disagrees is no proof of that.
+pub fn Machine.is_end(m: Machine, now: Vec<u64>) -> bool { m.own.all({ step => m.place(now, step) is .Goes { after, .. } && m.facts(after) == m.facts(now) }) }
+
+/// The lines of the promises that say `when`.
+pub fn Machine.lines(m: Machine, when: When) -> Vec<u64> { [l for l in 0..m.promises.len() if m.promises[l].when == when] }
+/// Those of them whose `never` fits here. A line that names nothing fits nowhere.
+pub fn Machine.forbids(m: Machine, now: Vec<u64>, when: When) -> Vec<u64> { [l for l in m.lines(when) if !m.promises[l].never.is_empty() && fits(now, m.promises[l].never)] }
+/// The lines that break where the walk is now. After a single case nobody asks for the end, so there only `forbids` counts.
+pub fn Machine.broken(m: Machine, now: Vec<u64>) -> Vec<u64> {
+    let lines = m.forbids(now, .Always)
+    let about_the_end = m.forbids(now, .InTheEnd)
+    if !about_the_end.is_empty() && m.is_end(now) { lines.append_cloned(about_the_end) }
+    lines
+}
+
+/// The whole response of a case at the start. `.None`: it asks for the value after the last one of a type, so the case can't happen there.
+pub fn Machine.answer(m: Machine, case: u64) -> Option<(u64, Vec<u64>)> {
+    let c = m.cases[case]
+    let slots = m.shape.forms[c.form].parts
+    let parts: Vec<u64> = [0 for _ in slots]
+    for g in c.parts { let .Some(v) = value_of(m.shape.start, g.put, slots[g.slot]) else { return .None }; parts[g.slot] = v }
+    .Some((c.form, parts))
+}
+/// What a case does, alone and at the start. It changes no fact, and the lines of the notes see its response.
+pub fn Machine.tried(m: Machine, case: u64) -> Place {
+    let .Some((form, parts)) = m.answer(case) else { return .Cut }
+    m.noted(m.shape.start, m.cases[case].step, form, parts, m.shape.start)
+}
+/// Does this line of the notes ask for the value after the last one here? Then its note stays, and nobody knows the real value.
+pub fn Machine.stops_note(m: Machine, line: u64, now: Vec<u64>) -> bool { m.notes[line].next.any({ n => n.1 is .New(put) && value_of(now, put, m.shape.slot(n.0)).is_none() }) }
+/// Does an entry of `others` ask for the value after the last one here? Then others stop by themselves, and that is a choice of the twin.
+pub fn Machine.stops_others(m: Machine, now: Vec<u64>, step: u64) -> bool {
+    m.rules.any({ r => r.criterion.is_none() && r.step == step && fits(now, r.status) && r.next.any({ g => value_of(now, g.put, m.shape.facts[g.slot]).is_none() }) })
+}
+/// Does the product answer this step of others here? It does if a flow gives a response that isn't silence, or changes a fact, so that the fact has another value after the step.
+/// An entry that says "nothing happens", or that gives a fact the value that it has already, is no answer. An entry of `others` never is one. Ask this only where the step happens.
+pub fn Machine.answers_others(m: Machine, now: Vec<u64>, step: u64) -> bool {
+    m.rules.any({ r => r.criterion.is_some() && r.step == step && fits(now, r.status) && ((r.form ?? 0) != 0 || r.next.any({ g => value_of(now, g.put, m.shape.facts[g.slot]) != .Some(now[g.slot]) })) })
+}
+/// The new value, read before the step. `.None`: it is the one after the last value of its type.
+priv fn value_of(now: Vec<u64>, put: Put, target: Slot) -> Option<u64> {
+    match put {
+        .Value(v) => .Some(v),
+        .Same(fact) => .Some(now[fact]),
+        .After(fact) => if now[fact] + 1 < target.values.len() { .Some(now[fact] + 1) } else { .None },
+    }
+}
+
+/// Everything that two entries give differently in this situation. What stands after the last value of a type differs from every value of this type.
+/// "Nothing happens" is no value: it disagrees with every response and every next status, also with one that would change nothing here.
+priv fn Machine.compare(m: Machine, now: Vec<u64>, one: u64, other: u64, mut clashes: Vec<Clash>) {
+    let a = m.rules[one]
+    let b = m.rules[other]
+    if a.is_quiet() != b.is_quiet() { clashes.push(Clash { one, other, about: .Happens }); return }
+    if a.form is .Some(f) && b.form is .Some(g) {
+        if f == g {
+            for part in differing(now, a.parts, b.parts, m.shape.forms[f].parts) { clashes.push(Clash { one, other, about: .Part { form: f, part } }) }
+        } else { clashes.push(Clash { one, other, about: .Form }) }
+    }
+    for fact in differing(now, a.next, b.next, m.shape.facts) { clashes.push(Clash { one, other, about: .Fact(fact) }) }
+}
+priv fn differing(now: Vec<u64>, a: Vec<Gift>, b: Vec<Gift>, slots: Vec<Slot>) -> Vec<u64> {
+    let found: Vec<u64> = []
+    for x in a {
+        for y in b {
+            if x.slot == y.slot && value_of(now, x.put, slots[x.slot]) != value_of(now, y.put, slots[y.slot]) { found.push(x.slot) }
+        }
+    }
+    found
+}
+
+pub fn Machine.start(m: Machine) -> Vec<u64> { m.shape.start.clone() }
+/// The steps that the walk tries: each one without a case.
+pub fn Machine.steps(m: Machine) -> Vec<u64> { m.walked.clone() }
+pub fn Machine.cases(m: Machine) -> u64 { m.cases.len() }
+pub fn Machine.criteria(m: Machine) -> u64 { m.criteria.len() }
+pub fn Machine.case_step(m: Machine, case: u64) -> u64 { m.cases[case].step }
+pub fn Machine.name(m: Machine) -> str { m.island.clone() }
+pub fn Machine.step_name(m: Machine, step: u64) -> str { m.shape.steps[step].clone() }
+pub fn Machine.entry_name(m: Machine, entry: u64) -> str { m.rules[entry].name.clone() }
+/// The names of the two that disagree.
+pub fn Machine.pair(m: Machine, c: Clash) -> (str, str) {
+    match c.about {
+        .Note(_) => (m.notes[c.one].name.clone(), m.notes[c.other].name.clone()),
+        .Response => (m.case_name(c.one), m.case_name(c.other)),
+        _ => (m.entry_name(c.one), m.entry_name(c.other)),
+    }
+}
+pub fn Machine.case_name(m: Machine, case: u64) -> str { m.cases[case].name.clone() }
+pub fn Machine.criterion_name(m: Machine, criterion: u64) -> str { m.criteria[criterion].clone() }
+pub fn Machine.promise_name(m: Machine, line: u64) -> str { m.promises[line].name.clone() }
+pub fn Machine.note_name(m: Machine, line: u64) -> str { m.notes[line].name.clone() }

@@ -1,0 +1,327 @@
+/// Tests of src/search.blood and src/walk.blood: every order of the steps, the shortest way, and the limit.
+namespace darq_twin
+
+// ---------- Every situation
+
+priv fn at(level: Level, hot: bool, shown: Level) -> str { std.json.encode(Kettle { level, hot, shown }) }
+
+test "the walk of the kettle finds the 15 situations that a person counts" {
+    // Counted by hand: every combination, but never empty and hot. The number is the distance from the start.
+    let counted: Vec<(str, u64)> = [
+        (at(.Empty, false, .Empty), 0),
+        (at(.Half, false, .Empty), 1),
+        (at(.Full, false, .Empty), 2), (at(.Half, true, .Empty), 2), (at(.Half, false, .Half), 2),
+        (at(.Full, true, .Empty), 3), (at(.Full, false, .Full), 3), (at(.Half, true, .Half), 3), (at(.Full, false, .Half), 3), (at(.Empty, false, .Half), 3),
+        (at(.Full, true, .Full), 4), (at(.Full, true, .Half), 4), (at(.Empty, false, .Full), 4),
+        (at(.Half, false, .Full), 5),
+        (at(.Half, true, .Full), 6),
+    ]
+    let found = seam_reached(file_of(kettle()))
+    assert found.len() == 15
+    for one in counted { assert found.contains(one) }
+}
+test "the last line counts the situations, and those where a type cut the walk" {
+    let r = explored([(.Kettle, kettle()), (.Lamp, lamp())])?
+    assert r.told.len() == 2
+    assert counts(r.told[0]) == [15, 6]
+    assert counts(r.told[1]) == [8, 4]
+}
+test "two steps that a type cuts in one situation count as one situation" {
+    let d = kettle()
+    d.others = [
+        an_entry(1, "SomebodyFills", "'next': {'level': {'after': 'level'}}", kettle_md("Use", 3)),
+        an_entry(2, "SomebodyPours", "'next': {'shown': {'after': 'shown'}}", kettle_md("Use", 4)),
+    ]
+    d.flows = [DraftFlow { criterion: "AC1", entries: [an_entry(1, "KettleHeats", "", kettle_md("AC1", 10)), an_entry(2, "KettleShows", "", kettle_md("AC1", 11))] }]
+    // 9 situations. The level is at its end in 3, the shown level in 3, and both in 1 of them.
+    let r = explored([(.Kettle, d)])?
+    assert r.told.len() == 1
+    assert counts(r.told[0]) == [9, 5]
+}
+
+/// The kettle again, and its start is full, hot, and "half" was shown last. No fact starts with the first value of its type.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct HotKettle { pub level: Level = .Full, pub hot: bool = true, pub shown: Level = .Half }
+
+test "the walk begins with the start that the twin gives" {
+    let r = explored([(.HotKettle, kettle_with_a_hole())])?
+    assert r.code == 1
+    assert r.told[0].word == "HOLE"
+    // The start is a hot kettle, so the hole is there, and no way is needed.
+    assert r.told[0].holes == [a_hole("KettleHeats", [], 6)]
+    assert counts(r.told[0]) == [15, 6]
+}
+
+/// A number below `n`. The next one comes from the one before, so a seed always gives the same data.
+priv fn draw(mut x: u64, n: u64) -> u64 {
+    x = (x * 1_103_515_245 + 12_345) % 2_147_483_648
+    x / 65_536 % n
+}
+test "a second, simple walk finds the same situations at the same distance" (seed: u64) {
+    // 18 places for each of the 4 steps. Each step leads to one of them by chance, or nothing happens.
+    let places = all_kettles()
+    let x = seed + 1
+    let steps: Vec<str> = ["SomebodyFills", "SomebodyPours", "KettleHeats", "KettleShows"]
+    let leads: Vec<Vec<Option<u64>>> = [[if draw(mut x, 2) == 0 { .Some(draw(mut x, places.len())) } else { .None } for _ in places] for _ in steps]
+    let d = kettle()
+    d.others = []
+    let entries: Vec<str> = []
+    for s in 0..steps.len() {
+        for p in 0..places.len() {
+            let next = match leads[s][p] { .Some(to) => ", 'next': ${std.json.encode(places[to])}", .None => "" }
+            let what = "'status': ${std.json.encode(places[p])}$next"
+            if s < 2 { d.others.push(an_entry(d.others.len() + 1, steps[s], what, kettle_md("Use", s + 3))) } else { entries.push(an_entry(entries.len() + 1, steps[s], what, kettle_md("AC1", entries.len() + 10))) }
+        }
+    }
+    d.flows = [DraftFlow { criterion: "AC1", entries }]
+
+    // The simple walk: first everything that is one step away, then two, and so on. The first place is the start.
+    let far: Vec<Option<u64>> = [.None for _ in places]
+    far[0] = .Some(0)
+    let waiting: Vec<u64> = [0]
+    let i: u64 = 0
+    while i < waiting.len() {
+        let here = waiting[i]
+        i += 1
+        for s in 0..steps.len() {
+            let .Some(to) = leads[s][here] else { continue }
+            if far[to].is_none() {
+                far[to] = .Some((far[here] ?? 0) + 1)
+                waiting.push(to)
+            }
+        }
+    }
+
+    let found = seam_reached(file_of(d))
+    assert found.len() == waiting.len()
+    for p in waiting { assert found.contains((std.json.encode(places[p]), far[p] ?? 0)) }
+}
+
+// ---------- Holes
+
+/// 4 situations in a row: empty, half, half and hot, empty and hot. `heats` and `shows` are the entries of the two steps of the kettle.
+priv fn a_row(heats: Vec<str>, shows: Vec<str>) -> Draft {
+    let d = kettle()
+    d.others = [
+        an_entry(1, "SomebodyFills", "'status': {'level': 'Empty'}, 'next': {'level': 'Half'}", kettle_md("Use", 3)),
+        an_entry(2, "SomebodyFills", "'status': {'level': {'not': 'Empty'}}", kettle_md("Use", 3)),
+        an_entry(3, "SomebodyPours", "'status': {'level': {'not': 'Empty'}}, 'next': {'level': 'Empty'}", kettle_md("Use", 4)),
+        an_entry(4, "SomebodyPours", "'status': {'level': 'Empty'}", kettle_md("Use", 4)),
+    ]
+    d.flows = [
+        DraftFlow { criterion: "AC1", entries: [an_entry(i + 1, "KettleHeats", heats[i], kettle_md("AC1", i + 10)) for i in 0..heats.len()] },
+        DraftFlow { criterion: "AC2", entries: [an_entry(i + 1, "KettleShows", shows[i], kettle_md("AC2", i + 20)) for i in 0..shows.len()] },
+    ]
+    d
+}
+priv const HEATS_ONCE: str = "'status': {'level': {'not': 'Empty'}, 'hot': false}, 'response': {'Heats': {}}, 'next': {'hot': true}"
+
+test "the walk finds a hole that only one order of three steps reaches" {
+    let r = explored([(.Kettle, a_row([HEATS_ONCE, "'status': {'hot': true}", "'status': {'level': 'Empty', 'hot': false}"], ["'status': {'hot': false}", "'status': {'level': {'not': 'Empty'}}"]))])?
+    assert r.code == 1
+    assert r.told[0].word == "HOLE"
+    assert r.told[0].holes == [a_hole("KettleShows", ["SomebodyFills", "KettleHeats", "SomebodyPours"], 1)]
+    assert counts(r.told[0]) == [4, 0]
+}
+test "a step of others without an entry is a hole, with the shortest way" {
+    let d = kettle()
+    d.others[1] = an_entry(2, "SomebodyPours", "'status': {'hot': false}, 'next': {'level': 'Empty', 'hot': false}", kettle_md("Use", 4))
+    let r = explored([(.Kettle, d)])?
+    assert r.code == 1
+    assert r.told[0].word == "HOLE"
+    assert r.told[0].holes == [a_hole("SomebodyPours", ["SomebodyFills", "KettleHeats"], 6)]
+}
+test "a step of the product without an entry is a hole, with the shortest way" {
+    let r = explored([(.Kettle, kettle_with_a_hole())])?
+    assert r.code == 1
+    assert r.told[0].word == "HOLE"
+    assert r.told[0].holes == [the_hole()]
+}
+test "every step with a hole is shown once, with the way to its nearest place" {
+    let r = explored([(.Kettle, a_row([HEATS_ONCE, "'status': {'level': 'Empty', 'hot': false}", "'status': {'level': 'Half', 'hot': true}"], ["'status': {'level': 'Empty', 'hot': false}", "'status': {'level': 'Half', 'hot': true}"]))])?
+    assert r.code == 1
+    assert r.told[0].word == "HOLE"
+    assert r.told[0].holes.len() == 2
+    assert r.told[0].holes.contains(a_hole("KettleShows", ["SomebodyFills"], 2))
+    assert r.told[0].holes.contains(a_hole("KettleHeats", ["SomebodyFills", "KettleHeats", "SomebodyPours"], 1))
+}
+test "a hole is only called the nearest of all if no nearer one can lie behind entries that disagree" {
+    let d = kettle_with_a_hole()
+    let right = explored([(.Kettle, d.clone())])?
+    assert right.out.contains("the nearest one is after SomebodyFills · KettleHeats\n")
+    d.flows.push(half_heats_otherwise())
+    let r = explored([(.Kettle, d)])?
+    assert r.told[0].word == "HOLE"
+    assert r.out.contains("the nearest one that the walk found is after SomebodyFills · SomebodyFills · KettleHeats\n")
+}
+test "a step without any entry is a hole at the start" {
+    let d = kettle()
+    d.flows = [d.flows[0].clone(), d.flows[1].clone()]
+    let r = explored([(.Kettle, d)])?
+    assert r.code == 1
+    assert r.told[0].word == "HOLE"
+    assert r.told[0].holes == [a_hole("KettleShows", [], 5)]
+}
+test "a step that a type cuts is no hole" {
+    // Nobody can fill a full kettle. The only hole is the one of "kettle heats".
+    let r = explored([(.Kettle, kettle_with_a_hole())])?
+    assert r.told.len() == 1
+    assert r.told[0].holes == [the_hole()]
+    assert counts(r.told[0]) == [15, 6]
+}
+
+// ---------- A way is played again
+
+test "a hole is shown if its way ends there again" {
+    let hole = file_of(kettle_with_a_hole())
+    let t = seam_judged(hole, hole)
+    assert t.word == "HOLE"
+    assert t.holes == [the_hole()]
+    assert !t.whys.contains(.Differs)
+}
+test "a way that ends in another result is unsure, and no hole" {
+    let t = seam_judged(file_of(kettle_with_a_hole()), file_of(kettle()))
+    assert t.word == "UNSURE"
+    assert t.whys.contains(.Differs)
+    assert t.holes.is_empty()
+}
+
+// ---------- The limit
+
+test "a walk that stops at its limit is unsure, and says so" {
+    let small = explored_within([(.Logged, kettle_that_counts())], .Some(5))?
+    assert small.code == 1
+    assert small.told[0].word == "UNSURE"
+    assert not_only(small.told[0], [.Stopped, .StoppedWithout]) == ""
+    assert small.told[0].stopped
+    let big = explored([(.Logged, kettle_that_counts())])?
+    assert not_right(big.told[0]) == ""
+    assert !big.told[0].stopped
+}
+test "a limit of exactly all situations stops nothing, and one less does" {
+    let all = explored_within([(.Kettle, kettle())], .Some(15))?
+    assert all.told.len() == 1
+    assert !all.told[0].whys.contains(.Stopped)
+    assert counts(all.told[0]) == [15, 6]
+    assert explored_within([(.Kettle, kettle())], .Some(14))?.told[0].whys.contains(.Stopped)
+}
+test "an island that stops at its limit doesn't hide the hole of another one" {
+    let orders: Vec<Vec<(Types, Draft)>> = [[(.Kettle, kettle()), (.Lamp, lamp_with_a_hole())], [(.Lamp, lamp_with_a_hole()), (.Kettle, kettle())]]
+    for islands in orders {
+        let r = explored_within(islands, .Some(5))?
+        assert r.code == 1
+        assert r.told.len() == 2
+        for t in r.told {
+            if t.island == "kettle" {
+                assert t.word == "UNSURE"
+                assert t.whys.contains(.Stopped)
+            } else {
+                assert t.word == "HOLE"
+                assert t.holes == [a_hole("LampGoesDark", ["SomebodyPresses"], 1)]
+                assert !t.stopped
+            }
+        }
+    }
+}
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Switches {
+    pub s1: bool = false, pub s2: bool = false, pub s3: bool = false, pub s4: bool = false, pub s5: bool = false, pub s6: bool = false,
+    pub s7: bool = false, pub s8: bool = false, pub s9: bool = false, pub s10: bool = false, pub s11: bool = false, pub s12: bool = false,
+    pub s13: bool = false, pub s14: bool = false, pub s15: bool = false, pub s16: bool = false, pub s17: bool = false, pub s18: bool = false,
+}
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum SwitchStep { P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15, P16, P17, P18, Waits }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum SwitchSays { Nothing, Clicks }
+
+/// 18 switches that somebody presses: 262,144 situations.
+priv fn switches() -> Draft {
+    let d = Draft { name: "switches", steps: [], others: [], flows: [] }
+    for i in 1..=18 {
+        d.steps.push(a_step("P$i", "Others", [], a_source("switches.md", "Use", 3)))
+        d.others.push(an_entry(2 * i - 1, "P$i", "'status': {'s$i': false}, 'next': {'s$i': true}", a_source("switches.md", "Use", 3)))
+        d.others.push(an_entry(2 * i, "P$i", "'status': {'s$i': true}, 'next': {'s$i': false}", a_source("switches.md", "Use", 3)))
+    }
+    d.steps.push(a_step("Waits", "Product", [], a_source("switches.md", "Use", 4)))
+    d.flows = [DraftFlow { criterion: "AC1", entries: [an_entry(1, "Waits", "", a_source("switches.md", "AC1", 10))] }]
+    d
+}
+@tag("slow")
+test "the limit of the tool itself is reached, and then nobody knows" {
+    let r = explored([(.Switches, switches())])?
+    assert r.code == 1
+    assert r.told[0].word == "UNSURE"
+    assert r.told[0].whys.contains(.Stopped)
+    assert r.told[0].stopped
+    assert counts(r.told[0])[0] == 200_000
+}
+
+// ---------- The second machine
+
+test "every way is played again, and one that differs makes the island unsure" {
+    let two = kettle_with_a_hole()
+    two.flows[2].entries = [two.flows[2].entries[0].clone()]
+    let first_only = kettle()
+    first_only.flows[2].entries = [first_only.flows[2].entries[0].clone()]
+    assert seam_judged(file_of(two), file_of(two)).holes.len() == 2
+    for again in [first_only, kettle_with_a_hole()] {
+        let t = seam_judged(file_of(two), file_of(again))
+        assert t.word == "UNSURE"
+        assert t.whys.contains(.Differs)
+        assert t.holes.is_empty()
+    }
+}
+test "a way that leads to another place is unsure, also if the last place of the first one still has the hole" {
+    let again = kettle_with_a_hole()
+    again.flows[0].entries = [an_entry(1, "KettleHeats", "'status': {'level': {'not': 'Empty'}, 'hot': false}, 'response': {'Heats': {'level': {'as': 'level'}}}", kettle_md("AC1", 10))]
+    let t = seam_judged(file_of(kettle_with_a_hole()), file_of(again))
+    assert t.word == "UNSURE"
+    assert t.whys.contains(.Differs)
+}
+test "a way that differs is unsure, also next to entries that disagree, and the reason names its step" {
+    let clash = DraftFlow { criterion: "AC4", entries: [an_entry(1, "KettleShows", "'status': {'shown': {'not': {'as': 'level'}}}, 'response': {'Shows': {'level': 'Full'}}", kettle_md("AC4", 16))] }
+    let hole = kettle_with_a_hole()
+    hole.flows.push(clash.clone())
+    let right = kettle()
+    right.flows.push(clash)
+    assert seam_judged(file_of(hole), file_of(hole)).word == "HOLE"
+    let t = seam_judged(file_of(hole), file_of(right))
+    assert not_only(t, [.Differs]) == ""
+    assert t.differs == ["KettleHeats"]
+    assert t.holes.is_empty() && t.clashes.is_empty()
+}
+test "a way is also played again when the walk stopped at its limit" {
+    let hole = file_of(kettle_with_a_hole())
+    let same = seam_judged(hole, hole, 6)
+    assert same.word == "HOLE" && same.stopped
+    let t = seam_judged(hole, file_of(kettle()), 6)
+    assert t.word == "UNSURE"
+    assert t.whys.contains(.Differs) && t.whys.contains(.Stopped)
+    assert t.holes.is_empty()
+}
+
+test "each island has the whole limit for itself" {
+    let r = explored_within([(.Kettle, kettle()), (.Lamp, lamp())], .Some(15))?
+    assert r.told.len() == 2
+    assert [counts(t)[0] for t in r.told] == [15, 8]
+    assert !r.told.any({ t => t.stopped })
+}
+
+// ---------- Behind entries that disagree
+
+test "behind a step whose entries disagree the walk doesn't go on, and the other steps are still tried" {
+    let d = kettle_with_a_hole()
+    let alone = explored([(.Kettle, d.clone())])?
+    assert alone.told.len() == 1
+    assert alone.told[0].word == "HOLE"
+    assert counts(alone.told[0])[0] == 15
+    // Now nobody knows what the kettle says when it heats. So it never gets hot, and the hole behind it isn't reached.
+    d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "KettleHeats", "'status': {'level': {'not': 'Empty'}, 'hot': false}, 'response': {'Heats': {'level': 'Empty'}}", kettle_md("AC4", 16))] })
+    let both = explored([(.Kettle, d)])?
+    assert both.told.len() == 1
+    assert both.told[0].word == "DISAGREE"
+    assert counts(both.told[0])[0] == 9
+}

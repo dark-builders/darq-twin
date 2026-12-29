@@ -1,0 +1,160 @@
+/// What the types of an island say, as lists of names and values. Behind this file nothing knows the types of a twin.
+namespace darq_twin
+
+/// One island of a twin: its types, as Blood's schema shows them, the start of its facts and of its notes as JSON, and the name of its data file. Nothing is checked yet.
+pub struct Island {
+    priv facts: std.json.Value
+    priv facts_start: str
+    priv notes: std.json.Value
+    priv notes_start: str
+    priv steps: std.json.Value
+    priv says: std.json.Value
+    priv file: str
+}
+
+/// Names an island in the `main` of a twin: the types of its facts, its notes, its steps and its response, the start of its facts and its notes, and its data file.
+/// Every rule stands in the data file, so this takes no function. Only an enum without fields has `std.Variants`, so Blood refuses steps with fields.
+pub fn island<F: std.Json + std.JsonSchema, N: std.Json + std.JsonSchema, S: Copy + std.Variants + std.Json + std.JsonSchema, R: std.JsonSchema>(facts: F, notes: N, file: str) -> Island {
+    Island {
+        facts: std.JsonSchema.json_schema<F>()
+        facts_start: std.json.encode(facts)
+        notes: std.JsonSchema.json_schema<N>()
+        notes_start: std.json.encode(notes)
+        steps: std.JsonSchema.json_schema<S>()
+        says: std.JsonSchema.json_schema<R>()
+        file: file.clone()
+    }
+}
+
+/// A fact, a note or a part of a response: its name, and the JSON text of each value in the order of its type.
+/// Without a value the walk can't take its type, and the island is refused.
+@derive(Eq)
+pub struct Slot { pub name: str, pub values: Vec<str> }
+
+/// One form of a response, such as `Shows`, with its parts. The first form is silence, and it has none.
+@derive(Eq)
+pub struct Form { pub name: str, pub parts: Vec<Slot> }
+
+/// The types of an island. If a type is wrong, the rest is still here, to check the data with.
+pub struct Shape {
+    pub facts: Vec<Slot>
+    /// False: the facts are no struct, so nobody knows their names.
+    pub facts_known: bool
+    pub notes: Vec<Slot>
+    /// The same for the notes.
+    pub notes_known: bool
+    /// The first situation: for each fact, and then for each note, the place of its value in its type.
+    pub start: Vec<u64>
+    /// Empty: nobody knows the names of the steps.
+    pub steps: Vec<str>
+    /// Empty: nobody knows the names of the forms.
+    pub forms: Vec<Form>
+}
+
+/// Reads the types of an island. `wrong` gets a line for each type that the walk can't take.
+pub fn Shape.of(i: Island, mut wrong: Vec<str>) -> Shape {
+    let fields = slots("the fact", i.facts, mut wrong)
+    let note_fields = slots("the note", i.notes, mut wrong)
+    let forms = forms_of(i.says, mut wrong)
+    let steps = steps_of(i.steps, mut wrong)
+    let facts_known = fields.is_some()
+    let facts = fields ?? []
+    let notes_known = note_fields.is_some()
+    let notes = note_fields ?? []
+    for f in facts { if notes.any({ n => n.name == f.name }) { wrong.push("a fact and a note have the same name, \"${f.name}\"") } }
+
+    let start = starts("the fact", facts, i.facts_start, mut wrong)
+    start.append_cloned(starts("the note", notes, i.notes_start, mut wrong))
+    Shape { facts, facts_known, notes, notes_known, start, steps, forms }
+}
+/// The fact or the note at this place of a situation: first come the facts, and then the notes.
+pub fn Shape.slot(s: Shape, place: u64) -> Slot {
+    if place < s.facts.len() { s.facts[place].clone() } else { s.notes[place - s.facts.len()].clone() }
+}
+
+/// The value that each of these starts with. `json`: the whole start, as Blood writes it.
+priv fn starts(what: str, slots: Vec<Slot>, json: str, mut wrong: Vec<str>) -> Vec<u64> {
+    let first = parsed(json)
+    let start: Vec<u64> = []
+    for s in slots {
+        let value = first.get_view(s.name).and_then({ move v => index_of(s.values, v.encode()) })
+        if value.is_none() && !s.values.is_empty() { wrong.push("$what \"${s.name}\" starts with a value that its type doesn't list, because this type changes the shape of its JSON") }
+        // The 0 is never walked: without a first value the island is refused.
+        start.push(value ?? 0)
+    }
+    start
+}
+/// The fields of a struct. A field with a type that the walk can't take stays in the list, without a value. `.None`: this is no struct.
+priv fn slots(what: str, schema: std.json.Value, mut wrong: Vec<str>) -> Option<Vec<Slot>> {
+    let .Some(fields) = schema.get_view("properties") else {
+        wrong.push("${what}s have to be a struct that keeps the shape of its JSON, so their names in the data weren't checked")
+        return .None
+    }
+    let found: Vec<Slot> = []
+    for (name, field) in pairs(fields) {
+        let values = values_of(field)
+        if values.is_empty() {
+            let why = if has_tag(field) { "has a type that changes the shape of its JSON" } else { "has to be a bool or an enum without fields" }
+            wrong.push("$what \"$name\" $why, so its values in the data weren't checked")
+        }
+        found.push(Slot { name: name.clone(), values })
+    }
+    .Some(found)
+}
+
+/// Every value of a bool or of an enum without fields. Empty: this is another type.
+priv fn values_of(schema: std.json.Value) -> Vec<str> {
+    if schema.get_view("enum") is .Some(all) { return [v.encode() for v in items_of(all)] }
+    if schema.get_view("type") is .Some(name) && name.as_str() == .Some("boolean") { ["false", "true"] } else { [] }
+}
+
+/// The forms of a response. Empty: it is no enum, or its JSON has another shape.
+priv fn forms_of(schema: std.json.Value, mut wrong: Vec<str>) -> Vec<Form> {
+    let found: Vec<Form> = []
+    if !has_tag(schema) {
+        // An enum without any field is one list of names.
+        if schema.get_view("enum") is .Some(names) { for name in items_of(names) { found.push(silent(name)) } }
+        if schema.get_view("oneOf") is .Some(variants) {
+            for variant in items_of(variants) {
+                if variant.get_view("const") is .Some(name) { found.push(silent(name)); continue }
+                let .Some(fields) = variant.get_view("properties") else { continue }
+                for (name, parts) in pairs(fields) {
+                    if found.is_empty() { wrong.push("the first form of the response, \"$name\", has to be silence: a variant without fields") }
+                    found.push(Form { name: name.clone(), parts: slots("$name: the part", parts, mut wrong) ?? [] })
+                }
+            }
+        }
+    }
+    if found.is_empty() { wrong.push("the response has to be an enum that keeps the shape of its JSON, so no form in the data was checked") }
+    found
+}
+/// A form without parts.
+priv fn silent(name: std.json.Value) -> Form { Form { name: name.as_str() ?? name.encode(), parts: [] } }
+
+/// The names of the steps. Empty: they are no enum without fields, or their JSON has another shape.
+priv fn steps_of(schema: std.json.Value, mut wrong: Vec<str>) -> Vec<str> {
+    let names: Vec<str> = []
+    for step in items_of(schema.get("enum") ?? .Null) { if step.as_str() is .Some(name) { names.push(name.clone()) } }
+    if names.is_empty() { wrong.push("the steps have to be an enum that keeps the shape of its JSON, so no step in the data was checked") }
+    names
+}
+
+/// An enum with `@std.Json(tag: "kind")` is an object with one fixed value behind this key. No other schema has such a key.
+priv fn has_tag(schema: std.json.Value) -> bool {
+    let .Some(variants) = schema.get_view("oneOf") else { return false }
+    items_of(variants).any({ v => pairs(v.get("properties") ?? .Null).any({ p => p.1.get_view("const").is_some() }) })
+}
+
+// ---------- JSON, for all files
+
+/// The value of a text that Blood wrote itself.
+priv fn parsed(json: str) -> std.json.Value { std.json.Value.parse(json) ?? .Null }
+/// The values of a list. Empty: this is no list.
+priv fn items_of(v: std.json.Value) -> Vec<std.json.Value> {
+    match v { .List { items } => [items[i].clone() for i in 0..items.len()], _ => [] }
+}
+/// The keys of an object with their values, in the order of the text. A key can stand there twice. Empty: this is no object.
+priv fn pairs(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    match v { .Object { keys, values } => [(keys[i].clone(), values[i].clone()) for i in 0..keys.len()], _ => [] }
+}
+priv fn index_of(all: Vec<str>, name: str) -> Option<u64> { all.find_index({ x => x == name }) }

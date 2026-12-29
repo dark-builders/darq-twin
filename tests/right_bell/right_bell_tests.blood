@@ -1,0 +1,30 @@
+/// The test runs the same island as `main`, with its own data file and with a copy of it in memory.
+namespace right_bell
+
+/// Its own data file.
+priv fn own_data() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text("${up()?}tests/right_bell/bell.json")? }
+/// The way from the folder where `blood test` runs to the one of the workspace. In the folder of a member it runs the tests of all members.
+priv fn up() -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    for way in ["", "../"] { if std.sys.Fs.exists("${way}workspace.blood")? { return way.clone() } }
+    "../../"
+}
+priv fn explored(data: str) -> (u8, str) fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("bell.json", data)?
+        let code = darq_twin.run(islands(), ["explore"])
+        (code, std.sys.Stdio.Capture.stdout_text()?)
+    }
+}
+test "the right bell holds, and its copy with a promise that can't break is unsure" {
+    let data = provide { std.sys.SystemFs } { own_data()? }
+    let (code, out) = explored(data)?
+    assert code == 0
+    assert out.contains(" HOLDS ")
+    // One wrong answer is never wrong about both, so nothing breaks P4.
+    let line = "{\"promise\": \"P4\", \"when\": \"Always\", \"never\": {\"wrong_number\": true, \"wrong_blink\": true}, \"source\": {\"doc\": \"bell.md\", \"number\": \"P4\", \"line\": 23}}"
+    let copy = data.replace("  \"promises\": [\n", "  \"promises\": [\n    $line,\n")
+    assert copy != data
+    let (doubt, text) = explored(copy)?
+    assert doubt == 1
+    assert text.contains(" UNSURE ") && text.contains("P4")
+}

@@ -1,0 +1,151 @@
+{
+  "island": "darq-twin",
+  "steps": [
+    {"name": "AuthorWritesAPromiseThatBreaks", "by": "Others", "source": {"doc": "spec.md", "number": "AC2", "line": 33}},
+    {"name": "AuthorDropsThePromises", "by": "Others", "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"name": "AuthorLeavesAHole", "by": "Others", "source": {"doc": "spec.md", "number": "AC24", "line": 38}},
+    {"name": "AuthorLetsEntriesDisagree", "by": "Others", "source": {"doc": "spec.md", "number": "AC26", "line": 39}},
+    {"name": "AuthorWritesACircle", "by": "Others", "source": {"doc": "spec.md", "number": "AC33", "line": 40}},
+    {"name": "AuthorGivesTheProductNoStep", "by": "Others", "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"name": "AuthorWritesSomethingUnused", "by": "Others", "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"name": "AuthorWritesAPromiseThatCantBreak", "by": "Others", "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"name": "AuthorWritesALineThatIsNeverChecked", "by": "Others", "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"name": "PlanGetsTooBig", "by": "Others", "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"name": "AuthorWritesAnIdleCriterion", "by": "Others", "source": {"doc": "spec.md", "number": "AC21", "line": 46}},
+    {"name": "ToolExplores", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC25", "line": 47}},
+    {"name": "ToolExploresIslandsThatHold", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC4", "line": 32}},
+    {"name": "ToolExploresIslandsAndOneBreaks", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC4", "line": 32}},
+    {"name": "ToolExploresIslandsAndOneIsUnsure", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC4", "line": 32}},
+    {"name": "ToolExploresAnotherOrder", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC28", "line": 34}},
+    {"name": "ToolExploresABrokenStart", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC30", "line": 35}},
+    {"name": "ToolGetsAnUnknownPromise", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC30", "line": 35}},
+    {"name": "ToolExploresNotesThatDisagree", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC31", "line": 36}},
+    {"name": "ToolGetsAFlowThatNamesANote", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC31", "line": 36}},
+    {"name": "ToolExploresACaseThatBreaks", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC32", "line": 37}},
+    {"name": "ToolExploresCasesThatDisagree", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC32", "line": 37}},
+    {"name": "ToolGetsACaseWithAStatus", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC32", "line": 37}},
+    {"name": "ToolExploresAValueNextToTheOneAfterTheLast", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC26", "line": 39}},
+    {"name": "ToolShowsTheSchema", "by": "Product", "answers": ["Schema"], "source": {"doc": "spec.md", "number": "AC1", "line": 41}},
+    {"name": "ToolGetsAWrongCommand", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"name": "ToolGetsAnUnreadableFile", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"name": "ToolGetsNoIsland", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"name": "ToolGetsUnfitData", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"name": "ToolGetsAWrongName", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"name": "ToolGetsAWrongType", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"name": "ToolGetsAPartWithoutASource", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC27", "line": 43}},
+    {"name": "ToolCantWriteTheResult", "by": "Product", "answers": ["Refusal"], "source": {"doc": "spec.md", "number": "AC34", "line": 44}},
+    {"name": "ToolExploresATypeThatStopsAnEntry", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"name": "ToolExploresATypeThatCuts", "by": "Product", "answers": ["LastLine"], "source": {"doc": "spec.md", "number": "AC29", "line": 48}},
+    {"name": "ToolExploresABrokenEnd", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC35", "line": 49}},
+    {"name": "ToolExploresAHoleThatLooksLikeAnEnd", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC35", "line": 49}},
+    {"name": "ToolExploresALineThatNeverBreaks", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC36", "line": 50}},
+    {"name": "ToolExploresAPromiseThatBreaksForAnotherCriterion", "by": "Product", "answers": ["Verdict"], "source": {"doc": "spec.md", "number": "AC36", "line": 50}},
+    {"name": "ToolCountsTheWrongAnswers", "by": "Product", "answers": ["LastLine"], "source": {"doc": "spec.md", "number": "AC37", "line": 51}},
+    {"name": "ToolTriesNoWrongAnswer", "by": "Product", "answers": ["LastLine"], "source": {"doc": "spec.md", "number": "AC37", "line": 51}},
+    {"name": "ToolShowsTheLongList", "by": "Product", "answers": ["LongList"], "source": {"doc": "spec.md", "number": "AC38", "line": 52}}
+  ],
+  "others": [
+    {"n": 1, "step": "AuthorWritesAPromiseThatBreaks", "next": {"promises": "Broken"}, "source": {"doc": "spec.md", "number": "AC2", "line": 33}},
+    {"n": 2, "step": "AuthorDropsThePromises", "next": {"promises": "Missing"}, "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"n": 3, "step": "AuthorLeavesAHole", "next": {"hole": true}, "source": {"doc": "spec.md", "number": "AC24", "line": 38}},
+    {"n": 4, "step": "AuthorLetsEntriesDisagree", "next": {"disagrees": true}, "source": {"doc": "spec.md", "number": "AC26", "line": 39}},
+    {"n": 5, "step": "AuthorWritesACircle", "next": {"work": "GoesRound"}, "source": {"doc": "spec.md", "number": "AC33", "line": 40}},
+    {"n": 6, "step": "AuthorGivesTheProductNoStep", "next": {"work": "Missing"}, "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"n": 7, "step": "AuthorWritesSomethingUnused", "next": {"doubt": "SomethingUnused"}, "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"n": 8, "step": "AuthorWritesAPromiseThatCantBreak", "next": {"doubt": "PromiseCantBreak"}, "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"n": 9, "step": "AuthorWritesALineThatIsNeverChecked", "next": {"doubt": "LineNotChecked"}, "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"n": 10, "step": "PlanGetsTooBig", "next": {"doubt": "LimitReached"}, "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"n": 11, "step": "AuthorWritesAnIdleCriterion", "next": {"idle_criterion": true}, "source": {"doc": "spec.md", "number": "AC21", "line": 46}}
+  ],
+  "flows": [
+    {"criterion": "AC2", "promises": ["P4"], "entries": [
+      {"n": 1, "step": "ToolExplores", "status": {"promises": "Broken"},
+       "response": {"Verdict": {"word": "Breaks", "proof": "ShortestWay", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC2", "line": 33}}
+    ]},
+    {"criterion": "AC24", "promises": ["P1"], "entries": [
+      {"n": 1, "step": "ToolExplores", "status": {"promises": {"not": "Broken"}, "hole": true},
+       "response": {"Verdict": {"word": "Hole", "proof": "ShortestWay", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC24", "line": 38}}
+    ]},
+    {"criterion": "AC26", "promises": ["P1"], "entries": [
+      {"n": 1, "step": "ToolExplores", "status": {"promises": {"not": "Broken"}, "hole": false, "disagrees": true},
+       "response": {"Verdict": {"word": "Disagree", "proof": "BothSources", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC26", "line": 39}}
+    ]},
+    {"criterion": "AC33", "promises": ["P1"], "entries": [
+      {"n": 1, "step": "ToolExplores", "status": {"promises": {"not": "Broken"}, "hole": false, "disagrees": false, "work": "GoesRound"},
+       "response": {"Verdict": {"word": "NeverEnds", "proof": "TheCircle", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC33", "line": 40}}
+    ]},
+    {"criterion": "AC3", "promises": ["P1"], "entries": [
+      {"n": 1, "step": "ToolExplores", "status": {"promises": "Missing", "hole": false, "disagrees": false, "work": {"not": "GoesRound"}},
+       "response": {"Verdict": {"word": "Unsure", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+      {"n": 2, "step": "ToolExplores", "status": {"promises": {"not": "Broken"}, "hole": false, "disagrees": false, "work": "Missing"},
+       "response": {"Verdict": {"word": "Unsure", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+      {"n": 3, "step": "ToolExplores", "status": {"promises": {"not": "Broken"}, "hole": false, "disagrees": false, "work": {"not": "GoesRound"}, "doubt": {"not": "Nothing"}},
+       "response": {"Verdict": {"word": "Unsure", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC3", "line": 45}}
+    ]},
+    {"criterion": "AC21", "promises": ["P1"], "entries": [
+      {"n": 1, "step": "ToolExplores", "status": {"promises": {"not": "Broken"}, "hole": false, "disagrees": false, "work": {"not": "GoesRound"}, "idle_criterion": true},
+       "response": {"Verdict": {"word": "Unsure", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC21", "line": 46}}
+    ]},
+    {"criterion": "AC25", "promises": ["P5"], "entries": [
+      {"n": 1, "step": "ToolExplores", "status": {"promises": "Kept", "hole": false, "disagrees": false, "work": "Ends", "doubt": "Nothing", "idle_criterion": false},
+       "response": {"Verdict": {"word": "Holds", "exit_code": "Zero"}}, "source": {"doc": "spec.md", "number": "AC25", "line": 47}}
+    ]}
+  ],
+  "notes": [
+    {"steps": ["ToolExplores"], "status": {"promises": {"not": "Kept"}}, "response": {"Verdict": {"word": "Holds"}}, "next": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 13}},
+    {"steps": ["ToolExplores"], "status": {"hole": true}, "response": {"Verdict": {"word": "Holds"}}, "next": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 13}},
+    {"steps": ["ToolExplores"], "status": {"disagrees": true}, "response": {"Verdict": {"word": "Holds"}}, "next": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 13}},
+    {"steps": ["ToolExplores"], "status": {"work": {"not": "Ends"}}, "response": {"Verdict": {"word": "Holds"}}, "next": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 13}},
+    {"steps": ["ToolExplores"], "status": {"doubt": {"not": "Nothing"}}, "response": {"Verdict": {"word": "Holds"}}, "next": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 13}},
+    {"steps": ["ToolExplores"], "status": {"idle_criterion": true}, "response": {"Verdict": {"word": "Holds"}}, "next": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 13}},
+    {"steps": ["ToolExploresIslandsAndOneBreaks", "ToolExploresIslandsAndOneIsUnsure", "ToolExploresAnotherOrder", "ToolExploresABrokenStart", "ToolExploresNotesThatDisagree", "ToolExploresACaseThatBreaks", "ToolExploresCasesThatDisagree", "ToolExploresABrokenEnd", "ToolExploresAHoleThatLooksLikeAnEnd",
+               "ToolExploresAValueNextToTheOneAfterTheLast", "ToolExploresATypeThatStopsAnEntry", "ToolExploresALineThatNeverBreaks", "ToolExploresAPromiseThatBreaksForAnotherCriterion"],
+     "response": {"Verdict": {"word": "Holds"}}, "next": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 5}},
+    {"steps": ["ToolExploresATypeThatCuts"], "response": {"LastLine": {"cut_by_a_type": false}}, "next": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 5}},
+    {"steps": ["ToolTriesNoWrongAnswer"], "response": {"LastLine": {"wrong_answers": {"not": "NoneTried"}}}, "next": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 5}},
+    {"response": {"Refusal": {"exit_code": "Zero"}}, "next": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 5}},
+    {"response": {"Verdict": {"word": "Breaks", "proof": {"not": ["ShortestWay", "TheCase"]}}}, "next": {"no_proof": true}, "source": {"doc": "spec.md", "number": "P4", "line": 6}},
+    {"response": {"Verdict": {"word": "Wrong", "proof": {"not": ["ShortestWay", "TheCase", "TheWrongLine"]}}}, "next": {"no_proof": true}, "source": {"doc": "spec.md", "number": "P4", "line": 6}},
+    {"response": {"Verdict": {"word": "Holds", "exit_code": {"not": "Zero"}}}, "next": {"wrong_exit_code": true}, "source": {"doc": "spec.md", "number": "P5", "line": 7}},
+    {"response": {"Verdict": {"word": {"not": "Holds"}, "exit_code": {"not": "One"}}}, "next": {"wrong_exit_code": true}, "source": {"doc": "spec.md", "number": "P5", "line": 7}},
+    {"response": {"Schema": {"exit_code": {"not": "Zero"}}}, "next": {"wrong_exit_code": true}, "source": {"doc": "spec.md", "number": "P5", "line": 7}},
+    {"response": {"Refusal": {"exit_code": {"not": "Two"}}}, "next": {"wrong_exit_code": true}, "source": {"doc": "spec.md", "number": "P5", "line": 7}}
+  ],
+  "promises": [
+    {"promise": "P1", "when": "Always", "never": {"false_pass": true}, "source": {"doc": "spec.md", "number": "P1", "line": 5}},
+    {"promise": "P4", "when": "Always", "never": {"no_proof": true}, "source": {"doc": "spec.md", "number": "P4", "line": 6}},
+    {"promise": "P5", "when": "Always", "never": {"wrong_exit_code": true}, "source": {"doc": "spec.md", "number": "P5", "line": 7}}
+  ],
+  "cases": [
+    {"criterion": "AC4", "promises": ["P5"], "step": "ToolExploresIslandsThatHold", "response": {"Verdict": {"word": "Holds", "exit_code": "Zero"}}, "source": {"doc": "spec.md", "number": "AC4", "line": 32}},
+    {"criterion": "AC4", "promises": ["P5"], "step": "ToolExploresIslandsAndOneBreaks", "response": {"Verdict": {"word": "Breaks", "proof": "ShortestWay", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC4", "line": 32}},
+    {"criterion": "AC4", "promises": ["P5"], "step": "ToolExploresIslandsAndOneIsUnsure", "response": {"Verdict": {"word": "Unsure", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC4", "line": 32}},
+    {"criterion": "AC28", "promises": ["P1"], "step": "ToolExploresAnotherOrder", "response": {"Verdict": {"word": "Breaks", "proof": "ShortestWay", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC28", "line": 34}},
+    {"criterion": "AC30", "promises": ["P1"], "step": "ToolExploresABrokenStart", "response": {"Verdict": {"word": "Breaks", "proof": "ShortestWay", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC30", "line": 35}},
+    {"criterion": "AC30", "promises": ["P1"], "step": "ToolGetsAnUnknownPromise", "response": {"Refusal": {"reason": "EveryPlace", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC30", "line": 35}},
+    {"criterion": "AC31", "promises": ["P1"], "step": "ToolExploresNotesThatDisagree", "response": {"Verdict": {"word": "Disagree", "proof": "BothSources", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC31", "line": 36}},
+    {"criterion": "AC31", "promises": ["P1"], "step": "ToolGetsAFlowThatNamesANote", "response": {"Refusal": {"reason": "EveryPlace", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC31", "line": 36}},
+    {"criterion": "AC32", "promises": ["P1"], "step": "ToolExploresACaseThatBreaks", "response": {"Verdict": {"word": "Breaks", "proof": "TheCase", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC32", "line": 37}},
+    {"criterion": "AC32", "promises": ["P1"], "step": "ToolExploresCasesThatDisagree", "response": {"Verdict": {"word": "Disagree", "proof": "BothSources", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC32", "line": 37}},
+    {"criterion": "AC32", "promises": ["P1"], "step": "ToolGetsACaseWithAStatus", "response": {"Refusal": {"reason": "EveryPlace", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC32", "line": 37}},
+    {"criterion": "AC26", "promises": ["P1"], "step": "ToolExploresAValueNextToTheOneAfterTheLast", "response": {"Verdict": {"word": "Disagree", "proof": "BothSources", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC26", "line": 39}},
+    {"criterion": "AC1", "step": "ToolShowsTheSchema", "response": {"Schema": {"exit_code": "Zero"}}, "source": {"doc": "spec.md", "number": "AC1", "line": 41}},
+    {"criterion": "AC18", "promises": ["P1", "P5"], "step": "ToolGetsAWrongCommand", "response": {"Refusal": {"reason": "Why", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"criterion": "AC18", "promises": ["P1", "P5"], "step": "ToolGetsAnUnreadableFile", "response": {"Refusal": {"reason": "Why", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"criterion": "AC18", "promises": ["P1", "P5"], "step": "ToolGetsNoIsland", "response": {"Refusal": {"reason": "Why", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"criterion": "AC18", "promises": ["P1", "P5"], "step": "ToolGetsUnfitData", "response": {"Refusal": {"reason": "EveryPlace", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"criterion": "AC18", "promises": ["P1", "P5"], "step": "ToolGetsAWrongName", "response": {"Refusal": {"reason": "EveryPlace", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"criterion": "AC18", "promises": ["P1", "P5"], "step": "ToolGetsAWrongType", "response": {"Refusal": {"reason": "EveryPlace", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC18", "line": 42}},
+    {"criterion": "AC27", "promises": ["P1"], "step": "ToolGetsAPartWithoutASource", "response": {"Refusal": {"reason": "ThePart", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC27", "line": 43}},
+    {"criterion": "AC34", "promises": ["P1", "P5"], "step": "ToolCantWriteTheResult", "response": {"Refusal": {"reason": "Why", "exit_code": "Two"}}, "source": {"doc": "spec.md", "number": "AC34", "line": 44}},
+    {"criterion": "AC3", "promises": ["P1"], "step": "ToolExploresATypeThatStopsAnEntry", "response": {"Verdict": {"word": "Unsure", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC3", "line": 45}},
+    {"criterion": "AC29", "promises": ["P1"], "step": "ToolExploresATypeThatCuts", "response": {"LastLine": {"situations": true, "cut_by_a_type": true, "wrong_answers": "BothNumbers"}}, "source": {"doc": "spec.md", "number": "AC29", "line": 48}},
+    {"criterion": "AC35", "promises": ["P1"], "step": "ToolExploresABrokenEnd", "response": {"Verdict": {"word": "Breaks", "proof": "ShortestWay", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC35", "line": 49}},
+    {"criterion": "AC35", "promises": ["P1"], "step": "ToolExploresAHoleThatLooksLikeAnEnd", "response": {"Verdict": {"word": "Hole", "proof": "ShortestWay", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC35", "line": 49}},
+    {"criterion": "AC36", "promises": ["P1"], "step": "ToolExploresALineThatNeverBreaks", "response": {"Verdict": {"word": "Unsure", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC36", "line": 50}},
+    {"criterion": "AC36", "promises": ["P1"], "step": "ToolExploresAPromiseThatBreaksForAnotherCriterion", "response": {"Verdict": {"word": "Unsure", "exit_code": "One"}}, "source": {"doc": "spec.md", "number": "AC36", "line": 50}},
+    {"criterion": "AC37", "promises": ["P1"], "step": "ToolCountsTheWrongAnswers", "response": {"LastLine": {"situations": true, "cut_by_a_type": true, "wrong_answers": "BothNumbers"}}, "source": {"doc": "spec.md", "number": "AC37", "line": 51}},
+    {"criterion": "AC37", "promises": ["P1"], "step": "ToolTriesNoWrongAnswer", "response": {"LastLine": {"situations": true, "cut_by_a_type": true, "wrong_answers": "NoneTried"}}, "source": {"doc": "spec.md", "number": "AC37", "line": 51}},
+    {"criterion": "AC38", "step": "ToolShowsTheLongList", "response": {"LongList": {"each_wrong_answer": true, "shortest_way": true}}, "source": {"doc": "spec.md", "number": "AC38", "line": 52}}
+  ]
+}

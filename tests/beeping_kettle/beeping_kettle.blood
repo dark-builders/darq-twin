@@ -1,0 +1,29 @@
+/// A kettle that breaks two promises: one in the walk, and one with a single case.
+/// P1: a kettle that heated is never empty. P2: the kettle wakes nobody.
+/// Run it in this folder: `blood run beeping_kettle.main -- explore`
+namespace beeping_kettle
+
+/// The start is an empty, cold kettle.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Kettle { pub full: bool = false, pub hot: bool = false }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct KettleNotes {
+    /// It heated in this run.
+    pub heated: bool = false
+    /// It beeped at night.
+    pub woke_somebody: bool = false
+}
+
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum KettleStep { SomebodyFills, SomebodyPours, KettleHeats, KettleBeepsAtNight }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum KettleSays { Nothing, Heats, Beeps { loud: bool = false } }
+
+/// The islands of this twin, for `main` and for a test.
+pub fn islands() -> Vec<darq_twin.Island> { [darq_twin.island<Kettle, KettleNotes, KettleStep, KettleSays>(Kettle {}, KettleNotes {}, "kettle.json")] }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } { darq_twin.run(islands(), std.os.args()) }

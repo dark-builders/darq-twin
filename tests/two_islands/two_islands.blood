@@ -1,0 +1,60 @@
+/// A kettle and a lamp: two islands with types of their own, in one twin.
+/// `kettle.json` has a hole, and in `lamp.json` two entries disagree. Run it in this folder: `blood run two_islands.main -- explore`
+namespace two_islands
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Level { Empty, Half, Full }
+
+/// The start is an empty, cold kettle.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Kettle {
+    pub level: Level = .Empty
+    pub hot: bool = false
+    /// The level that the kettle showed last.
+    pub shown: Level = .Empty
+}
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct KettleNotes { pub was_hot: bool = false }
+
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum KettleStep { SomebodyFills, SomebodyPours, KettleHeats, KettleShows }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum KettleSays { Nothing, Heats { level: Level = .Empty }, Shows { level: Level = .Empty, hot: bool = false } }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Color { White, Red }
+
+/// The start is a dark lamp, switched off.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Lamp {
+    /// The switch.
+    pub on: bool = false
+    /// The light.
+    pub lit: bool = false
+    pub color: Color = .White
+}
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct LampNotes { pub was_lit: bool = false }
+
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum LampStep { SomebodyPresses, SomebodyTurns, LampLights, LampGoesDark }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum LampSays { Nothing, Lights { color: Color = .White }, Dark }
+
+/// The islands of this twin, for `main` and for a test.
+pub fn islands() -> Vec<darq_twin.Island> {
+    [
+        darq_twin.island<Kettle, KettleNotes, KettleStep, KettleSays>(Kettle {}, KettleNotes {}, "kettle.json"),
+        darq_twin.island<Lamp, LampNotes, LampStep, LampSays>(Lamp {}, LampNotes {}, "lamp.json"),
+    ]
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } { darq_twin.run(islands(), std.os.args()) }

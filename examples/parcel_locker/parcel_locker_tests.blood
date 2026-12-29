@@ -1,0 +1,41 @@
+/// The test runs the same two islands as `main`, with their own data files and with a copy of the door in memory.
+namespace parcel_locker
+
+/// One of its own data files.
+priv fn own_data(file: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text("${up()?}examples/parcel_locker/$file")? }
+/// The way from the folder where `blood test` runs to the one of the workspace. In the folder of a member it runs the tests of all members.
+priv fn up() -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    for way in ["", "../"] { if std.sys.Fs.exists("${way}workspace.blood")? { return way.clone() } }
+    "../../"
+}
+priv fn explored(door: str, screen: str) -> (u8, str) fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("door.json", door)?
+        std.sys.write_text("screen.json", screen)?
+        let code = darq_twin.run(islands(), ["explore"])
+        (code, std.sys.Stdio.Capture.stdout_text()?)
+    }
+}
+/// The line with the word of this island, and the line below it. If the island holds, that one has its counts.
+priv fn about(out: str, island: str) -> str {
+    let lines = out.lines()
+    let .Some(i) = lines.find_index({ l => l.ends_with(" $island") }) else { return "nothing about $island" }
+    if i + 1 < lines.len() { "${lines[i]}\n${lines[i + 1]}" } else { lines[i].clone() }
+}
+test "the door only answers and holds with 5 situations, the screen holds with its case, and a locked door that counts a code breaks P2" {
+    let (door, screen) = provide { std.sys.SystemFs } { (own_data("door.json")?, own_data("screen.json")?) }
+    assert !door.contains("\"Product\"")
+    let (code, out) = explored(door, screen)?
+    assert code == 0
+    // The closed door after 0, 1, 2 and 3 wrong codes, and the open one.
+    let of_door = about(out, "door")
+    assert of_door.contains(" HOLDS ") && of_door.contains(" 5 situations, 0 where a type cut the walk")
+    let of_screen = about(out, "screen")
+    assert of_screen.contains(" HOLDS ") && of_screen.contains(" 1 situation, 0 where a type cut the walk, 1 case")
+    let copy = door.replace("\"counted\": false", "\"counted\": true")
+    assert copy != door
+    let (wrong, text) = explored(copy, screen)?
+    assert wrong == 1
+    assert about(text, "door").contains(" BREAKS ") && text.contains("P2")
+    assert about(text, "screen").contains(" HOLDS ")
+}

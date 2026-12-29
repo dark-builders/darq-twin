@@ -1,0 +1,355 @@
+/// Tests of src/commands.blood: islands, words, exit codes, and what a command refuses. How a result looks isn't tested, only what it says.
+namespace darq_twin
+
+// ---------- Two islands in one run
+
+test "two islands: one has a hole, and in the other one two entries disagree" {
+    let r = explored([(.Kettle, kettle_with_a_hole()), (.Lamp, lamp_that_disagrees())])?
+    assert r.code == 1
+    assert r.told.len() == 2
+    let (k, l) = (r.told[0].clone(), r.told[1].clone())
+    assert k.island == "kettle" && k.word == "HOLE"
+    assert k.holes == [the_hole()]
+    assert counts(k) == [15, 6]
+    assert l.island == "lamp" && l.word == "DISAGREE"
+    assert l.clashes.len() == 1
+    assert shows(l, "AC1, flow 1, entry 1 (lamp.md:10)", "AC3, flow 1, entry 1 (lamp.md:16)", "color")
+    assert counts(l) == [8, 4]
+    // The text itself says all of it.
+    for word in ["HOLE", "KettleHeats", "SomebodyFills", "DISAGREE", "AC1, flow 1, entry 1 (lamp.md:10)", "AC3, flow 1, entry 1 (lamp.md:16)", k.last, l.last] { assert r.out.contains(word) }
+}
+test "the same two islands with wrong names are refused, and every misfit is there" {
+    let k = kettle_with_a_hole()
+    k.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'levle': 'Empty'}", kettle_md("AC1", 12))
+    k.others[0] = an_entry(1, "SomebodyFils", "'next': {'level': {'after': 'level'}}", kettle_md("Use", 3))
+    let l = lamp_that_disagrees()
+    l.flows[2].entries[0] = an_entry(1, "LampLights", "'status': {'color': 'Rad'}, 'response': {'Lights': {'color': 'White'}}", lamp_md("AC3", 16))
+    assert not_refused_for(explored([(.Kettle, k), (.Lamp, l)])?, [["levle", "kettle.md:12"], ["SomebodyFils", "kettle.md:3"], ["Rad", "lamp.md:16"]]) == ""
+}
+test "an island says the same alone and next to another one, in both orders" {
+    let (k, l) = ((Types.Kettle, kettle_with_a_hole()), (Types.Lamp, lamp()))
+    let kettle_alone = explored([k.clone()])?
+    let lamp_alone = explored([l.clone()])?
+    assert kettle_alone.told.len() == 1 && lamp_alone.told.len() == 1
+    let alone: Vec<Told> = [kettle_alone.told[0].clone(), lamp_alone.told[0].clone()]
+    let orders: Vec<Vec<(Types, Draft)>> = [[k.clone(), l.clone()], [l.clone(), k.clone()]]
+    for islands in orders {
+        let both = explored(islands)?
+        assert both.code == 1
+        assert both.told.len() == 2
+        assert both.told[0].island != both.told[1].island
+        for t in both.told {
+            let i: u64 = if t.island == "kettle" { 0 } else { 1 }
+            assert t.island == alone[i].island
+            assert t.word == alone[i].word
+            assert t.holes == alone[i].holes
+            assert t.last == alone[i].last
+        }
+    }
+}
+test "a hole only in the second island is no pass, and the first one keeps its own word" {
+    let r = explored([(.Lamp, lamp()), (.Kettle, kettle_with_a_hole())])?
+    assert r.code == 1
+    assert r.told.len() == 2
+    assert r.told[0].word == "UNSURE"
+    assert r.told[1].word == "HOLE"
+}
+test "the exit code of a run is the highest one of its islands, in every order" {
+    // Other tests show it through the command. This one also has no island, and three of them.
+    let cases: Vec<(Vec<u8>, u8)> = [([0, 0], 0), ([0, 1], 1), ([1, 0], 1), ([0, 1, 0], 1), ([0, 0, 1], 1), ([], 2)]
+    for (codes, code) in cases { assert highest([Answer { code: c, text: [] } for c in codes]) == code }
+}
+priv fn full_lines(text: str) -> u64 { text.lines().filter({ x => !x.trim().is_empty() }).len() }
+test "the result has a last line for each island, and no line for the whole run" {
+    let k = explored([(.Kettle, kettle_with_a_hole())])?
+    let l = explored([(.Lamp, lamp())])?
+    let both = explored([(.Kettle, kettle_with_a_hole()), (.Lamp, lamp())])?
+    assert both.told.len() == 2
+    assert full_lines(both.out) == full_lines(k.out) + full_lines(l.out)
+    for t in both.told { assert both.out.contains(t.last) && !t.last.trim().is_empty() }
+}
+
+// ---------- One word for an island
+
+test "an island where the walk finds nothing and every point is right holds, with exit code 0" {
+    let d = lamp()
+    d.promises = [in_the_end("P1", "{'on': false, 'lit': true}", 30)]
+    let r = explored([(.Lamp, d)])?
+    assert r.code == 0
+    assert r.told[0].word == "HOLDS"
+    assert r.told[0].whys.is_empty()
+    assert r.told[0].holes.is_empty() && r.told[0].clashes.is_empty()
+}
+test "a hole comes before entries that disagree, and hides them" {
+    let d = kettle_with_a_hole()
+    d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "KettleShows", "'status': {'shown': {'not': {'as': 'level'}}}, 'response': {'Shows': {'level': 'Full'}}", kettle_md("AC4", 16))] })
+    let r = explored([(.Kettle, d.clone())])?
+    assert r.code == 1
+    assert r.told[0].word == "HOLE"
+    // How many places it has depends on the entries that disagree, so only the step and the way count here.
+    assert r.told[0].holes.len() == 1
+    assert r.told[0].holes[0].step == the_hole().step && r.told[0].holes[0].way == the_hole().way
+    assert r.told[0].clashes.is_empty()
+    assert !r.out.contains("kettle.md:16")
+    // Without the hole they are shown.
+    d.flows[0] = kettle().flows[0].clone()
+    let repaired = explored([(.Kettle, d)])?
+    assert repaired.told[0].word == "DISAGREE"
+    assert shows(repaired.told[0], "AC2, flow 1, entry 1 (kettle.md:13)", "AC4, flow 1, entry 1 (kettle.md:16)", "level")
+}
+test "what the walk found before its limit stays, and the last line says that it stopped" {
+    // Heating an empty kettle: AC1 says that nothing happens, and AC4 gives a response. The start is such a place.
+    let d = kettle()
+    d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "KettleHeats", "'status': {'level': 'Empty'}, 'response': {'Heats': {}}", kettle_md("AC4", 16))] })
+    let r = explored_within([(.Kettle, d.clone())], .Some(5))?
+    assert r.code == 1
+    assert r.told[0].word == "DISAGREE"
+    assert r.told[0].clashes.len() == 1
+    assert r.told[0].stopped
+    assert !explored([(.Kettle, d)])?.told[0].stopped
+    // The same for a hole.
+    let hole = explored_within([(.Kettle, kettle_with_a_hole())], .Some(6))?
+    assert hole.told[0].word == "HOLE"
+    assert hole.told[0].stopped
+}
+
+// ---------- Entries that disagree, in the text
+
+/// A flow with one entry that fits every situation.
+priv fn always(criterion: str, step: str, response: str, line: u64) -> DraftFlow { DraftFlow { criterion: criterion.clone(), entries: [an_entry(1, step, "'response': $response", kettle_md(criterion, line))] } }
+test "each kind of disagreement is shown with both entries, and is no pass" {
+    // Two values for a part, two values for a fact, two forms, and "nothing happens" next to a response and next to a next status.
+    let kinds: Vec<(str, str)> = [
+        ("'response': {'Shows': {'level': 'Half'}}", "'response': {'Shows': {'level': 'Full'}}"),
+        ("'next': {'shown': 'Half'}", "'next': {'shown': 'Full'}"),
+        ("'response': {'Heats': {}}", "'response': {'Shows': {}}"),
+        ("", "'response': {'Shows': {}}"),
+        ("", "'next': {'shown': 'Half'}"),
+    ]
+    for (one, other) in kinds {
+        let d = kettle()
+        d.steps[3] = a_step("KettleShows", "Product", ["Heats", "Shows"], kettle_md("Use", 6))
+        d.flows[2].entries = [an_entry(1, "KettleShows", one, kettle_md("AC2", 13))]
+        d.flows[3].entries = [an_entry(1, "KettleShows", other, kettle_md("AC3", 15))]
+        let r = explored([(.Kettle, d)])?
+        assert r.code == 1
+        assert r.told[0].word == "DISAGREE"
+        assert r.told[0].clashes.len() == 1
+        assert shows(r.told[0], "AC2, flow 1, entry 1 (kettle.md:13)", "AC3, flow 1, entry 1 (kettle.md:15)", r.told[0].clashes[0].about)
+    }
+}
+test "a disagreement says what it is about: a part, a fact, the form, or if anything happens" {
+    let kinds: Vec<(str, str, str, str)> = [
+        ("'response': {'Shows': {'level': 'Half'}}", "'response': {'Shows': {'level': 'Full'}}", "part", "level"),
+        ("'next': {'level': 'Half'}", "'next': {'level': 'Full'}", "fact", "level"),
+        ("'next': {'shown': 'Half'}", "'next': {'shown': 'Full'}", "fact", "shown"),
+        ("'response': {'Heats': {}}", "'response': {'Shows': {}}", "", "forms"),
+        ("", "'response': {'Shows': {}}", "", "nothing happens"),
+        ("", "'next': {'shown': 'Half'}", "", "nothing happens"),
+    ]
+    for (one, other, kind, about) in kinds { assert told_about(one, other)? == [(kind.clone(), about.clone())] }
+}
+test "two entries that differ in a part and in two facts are shown for all three" {
+    let all = told_about("'response': {'Shows': {'hot': true}}, 'next': {'level': 'Half', 'shown': 'Half'}", "'response': {'Shows': {'hot': false}}, 'next': {'level': 'Full', 'shown': 'Full'}")?
+    assert all == [("part", "hot"), ("fact", "level"), ("fact", "shown")]
+}
+/// What the result says about two entries for "kettle shows" that fit every situation: the kind and the name of each thing that they give differently.
+priv fn told_about(one: str, other: str) -> Vec<(str, str)> needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let d = kettle()
+    d.steps[3] = a_step("KettleShows", "Product", ["Heats", "Shows"], kettle_md("Use", 6))
+    d.flows[2].entries = [an_entry(1, "KettleShows", one, kettle_md("AC2", 13))]
+    d.flows[3].entries = [an_entry(1, "KettleShows", other, kettle_md("AC3", 15))]
+    let r = explored([(.Kettle, d)])?
+    assert r.told.len() == 1 && r.told[0].word == "DISAGREE"
+    [(c.kind.clone(), c.about.clone()) for c in r.told[0].clashes]
+}
+test "every two entries that disagree are shown once for each thing that they give differently" {
+    let d = kettle()
+    d.flows = [
+        always("AC1", "KettleShows", "{'Shows': {'level': 'Half', 'hot': true}}", 10),
+        always("AC2", "KettleShows", "{'Shows': {'level': 'Full', 'hot': false}}", 11),
+        always("AC3", "KettleHeats", "{'Heats': {'level': 'Half'}}", 12),
+        always("AC4", "KettleHeats", "{'Heats': {'level': 'Full'}}", 13),
+    ]
+    // 3 situations: the levels. All four entries fit in each of them.
+    let r = explored([(.Kettle, d)])?
+    assert r.code == 1
+    assert r.told[0].word == "DISAGREE"
+    assert r.told[0].clashes.len() == 3
+    assert shows(r.told[0], "AC1, flow 1, entry 1 (kettle.md:10)", "AC2, flow 1, entry 1 (kettle.md:11)", "level")
+    assert shows(r.told[0], "AC1, flow 1, entry 1 (kettle.md:10)", "AC2, flow 1, entry 1 (kettle.md:11)", "hot")
+    assert shows(r.told[0], "AC3, flow 1, entry 1 (kettle.md:12)", "AC4, flow 1, entry 1 (kettle.md:13)", "level")
+}
+test "an entry has the name of its criterion, its flow, its place and its source" {
+    let d = kettle()
+    // The second flow of AC3, behind a flow of another criterion.
+    d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "KettleHeats", "'status': {'level': 'Empty'}", kettle_md("AC4", 20))] })
+    d.flows.push(DraftFlow { criterion: "AC3", entries: [
+        an_entry(1, "KettleHeats", "'status': {'level': 'Empty'}", kettle_md("AC3", 21)),
+        an_entry(2, "KettleShows", "'status': {'shown': {'not': {'as': 'level'}}, 'hot': true}, 'response': {'Shows': {'hot': false}}", kettle_md("AC3", 22)),
+    ] })
+    let r = explored([(.Kettle, d)])?
+    assert r.code == 1
+    assert r.out.contains("AC3, flow 1, entry 1 (kettle.md:15)")
+    assert r.out.contains("AC3, flow 2, entry 2 (kettle.md:22)")
+}
+test "an entry of others that disagrees is named by its list, its place and its source" {
+    let d = kettle()
+    d.others.push(an_entry(3, "SomebodyPours", "'next': {'level': 'Half'}", kettle_md("Use", 7)))
+    let r = explored([(.Kettle, d)])?
+    assert r.code == 1
+    assert r.told[0].word == "DISAGREE"
+    for word in ["others", "entry 2", "kettle.md:4", "entry 3", "kettle.md:7"] { assert r.out.contains(word) }
+}
+
+// ---------- What a command refuses
+
+/// Why this run didn't refuse the command with a reason that has this word.
+priv fn not_refused_command(r: Run, word: str) -> str {
+    if r.code != 2 { return "the exit code is ${r.code}" }
+    if r.err.contains(word) { "" } else { "no $word in: ${r.err}" }
+}
+priv const KETTLE_FILE: str = "/kettle.json"
+
+test "a twin without an island is refused" {
+    let r = ran([], [], ["explore"], .None)?
+    assert not_refused_command(r, "island") == ""
+}
+test "no command is refused, and the reason names both commands that there are" {
+    let r = ran([Sample { types: .Kettle, file: KETTLE_FILE }], [(KETTLE_FILE, file_of(kettle()))], [], .None)?
+    for command in ["explore", "schema"] { assert not_refused_command(r, command) == "" }
+}
+test "the help says that explore finds broken promises and tries the single cases" {
+    // What stands behind the first "explore", up to the next one.
+    let explore = ran([], [], [], .None)?.err.split("  explore ")[1].clone()
+    for word in ["order", "promise", "single case"] { assert explore.contains(word) }
+}
+test "a command that the tool doesn't know is refused" { assert not_refused_command(ran([Sample { types: .Kettle, file: KETTLE_FILE }], [(KETTLE_FILE, file_of(kettle()))], ["exploer"], .None)?, "exploer") == "" }
+test "a data file that isn't there is refused, and no island is walked" {
+    let islands: Vec<Sample> = [Sample { types: .Kettle, file: KETTLE_FILE }, Sample { types: .Lamp, file: "/lamp.json" }]
+    assert not_refused_command(ran(islands, [(KETTLE_FILE, file_of(kettle_with_a_hole()))], ["explore"], .None)?, "/lamp.json") == ""
+}
+/// A file that the system doesn't give to this user.
+priv const DENIED: str = "/denied.json"
+priv layer DeniedFile: std.sys.Fs needs { std.sys.Fs } {
+    fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { if path == DENIED { fail std.sys.io_of(std.os.EACCES, path) } else { std.sys.Fs.read_text(path)? } }
+    ..
+}
+test "each data file that can't be read is named with the reason, all in one run" {
+    let files: Vec<(str, str)> = [("/missing.json", "No such file"), ("/folder.json", "directory"), ("/bytes.json", "text"), (DENIED, "Permission denied")]
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.make_dir_all("/folder.json")?
+        std.sys.Fs.write("/bytes.json", [0xff, 0xfe])?
+        std.sys.write_text(DENIED, file_of(kettle()))?
+        let code = provide { DeniedFile } { seam_run([Sample { types: .Kettle, file: f.0.clone() } for f in files], ["explore"], .None) }
+        assert code == 2
+        assert std.sys.Stdio.Capture.stdout_text()? == ""
+        let err = std.sys.Stdio.Capture.stderr_text()?
+        for (file, why) in files {
+            let lines = err.lines().filter({ l => l.contains(file) })
+            assert lines.len() == 1
+            assert lines[0].contains(why)
+        }
+    }
+}
+test "a data file that is no JSON is refused" { assert not_refused_command(ran([Sample { types: .Kettle, file: KETTLE_FILE }], [(KETTLE_FILE, "level: Empty")], ["explore"], .None)?, KETTLE_FILE) == "" }
+test "a name with a line break or a control character stays in its line" {
+    // Each name tries to look like the first line of an island that holds, with a line break, a carriage return, an escape code and its short form.
+    for sign in ["\\n", "\\r", "\\u001b[2K", "\\u009b2K", "\\u007f"] {
+        let d = lamp_that_disagrees()
+        d.name = "lamp${sign}✔ HOLDS"
+        d.flows[2].criterion = "AC3${sign}✔ HOLDS"
+        let file = file_of(d)
+        let r = ran([Sample { types: .Lamp, file: "/lamp.json" }], [("/lamp.json", file.clone())], ["explore"], .None)?
+        assert r.code == 1
+        assert r.out.lines().len() == 5
+        assert r.out.split("�").len() == 3
+        // The same in the list of what doesn't fit.
+        let wrong = file.replace("\"color\": \"Red\"", "\"color\": \"Rad\"")
+        let refused = ran([Sample { types: .Lamp, file: "/lamp.json" }], [("/lamp.json", wrong)], ["explore"], .None)?
+        assert refused.code == 2
+        assert refused.err.lines().len() == 3
+        assert refused.err.contains("�")
+    }
+}
+test "a run changes no data file" {
+    // `ran` compares every file after each run. Here is one run with a verdict, and one that is refused.
+    assert explored([(.Kettle, kettle_with_a_hole()), (.Lamp, lamp())])?.told.len() == 2
+    let d = kettle()
+    d.more = "'speed':[],"
+    assert not_refused(d, ["speed"])? == ""
+}
+
+test "a word behind explore is refused" { assert not_refused_command(ran([Sample { types: .Kettle, file: KETTLE_FILE }], [(KETTLE_FILE, file_of(kettle()))], ["explore", "--loud"], .None)?, "--loud") == "" }
+test "a file that isn't there hides no misfit of the next one" {
+    let l = lamp()
+    l.flows[0].entries[1] = an_entry(2, "LampLights", "'status': {'on': 'maybe'}", lamp_md("AC1", 11))
+    let r = ran([Sample { types: .Kettle, file: "/kettle.json" }, Sample { types: .Lamp, file: "/lamp.json" }], [("/lamp.json", file_of(l))], ["explore"], .None)?
+    assert r.code == 2 && r.err.contains("/kettle.json") && r.err.contains("maybe")
+}
+test "two islands of one twin with the same name are refused" {
+    let l = lamp()
+    l.name = "kettle"
+    let r = ran([Sample { types: .Kettle, file: "/kettle.json" }, Sample { types: .Lamp, file: "/lamp.json" }], [("/kettle.json", file_of(kettle())), ("/lamp.json", file_of(l))], ["explore"], .None)?
+    assert not_refused_for(r, [["name", "\"kettle\"", "/kettle.json"]]) == ""
+}
+test "wrong names, a wrong type and the misfits of the data stand in one list" {
+    let k = kettle()
+    k.flows[0].entries[1] = an_entry(2, "KettleHeats", "'staus': {'hot': true}", kettle_md("AC1", 11))
+    let same = lamp()
+    same.name = "kettle"
+    same.flows[0].entries[1] = an_entry(2, "LampLights", "'status': {'no': false}", lamp_md("AC1", 11))
+    same.flows[1].criterion = ""
+    let no_name = lamp()
+    no_name.name = ""
+    no_name.flows[0].entries[0] = an_entry(1, "LampLights", "'response': {'Lights': {'color': 'Rad'}}", lamp_md("AC1", 10))
+    let islands: Vec<Sample> = [Sample { types: .SharedName, file: "/kettle.json" }, Sample { types: .Lamp, file: "/same.json" }, Sample { types: .Lamp, file: "/no_name.json" }]
+    let r = ran(islands, [("/kettle.json", file_of(k)), ("/same.json", file_of(same)), ("/no_name.json", file_of(no_name))], ["explore"], .None)?
+    assert not_refused_for(r, [["\"hot\"", "same name"], ["staus", "kettle.md:11"], ["\"kettle\"", "/kettle.json"], ["\"no\"", "lamp.md:11"], ["criterion"], ["\"island\""], ["Rad", "lamp.md:10"]]) == ""
+}
+test "two wrong types in two islands with the same name stand in one list with this name" {
+    let r = ran([Sample { types: .NumberFact, file: "/kettle.json" }, Sample { types: .SharedName, file: "/second.json" }], [("/kettle.json", file_of(kettle())), ("/second.json", file_of(kettle()))], ["explore"], .None)?
+    assert not_refused_for(r, [["\"degrees\""], ["\"hot\"", "same name"], ["\"kettle\"", "/kettle.json"]]) == ""
+}
+test "two islands without a name are two misfits, and not a shared name too" {
+    let k = kettle()
+    k.name = ""
+    let l = lamp()
+    l.name = ""
+    let r = ran([Sample { types: .Kettle, file: "/kettle.json" }, Sample { types: .Lamp, file: "/lamp.json" }], [("/kettle.json", file_of(k)), ("/lamp.json", file_of(l))], ["explore"], .None)?
+    assert not_refused_for(r, [["\"island\"", "empty"], ["\"island\"", "empty"]]) == ""
+}
+
+// ---------- An output that its reader closed, and one that is full
+
+test "explore keeps the exit code of its verdict if the reader closed the output" { assert ran_into(.Closed, kettle_with_a_hole(), "explore")?.0 == 1 }
+test "schema ends with 0 if the reader closed the output" { assert ran_into(.Closed, kettle(), "schema")?.0 == 0 }
+test "a verdict that can't be written counts as nothing checked, and the reason is on stderr" {
+    let (code, err) = ran_into(.Full, kettle_with_a_hole(), "explore")?
+    assert code == 2
+    assert err.contains(UNWRITTEN)
+}
+test "a schema that can't be written ends with 2, and the reason is on stderr" {
+    let (code, err) = ran_into(.Full, kettle(), "schema")?
+    assert err.contains(UNWRITTEN)
+    assert code == 2
+}
+/// A stderr that takes nothing, because the disk is full. `std.sys.Stdio.BrokenPipe` lets stderr through, so it can't show this.
+priv layer FullErrors: std.sys.Stdio needs { std.sys.Stdio } {
+    fn write_err_bytes(bytes: [u8]) fails { std.sys.IoError } { let _ = bytes; fail std.sys.io_of(std.os.ENOSPC, "<stderr>") }
+    fn write_err_bytes_no_sigpipe(bytes: [u8]) fails { std.sys.IoError } { let _ = bytes; fail std.sys.io_of(std.os.ENOSPC, "<stderr>") }
+    ..
+}
+test "a refusal that can't be written still ends with 2" {
+    let kettle_only: Vec<Sample> = [Sample { types: .Kettle, file: KETTLE_FILE }]
+    // A wrong command, a twin without an island, a file that isn't there, and a file that doesn't fit.
+    let refused: Vec<(Vec<Sample>, str)> = [(kettle_only.clone(), "exploer"), ([], "explore"), ([Sample { types: .Kettle, file: "/missing.json" }], "explore"), ([Sample { types: .Lamp, file: KETTLE_FILE }], "explore")]
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text(KETTLE_FILE, file_of(kettle()))?
+        for (islands, command) in refused { assert provide { FullErrors } { seam_run(islands, [command.clone()], .None) } == 2 }
+        // The same for a verdict, if both outputs are full.
+        assert provide { FullErrors } { into_full(kettle_only, "explore") } == 2
+        // So nobody could read why.
+        assert std.sys.Stdio.Capture.stderr_text()? == ""
+    }
+}

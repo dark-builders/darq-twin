@@ -1,0 +1,62 @@
+/// The search. It tries every possible way with `verify`, Blood's own checker.
+namespace darq_twin
+
+/// One situation: the value of each fact of the island, and then of each note.
+@derive(Eq, Hash)
+priv struct Now { priv values: Vec<u64> }
+
+priv struct EveryWay { priv m: Machine }
+impl verify.Model<Now, u64> for EveryWay {
+    fn init(w: Self, mut out: Vec<Now>) { out.push(Now { values: w.m.start() }) }
+    /// Where a promise breaks, no step is tried.
+    fn actions(w: Self, s: Now, mut out: Vec<u64>) {
+        if !w.m.broken(s.values).is_empty() { return }
+        for step in w.m.steps() { out.push(step) }
+    }
+    /// Behind a hole, behind something that disagrees and behind the last value of a type there is no next situation.
+    fn step(w: Self, s: Now, step: u64) -> Option<Now> {
+        match w.m.place(s.values, step) { .Goes { after, .. } => .Some(Now { values: after.clone() }), _ => .None }
+    }
+}
+
+/// Every situation that a search came to, in the order of its distance from the start.
+pub struct Reached { priv space: verify.Space<Now, u64, verify.Exact<EveryWay, Now>> }
+pub fn Reached.len(r: Reached) -> u64 { r.space.states_len() }
+/// The value of each fact and each note in this situation.
+pub fn Reached.at(r: Reached, i: u64) -> Option<Vec<u64>> { r.space.get_cloned(i).map({ move s => s.values.clone() }) }
+/// The shortest way to this situation: its steps, from the start on.
+pub fn Reached.way(r: Reached, i: u64) -> Vec<u64> { r.space.trace(std.arena.Ordinal.of<verify.StateId>(i)) }
+
+/// The search came to its limit, so nobody knows about the rest. `until`: what it reached before.
+pub struct Stopped { pub until: Reached }
+
+/// `limit`: the most situations.
+pub fn Machine.search(m: Machine, limit: u64) -> Reached fails { Stopped } {
+    let found = verify.spec<EveryWay, Now, u64>(EveryWay { m: m.clone() }).try_explore(.{ name: "island", max_states: .Some(limit) })
+    let whole = found.verdict is .Proved
+    let reached = Reached { space: move found.space }
+    if !whole { fail Stopped { until: reached } }
+    reached
+}
+
+/// The right product and a wrong one do the same steps, side by side.
+priv struct SideBySide { priv right: Machine, priv wrong: Machine }
+impl verify.Model<Both, u64> for SideBySide {
+    fn init(w: Self, mut out: Vec<Both>) { out.push(w.right.both_start()) }
+    fn actions(w: Self, s: Both, mut out: Vec<u64>) { for step in w.right.steps() { out.push(step) } }
+    fn step(w: Self, s: Both, step: u64) -> Option<Both> { w.right.both(w.wrong, s, step) }
+    /// The search ends at the first difference, and no other one is nearer.
+    fn check(w: Self, s: Both, mut broken: Vec<verify.FailureId>) { if s == .Heard { broken.push(verify.FailureId.invariant("people hear it", .Custom("heard"))) } }
+}
+/// The search for what people can hear came to its limit, so nobody knows if they hear it.
+@derive(Copy)
+pub struct StoppedHearing {}
+
+/// The shortest way on which the two products give different responses. `.None`: there is none. `limit`: the most pairs of situations.
+pub fn Machine.search_both(m: Machine, other: Machine, limit: u64) -> Option<Vec<u64>> fails { StoppedHearing } {
+    match verify.spec<SideBySide, Both, u64>(SideBySide { right: m.clone(), wrong: other.clone() }).try_explore(.{ name: "side by side", max_states: .Some(limit) }).verdict {
+        .Proved { .. } => .None,
+        .Violated { witness: .Trace { steps, .. }, .. } => .Some(steps.clone()),
+        _ => fail StoppedHearing {},
+    }
+}

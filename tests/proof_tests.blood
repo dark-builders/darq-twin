@@ -1,0 +1,589 @@
+/// Tests of a plan that proves nothing: no promise, a product that does no step and answers none, an entry that nothing uses, and a criterion that nobody notices.
+/// A test asks for the exact reasons, and never only for the word, because another reason also says UNSURE.
+namespace darq_twin
+
+// ---------- The mailbox: a small island where none of these reasons fits. Each test changes something in it
+
+/// The start is an empty mailbox, and its flag is down.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Mailbox {
+    pub filled: Level = .Empty,
+    pub flag: bool = false,
+    /// Nobody can post any more. Only some tests use this fact and the next one.
+    pub shut: bool = false,
+    /// How full the mailbox was when its flag went up.
+    pub seen: Level = .Empty,
+}
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct MailboxLog { pub silent: bool = false, pub wrong_level: bool = false }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum MailboxStep { SomebodyPosts, FlagMoves, MailboxBeeps }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum MailboxSays { Nothing, Moves { filled: Level = .Empty, loud: bool = false }, Beeps { loud: bool = false } }
+
+/// 5 situations: empty, half and full with the flag down, and half and full with the flag up. In the 2 full ones a type cuts the step of others.
+/// Every point is right: P1 breaks if the flag of a full mailbox says "half".
+priv fn mailbox() -> Draft {
+    Draft {
+        name: "mailbox"
+        steps: [a_step("SomebodyPosts", "Others", [], mail_md("Use", 3)), a_step("FlagMoves", "Product", ["Moves"], mail_md("Use", 4)), a_step("MailboxBeeps", "Product", ["Beeps"], mail_md("Use", 5))]
+        others: [an_entry(1, "SomebodyPosts", "'next': {'filled': {'after': 'filled'}}", mail_md("Use", 3))]
+        flows: [a_flow("AC1", [RAISES, NO_MAIL, FLAG_UP], 10)]
+        notes: [a_note(["FlagMoves"], WRONG_LEVEL, "{'wrong_level': true}", 40)]
+        promises: [never("P1", "{'wrong_level': true}", 30)]
+        cases: [beeps_for("AC2", 20)]
+    }
+}
+/// The flag goes up when there is something in the mailbox.
+priv const RAISES: str = "'status': {'filled': {'not': 'Empty'}, 'flag': false}, 'response': {'Moves': {'filled': {'as': 'filled'}}}, 'next': {'flag': true}"
+/// The flag of a full mailbox says "half".
+priv const WRONG_LEVEL: str = "'status': {'filled': 'Full'}, 'response': {'Moves': {'filled': 'Half'}}"
+/// In an empty mailbox, and when the flag is up, nothing happens.
+priv const NO_MAIL: str = "'status': {'filled': 'Empty'}"
+priv const FLAG_UP: str = "'status': {'flag': true}"
+priv fn mail_md(number: str, line: u64) -> str { a_source("mail.md", number, line) }
+/// A flow with an entry for "flag moves" from each of these, and their sources from this line on.
+priv fn a_flow(criterion: str, entries: Vec<str>, line: u64) -> DraftFlow { DraftFlow { criterion: criterion.clone(), entries: [an_entry(i + 1, "FlagMoves", entries[i], mail_md(criterion, line + i)) for i in 0..entries.len()], promises: ["P1"] } }
+/// The case of the beep, for this criterion.
+priv fn beeps_for(criterion: str, line: u64) -> str { a_case("MailboxBeeps", "{'Beeps': {}}", line).replace("AC9", criterion) }
+/// The mailbox with these flows in place of its own one.
+priv fn mailbox_with(flows: Vec<DraftFlow>) -> Draft {
+    let d = mailbox()
+    d.flows = flows.clone()
+    d
+}
+/// The mailbox, and entry 4 for "flag moves" in the flow of AC1.
+priv fn mailbox_and(entry: str) -> Draft { mailbox_with([a_flow("AC1", [RAISES, NO_MAIL, FLAG_UP, entry.clone()], 10)]) }
+/// The same data without the flows and the cases of AC3.
+priv fn without_ac3(d: Draft) -> Draft {
+    let rest = d.clone()
+    rest.flows = [f.clone() for f in d.flows if f.criterion != "AC3"]
+    rest.cases = [c.clone() for c in d.cases if !c.contains("\"criterion\":\"AC3\"")]
+    rest
+}
+/// The same data, and AC4 says everything that AC3 says. So without one of them the other one is still there.
+priv fn said_twice(d: Draft) -> Draft {
+    let twice = d.clone()
+    for f in d.flows { if f.criterion == "AC3" { twice.flows.push(DraftFlow { criterion: "AC4", entries: f.entries.clone() }) } }
+    for c in d.cases { if c.contains("\"criterion\":\"AC3\"") { twice.cases.push(c.replace("AC3", "AC4")) } }
+    twice
+}
+/// Why the criteria that nobody notices aren't exactly these two. Empty: they are, in one or the other order.
+priv fn not_both(t: Told, one: str, other: str) -> str { if t.not_noticed.len() == 2 && t.not_noticed.contains(one) && t.not_noticed.contains(other) { "" } else { "${t.word}, and nobody notices: ${std.text.join(t.not_noticed, " ")}" } }
+
+test "an island where every point of these is right has no reason" {
+    let r = explored([(.Mailbox, mailbox())])?
+    assert r.told.len() == 1
+    assert not_right(r.told[0]) == ""
+    assert counts(r.told[0]) == [5, 2]
+    assert r.told[0].cases == 1
+    // A flow doesn't have to name a promise.
+    let d = mailbox()
+    d.flows[0].promises = []
+    assert not_right(told_of(.Mailbox, d)?) == ""
+}
+
+// ---------- No promise, and a product that does no step and answers none
+
+test "an island without a promise proves nothing" {
+    let d = mailbox()
+    d.promises = []
+    d.flows[0].promises = []
+    let r = explored([(.Mailbox, d)])?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["UNSURE"]
+    assert r.told[0].whys.contains(.NoPromise)
+    assert not_only(r.told[0], [.NoPromise]) == ""
+}
+/// Others move the flag, as the same flow says it.
+priv fn moved_by_others() -> Draft {
+    let d = mailbox()
+    d.steps[1] = a_step("FlagMoves", "Others", ["Moves"], mail_md("Use", 4))
+    d
+}
+/// The product never beeps: others do this step too, and nothing happens.
+priv fn no_beep(d: Draft) -> Draft {
+    let quiet = d.clone()
+    quiet.steps[2] = a_step("MailboxBeeps", "Others", [], mail_md("Use", 5))
+    quiet.others.push(an_entry(2, "MailboxBeeps", "", mail_md("Use", 5)))
+    quiet.cases = []
+    quiet
+}
+/// Others do each step of this mailbox, and there is no case. Each of `says` is what the only flow says when the flag moves.
+priv fn answers(says: Vec<str>) -> Draft {
+    let d = no_beep(moved_by_others())
+    d.flows = [a_flow("AC1", says, 10)]
+    d
+}
+/// The flow says that nothing happens. Only others change something: they fill the mailbox.
+priv fn only_silence() -> Draft { answers([""]) }
+test "a product that only answers what others do can hold" {
+    let both = answers([RAISES, NO_MAIL, FLAG_UP])
+    let response = answers(["'response': {'Moves': {'filled': {'as': 'filled'}}}"])
+    // The flag remembers how full the mailbox is. In an empty one that is no change yet.
+    let fact = answers(["'next': {'seen': {'as': 'filled'}}"])
+    fact.notes = []
+    fact.promises = [never("P1", "{'filled': 'Empty', 'seen': 'Full'}", 30)]
+    for d in [both, response, fact] {
+        assert d.cases.is_empty() && !d.steps.any({ s => s.contains("Product") })
+        let r = explored([(.Mailbox, d.clone())])?
+        assert [not_right(t) for t in r.told] == [""]
+        assert r.code == 0
+    }
+}
+test "an island where others do each step proves nothing if its flow says only that nothing happens" {
+    // An entry can also name the form of silence.
+    for d in [only_silence(), answers(["'response': 'Nothing'"])] {
+        let t = told_of(.Mailbox, d)?
+        assert t.word == "UNSURE"
+        assert t.whys.contains(.NoProductStep)
+        assert not_only(t, [.NoProductStep]) == ""
+    }
+}
+test "an entry that gives a fact the value that it has already is no answer of the product" {
+    // The flag is down and stays down, and nobody shuts the mailbox. A wrong answer would raise the flag and break P1, so everything else is right.
+    let written = answers(["'next': {'flag': false}"])
+    let as_another = answers(["'next': {'flag': {'as': 'shut'}}"])
+    // Here others fill the mailbox in the same step. That is their change, and not one of the flow.
+    let while_others = only_silence()
+    while_others.flows[0].entries.push(an_entry(2, "SomebodyPosts", "'next': {'flag': false}", mail_md("AC1", 11)))
+    for island in [written, as_another, while_others] {
+        let d = island.clone()
+        d.notes = []
+        d.promises = [never("P1", "{'flag': true}", 30)]
+        let r = explored([(.Mailbox, d)])?
+        assert r.code == 1
+        assert [not_only(t, [.NoProductStep]) for t in r.told] == [""]
+    }
+}
+test "an answer to a step that never happens there is no answer of the product" {
+    // No way comes to an empty mailbox with its flag up. And nobody can post into a full one, because the type of others ends there.
+    let no_way = only_silence()
+    no_way.flows[0] = a_flow("AC1", ["", "'status': {'filled': 'Empty', 'flag': true}, 'response': {'Moves': {}}, 'next': {'seen': 'Full'}"], 10)
+    let cut = only_silence()
+    cut.steps[0] = a_step("SomebodyPosts", "Others", ["Moves"], mail_md("Use", 3))
+    cut.flows[0].entries.push(an_entry(2, "SomebodyPosts", "'status': {'filled': 'Full'}, 'response': {'Moves': {}}, 'next': {'seen': 'Full'}", mail_md("AC1", 11)))
+    for d in [no_way, cut] {
+        let t = told_of(.Mailbox, d)?
+        assert t.unused == ["AC1, flow 1, entry 2 (mail.md:11)"]
+        assert not_only(t, [.NoProductStep, .Unused]) == ""
+    }
+}
+test "a single case is a step of the product, and so is a step where nothing happens" {
+    assert told_of(.Mailbox, only_silence())?.whys.contains(.NoProductStep)
+    // The same island, but the product beeps, and P1 says how. Nothing else is an answer or a step of the product.
+    let beeps = only_silence()
+    beeps.steps[2] = mailbox().steps[2].clone()
+    beeps.others = mailbox().others
+    beeps.flows[0].promises = []
+    beeps.notes = [a_note(["MailboxBeeps"], "'response': {'Beeps': {'loud': false}}", "{'silent': true}", 40)]
+    beeps.promises = [never("P1", "{'silent': true}", 30)]
+    beeps.cases = [a_case("MailboxBeeps", "{'Beeps': {'loud': true}}", 20, ["P1"])]
+    assert not_right(told_of(.Mailbox, beeps)?) == ""
+    let still = no_beep(mailbox_with([a_flow("AC1", [""], 10)]))
+    assert not_only(told_of(.Mailbox, still)?, [.NeverBreaks, .NotForIts, .UnusedNote]) == ""
+}
+/// This kettle is hot at the start, and nothing comes after "hot". Everything else is done by others, and changes nothing.
+priv fn always_hot() -> Draft {
+    let d = kettle()
+    d.steps[3] = a_step("KettleShows", "Others", [], kettle_md("Use", 6))
+    d.others = [an_entry(1, "SomebodyFills", "", kettle_md("Use", 3)), an_entry(2, "SomebodyPours", "", kettle_md("Use", 4)), an_entry(3, "KettleShows", "", kettle_md("Use", 6))]
+    d.flows = [DraftFlow { criterion: "AC1", entries: [an_entry(1, "KettleHeats", "'next': {'hot': {'after': 'hot'}}", kettle_md("AC1", 10))] }]
+    d.promises = [never("P1", "{'level': 'Empty'}", 30)]
+    d
+}
+test "a step of the product that a type cuts in every place is no step that the product does" {
+    let t = told_of(.HotKettle, always_hot())?
+    assert t.whys.contains(.NoProductStep)
+    assert t.unused == ["AC1, flow 1, entry 1 (kettle.md:10)"]
+}
+
+// ---------- An entry that nothing uses
+
+test "an entry of a flow that no way comes to is named with its source" {
+    // No step leads to this situation.
+    let r = explored([(.Mailbox, mailbox_and("'status': {'filled': 'Empty', 'flag': true}, 'response': {'Moves': {}}, 'next': {'flag': false}"))])?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["UNSURE"]
+    assert r.told[0].unused == ["AC1, flow 1, entry 4 (mail.md:13)"]
+    assert not_only(r.told[0], [.Unused]) == ""
+}
+test "an entry of others that no way comes to is named with its source" {
+    // The second one says that nothing happens.
+    for next in [", 'next': {'flag': false}", ""] {
+        let d = mailbox()
+        d.others.push(an_entry(2, "SomebodyPosts", "'status': {'filled': 'Empty', 'flag': true}$next", mail_md("Use", 6)))
+        let r = explored([(.Mailbox, d)])?
+        assert r.code == 1
+        assert [t.word.clone() for t in r.told] == ["UNSURE"]
+        assert r.told[0].unused == ["others, entry 2 (mail.md:6)"]
+        assert not_only(r.told[0], [.Unused]) == ""
+    }
+}
+test "an entry whose step a type cuts in every place that it fits is used in none" {
+    // Nothing comes after a full mailbox.
+    let d = mailbox_and("'status': {'filled': 'Full', 'flag': false}, 'response': {'Moves': {'filled': {'after': 'filled'}}}, 'next': {'flag': true}")
+    d.flows[0].entries[0] = an_entry(1, "FlagMoves", RAISES.replace("{'not': 'Empty'}", "'Half'"), mail_md("AC1", 10))
+    let t = told_of(.Mailbox, d)?
+    assert t.word == "UNSURE"
+    assert t.unused == ["AC1, flow 1, entry 4 (mail.md:13)"]
+    // It is a step of the product, so the type is a reason too.
+    assert not_only(t, [.Unused, .StopsStep]) == ""
+    assert t.stops == ["FlagMoves"]
+}
+test "an entry that fits only behind its own step, where a type cuts it, is used in no place" {
+    // Entry 1 raises the flag. Only then entry 3 fits, and nothing comes after a flag that is up.
+    let t = told_of(.Mailbox, mailbox_with([a_flow("AC1", [RAISES, NO_MAIL, "$FLAG_UP, 'next': {'flag': {'after': 'flag'}}"], 10)]))?
+    assert t.word == "UNSURE"
+    assert t.unused == ["AC1, flow 1, entry 3 (mail.md:12)"]
+    assert not_only(t, [.Unused, .StopsStep]) == ""
+}
+test "an entry that fits only where a type cuts the step for another entry is used in no place, and the two don't disagree" {
+    // Entry 1 says how full the mailbox is after the next letter. In a full one it can't, so the flag doesn't move there. Entry 4 adds another part, or another fact.
+    for adds in ["'response': {'Moves': {'loud': true}}", "'next': {'seen': 'Half'}"] {
+        let d = mailbox_and("'status': {'filled': 'Full', 'flag': false}, $adds")
+        d.flows[0].entries[0] = an_entry(1, "FlagMoves", RAISES.replace("{'as': 'filled'}", "{'after': 'filled'}"), mail_md("AC1", 10))
+        let t = told_of(.Mailbox, d)?
+        assert t.word == "UNSURE"
+        assert t.unused == ["AC1, flow 1, entry 4 (mail.md:13)"]
+        assert not_only(t, [.Unused, .StopsStep]) == ""
+        assert t.stops == ["FlagMoves"]
+    }
+}
+test "an entry that only the walk without another criterion comes to is used in no place" {
+    // AC3 shuts the mailbox when the flag goes up. So the flag is never up on an open one, and P2 forbids that for a full one.
+    let d = mailbox_with([a_flow("AC1", [RAISES, NO_MAIL, "'status': {'flag': true, 'shut': true}", "'status': {'flag': true, 'shut': false}"], 10), a_flow("AC3", [SHUTS], 15)])
+    d.promises.push(never("P2", "{'filled': 'Full', 'flag': true, 'shut': false}", 31))
+    let t = told_of(.Mailbox, d)?
+    assert t.word == "UNSURE"
+    assert t.unused == ["AC1, flow 1, entry 4 (mail.md:13)"]
+    assert not_only(t, [.Unused]) == ""
+    // Without AC3, the walk uses it.
+    let rest = without_ac3(d)
+    rest.promises = [d.promises[0].clone()]
+    assert !told_of(.Mailbox, rest)?.unused.contains("AC1, flow 1, entry 4 (mail.md:13)")
+}
+/// While the flag goes up, the mailbox shuts.
+priv const SHUTS: str = "'status': {'filled': {'not': 'Empty'}, 'flag': false}, 'next': {'shut': true}"
+
+// ---------- A criterion that nobody notices
+
+test "a criterion that only says again what another one says is named, and each other one isn't" {
+    let d = mailbox()
+    d.flows.push(a_flow("AC3", [RAISES], 15))
+    let r = explored([(.Mailbox, d)])?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["UNSURE"]
+    assert r.told[0].not_noticed == ["AC3"]
+    assert not_only(r.told[0], [.NotNoticed]) == ""
+}
+test "a criterion that only says again what others do is named" {
+    let d = mailbox()
+    d.flows.push(DraftFlow { criterion: "AC3", entries: [an_entry(1, "SomebodyPosts", "'next': {'filled': {'after': 'filled'}}", mail_md("AC3", 15))] })
+    let t = told_of(.Mailbox, d)?
+    assert t.word == "UNSURE"
+    assert t.not_noticed == ["AC3"]
+    assert not_only(t, [.NotNoticed]) == ""
+}
+test "two criteria stay two, also if the number of one begins like the number of the other one" {
+    let one = a_flow("AC1", [RAISES, NO_MAIL, FLAG_UP], 10)
+    let ten = a_flow("AC10", [RAISES], 15)
+    let orders: Vec<Vec<DraftFlow>> = [[one.clone(), ten.clone()], [ten, one]]
+    for flows in orders {
+        let t = told_of(.Mailbox, mailbox_with(flows))?
+        assert t.word == "UNSURE"
+        assert t.not_noticed == ["AC10"]
+    }
+}
+test "the flows and the cases of a criterion go together, and the step of its only case is a hole then" {
+    let d = mailbox()
+    d.flows.push(a_flow("AC3", [RAISES], 15))
+    assert told_of(.Mailbox, d)?.not_noticed == ["AC3"]
+    // Now the only case of the beep belongs to AC3 too.
+    d.cases = [beeps_for("AC3", 20)]
+    assert not_only(told_of(.Mailbox, d)?, [.NeverBreaks, .NotForIts, .UnusedNote]) == ""
+}
+test "all flows of a criterion go at the same time, in both orders of its flows" {
+    // AC1 raises the flag, and AC3 says how that sounds: one flow gives the form, and the other one the part that P2 asks for.
+    let raises = "'status': {'filled': {'not': 'Empty'}, 'flag': false}"
+    let form = "$raises, 'response': {'Moves': {}}"
+    let part = "$raises, 'response': {'Moves': {'loud': true}}"
+    let d = mailbox()
+    d.notes = [a_note(["FlagMoves"], "'response': {'Moves': {'loud': false}}", "{'silent': true}", 40)]
+    d.promises.push(never("P2", "{'silent': true}", 31))
+    let raised = a_flow("AC1", ["$raises, 'next': {'flag': true}", NO_MAIL, FLAG_UP], 10)
+    let orders: Vec<(str, str)> = [(form.clone(), part.clone()), (part, form.clone())]
+    for (first, second) in orders {
+        d.flows = [raised.clone(), a_flow("AC3", [first.clone()], 15), a_flow("AC3", [second.clone()], 16)]
+        let t = told_of(.Mailbox, d)?
+        assert t.not_noticed == ["AC3"]
+        assert not_only(t, [.NotNoticed]) == ""
+    }
+    // Without only the flow with the part, P2 breaks.
+    d.flows = [raised.clone(), a_flow("AC3", [form], 15)]
+    assert told_of(.Mailbox, d)?.word == "BREAKS"
+    // Now each flow gives a part that P2 asks for, and AC1 stands between them. Without one of them P2 breaks, and without both the step is silent.
+    let loud = a_flow("AC3", ["$raises, 'response': {'Moves': {'loud': true}}"], 15)
+    let level = a_flow("AC3", ["$raises, 'response': {'Moves': {'filled': {'as': 'filled'}}}"], 16)
+    d.notes.push(a_note(["FlagMoves"], "'response': {'Moves': {'filled': 'Empty'}}", "{'silent': true}", 41))
+    d.flows = [loud.clone(), raised.clone(), level.clone()]
+    let both = told_of(.Mailbox, d)?
+    assert both.not_noticed == ["AC3"]
+    assert not_only(both, [.NotNoticed]) == ""
+    for alone in [loud, level] {
+        d.flows = [alone.clone(), raised.clone()]
+        assert told_of(.Mailbox, d)?.word == "BREAKS"
+    }
+}
+test "an entry of others stays, also if its source has the number of the criterion that goes" {
+    let d = mailbox()
+    d.flows.push(a_flow("AC3", [RAISES], 15))
+    d.others[0] = an_entry(1, "SomebodyPosts", "'next': {'filled': {'after': 'filled'}}", mail_md("AC3", 17))
+    let t = told_of(.Mailbox, d)?
+    assert t.not_noticed == ["AC3"]
+    assert not_only(t, [.NotNoticed]) == ""
+}
+test "a line of the notes stays, also if its source has the number of the criterion that goes" {
+    // Only this line keeps P2 from a break. So if it went with AC3, the walk without AC3 would find something.
+    let d = mailbox()
+    d.flows.push(a_flow("AC3", [RAISES], 15))
+    d.notes = [a_note(["FlagMoves"], "'response': {'Moves': {}}", "{'silent': true}", 40).replace("\"Notes\"", "\"AC3\"")]
+    d.promises.push(never("P2", "{'flag': true, 'silent': false}", 31))
+    let t = told_of(.Mailbox, d)?
+    assert t.word == "UNSURE"
+    assert t.not_noticed == ["AC3"]
+    d.notes = []
+    assert told_of(.Mailbox, d)?.word == "BREAKS"
+}
+test "a criterion with a flow that has no entry is named" {
+    let d = mailbox()
+    d.flows.push(a_flow("AC3", [], 15))
+    let t = told_of(.Mailbox, d)?
+    assert t.not_noticed == ["AC3"]
+    assert not_only(t, [.NotNoticed]) == ""
+}
+test "two islands with a criterion of the same number: only the one where nobody notices it has the reason" {
+    let idle = mailbox()
+    idle.flows.push(a_flow("AC3", [RAISES], 15))
+    let counted = mailbox()
+    counted.name = "second mailbox"
+    counted.cases = [beeps_for("AC3", 20)]
+    let orders: Vec<Vec<Draft>> = [[idle.clone(), counted.clone()], [counted, idle]]
+    for islands in orders {
+        let r = explored([(Types.Mailbox, d.clone()) for d in islands])?
+        assert r.code == 1
+        assert r.told.len() == 2
+        for t in r.told {
+            assert if t.island == "mailbox" { not_only(t, [.NotNoticed]) == "" } else { not_right(t) == "" }
+            let expected: Vec<str> = if t.island == "mailbox" { ["AC3"] } else { [] }
+            assert t.not_noticed == expected
+        }
+    }
+}
+test "two islands with the same idle criterion and the same unused entry both have both reasons" {
+    let one = mailbox_and("'status': {'filled': 'Empty', 'flag': true}")
+    one.flows.push(a_flow("AC3", [RAISES], 15))
+    let other = one.clone()
+    other.name = "second mailbox"
+    let r = explored([(.Mailbox, one), (.Mailbox, other)])?
+    assert r.code == 1
+    assert [t.island.clone() for t in r.told] == ["mailbox", "second mailbox"]
+    for t in r.told {
+        assert t.word == "UNSURE"
+        assert t.not_noticed == ["AC3"]
+        assert t.unused == ["AC1, flow 1, entry 4 (mail.md:13)"]
+    }
+}
+test "two criteria that say the same are both named, as entries and as cases of one step" {
+    let entries = mailbox_with([a_flow("AC1", [RAISES, NO_MAIL, FLAG_UP], 10), a_flow("AC3", [RAISES, NO_MAIL, FLAG_UP], 15)])
+    assert not_both(told_of(.Mailbox, entries)?, "AC1", "AC3") == ""
+    let cases = mailbox()
+    cases.cases.push(beeps_for("AC3", 21))
+    assert not_both(told_of(.Mailbox, cases)?, "AC2", "AC3") == ""
+}
+test "a criterion counts if the walk without it finds a hole, entries that disagree, a broken promise or work that never ends" {
+    // Without AC3, nobody says what happens when the flag is up.
+    let hole = mailbox_with([a_flow("AC1", [RAISES, NO_MAIL], 10), a_flow("AC3", [FLAG_UP], 15)])
+    // AC3 shuts the mailbox. On an open one with its flag up, entry 1 of AC1 raises the flag, and entry 3 says that nothing happens.
+    let up_if_open = "'status': {'filled': {'not': 'Empty'}, 'shut': false}"
+    let disagree = mailbox_with([a_flow("AC1", ["$up_if_open, 'response': {'Moves': {}}, 'next': {'flag': true}", NO_MAIL, FLAG_UP], 10), a_flow("AC3", ["$up_if_open, 'next': {'shut': true}"], 15)])
+    // In the end, a flag that is up is on a mailbox that is shut.
+    let breaks = mailbox()
+    breaks.flows.push(a_flow("AC3", [SHUTS], 15))
+    breaks.promises.push(in_the_end("P2", "{'flag': true, 'shut': false}", 31))
+    // The flag goes up and down again, and AC3 shuts the mailbox after the first time.
+    let never_ends = mailbox_with([a_flow("AC1", [RAISES.replace("'flag': false}", "'flag': false, 'shut': false}"), NO_MAIL, "'status': {'flag': true}, 'next': {'flag': false}", "'status': {'filled': {'not': 'Empty'}, 'flag': false, 'shut': true}"], 10), a_flow("AC3", ["'status': {'flag': true}, 'next': {'shut': true}"], 15)])
+    // With AC3, only the wrong answers leave something open.
+    let islands: Vec<(Draft, str, Vec<Why>)> = [(hole, "HOLE", [.NotForIts]), (disagree, "DISAGREE", [.NeverBreaks, .NotForIts, .UnusedNote]), (breaks, "BREAKS", [.NotForIts]), (never_ends, "NEVER ENDS", [.NotForIts])]
+    for (d, word, whys) in islands {
+        assert told_of(.Mailbox, without_ac3(d))?.word == word
+        // With a second criterion that says the same, nobody notices one of the two.
+        assert not_both(told_of(.Mailbox, said_twice(d))?, "AC3", "AC4") == ""
+        assert not_only(told_of(.Mailbox, d)?, whys) == ""
+    }
+}
+test "a criterion isn't noticed if the walk without it finds nothing and reaches no end" {
+    // The mailbox fills itself. AC3 raises the flag at the second letter, and then nothing happens any more. Without AC3 it fills itself up to the last level, and a type cuts the step there.
+    let d = mailbox_with([a_flow("AC1", ["'status': {'flag': false}, 'next': {'filled': {'after': 'filled'}}", "'status': {'flag': true}"], 10), a_flow("AC3", ["'status': {'flag': false, 'filled': 'Half'}, 'next': {'flag': true}"], 15)])
+    d.others = [an_entry(1, "SomebodyPosts", "", mail_md("Use", 3))]
+    d.promises = [in_the_end("P1", "{'filled': 'Empty'}", 30)]
+    let rest = told_of(.Mailbox, without_ac3(d))?
+    assert rest.word == "UNSURE" && rest.whys.contains(.NoEnd)
+    let t = told_of(.Mailbox, d)?
+    assert t.not_noticed == ["AC3"]
+    assert not_only(t, [.NotNoticed]) == ""
+}
+test "a criterion isn't noticed if the walk without it finds nothing and the product does no step" {
+    // Somebody pours, and only AC3 says that this cools the kettle. Then the product heats it again.
+    let d = always_hot()
+    d.others[1] = an_entry(2, "SomebodyPours", "'next': {'level': 'Half'}", kettle_md("Use", 4))
+    d.flows.push(DraftFlow { criterion: "AC3", entries: [an_entry(1, "SomebodyPours", "'next': {'hot': false}", kettle_md("AC3", 15))] })
+    let rest = told_of(.HotKettle, without_ac3(d))?
+    assert rest.word == "UNSURE" && rest.whys.contains(.NoProductStep)
+    let t = told_of(.HotKettle, d)?
+    assert t.word == "UNSURE"
+    assert t.not_noticed == ["AC3"]
+    // Nothing comes after "hot", so the type is a reason too.
+    assert not_only(t, [.NotNoticed, .StopsStep]) == ""
+}
+test "a criterion isn't noticed if the walk without it finds nothing and only a line of the notes writes no more" {
+    // AC3 says that the flag moves loudly, and no promise asks for that. Without AC3 the second line of the notes never writes.
+    let d = mailbox()
+    d.flows.push(DraftFlow { criterion: "AC3", entries: [an_entry(1, "FlagMoves", "'status': {'filled': {'not': 'Empty'}, 'flag': false}, 'response': {'Moves': {'loud': true}}", mail_md("AC3", 15))] })
+    d.notes.push(a_note(["FlagMoves"], "'response': {'Moves': {'loud': true}}", "{'silent': false}", 41))
+    let r = explored([(.Mailbox, d)])?
+    assert r.code == 1
+    assert r.told[0].not_noticed == ["AC3"]
+    assert not_only(r.told[0], [.NotNoticed]) == ""
+}
+test "a hole that is gone when its way is played again proves nothing for the criterion that was taken away" {
+    // Only AC3 speaks about a flag that is up. In the second machine another criterion says the same, so nothing is missing there without AC3.
+    let d = mailbox_with([a_flow("AC1", [RAISES, NO_MAIL], 10), a_flow("AC3", [FLAG_UP], 15)])
+    assert not_only(seam_judged(file_of(d), file_of(d), 1_000, .Mailbox), [.NotForIts]) == ""
+    let t = seam_judged(file_of(d), file_of(said_twice(d)), 1_000, .Mailbox)
+    assert t.word == "UNSURE"
+    assert t.not_noticed == ["AC3"]
+}
+
+// ---------- The limit
+
+/// The flag remembers how full the mailbox was. AC3 shuts the mailbox then, so 6 situations: 3 levels with the flag down, and 3 with it up.
+/// Without AC3, somebody can still post when the flag is up. Then there are 9. `up`: what the entry says for a flag that is up.
+priv fn shut_in_time(up: str) -> Draft {
+    let open = "'status': {'flag': false, 'shut': false}"
+    let d = mailbox_with([a_flow("AC1", ["'status': {'flag': false}, 'next': {'flag': true, 'seen': {'as': 'filled'}}", up.clone()], 10), a_flow("AC3", ["$open, 'next': {'shut': true}"], 15)])
+    d.others = [an_entry(1, "SomebodyPosts", "'status': {'shut': false}, 'next': {'filled': {'after': 'filled'}}", mail_md("Use", 3)), an_entry(2, "SomebodyPosts", "'status': {'shut': true}", mail_md("Use", 3))]
+    d.promises = [never("P1", "{'filled': 'Empty', 'seen': 'Full'}", 30)]
+    d
+}
+test "a walk without a criterion that stops at its limit is a reason of its own, also if it found a hole before" {
+    // Nobody notices that AC3 is gone. And in the second island there is a hole behind the flag then, one step away.
+    let finds_nothing = shut_in_time(FLAG_UP)
+    let finds_a_hole = shut_in_time("'status': {'flag': true, 'shut': true}")
+    assert counts(told_of(.Mailbox, without_ac3(finds_nothing))?)[0] == 9
+    let before = explored_within([(.Mailbox, without_ac3(finds_a_hole))], .Some(7))?
+    assert before.told[0].word == "HOLE" && before.told[0].stopped
+    let islands: Vec<(Draft, Vec<str>)> = [(finds_nothing, ["AC3"]), (finds_a_hole, [])]
+    for (d, not_noticed) in islands {
+        let r = explored_within([(.Mailbox, d.clone())], .Some(7))?
+        assert r.code == 1
+        assert [t.word.clone() for t in r.told] == ["UNSURE"]
+        assert r.told[0].stopped_without == ["AC3"]
+        assert r.told[0].not_noticed.is_empty()
+        // The walk of the data didn't stop, and the last line is about this walk.
+        assert !r.told[0].whys.contains(.Stopped) && !r.told[0].stopped
+        assert counts(r.told[0])[0] == 6
+        let line = r.out.lines().find({ l => l.contains(STOPPED_WITHOUT.0) }) ?? ""
+        assert line.contains("7")
+        // The hole stays true, so nobody may say that it is unknown if AC3 counts. Only the rest of the walk is.
+        assert !line.contains("counts")
+        // With a limit that is big enough, nobody needs this reason.
+        let whole = told_of(.Mailbox, d)?
+        assert whole.stopped_without.is_empty()
+        assert whole.not_noticed == not_noticed
+    }
+}
+test "a broken promise, entries that disagree or a circle don't hide that the walk without a criterion stopped" {
+    // Each of these is there only without AC3, on a mailbox that is still open when its flag is up.
+    let open = "'status': {'flag': true, 'shut': false}"
+    let breaks = shut_in_time(FLAG_UP)
+    breaks.promises.push(never("P2", "{'seen': 'Half', 'shut': false}", 31))
+    let disagrees = shut_in_time(FLAG_UP)
+    disagrees.flows[0].entries.push(an_entry(3, "FlagMoves", "$open, 'response': {'Moves': {}}", mail_md("AC1", 12)))
+    let goes_round = shut_in_time("'status': {'flag': true, 'shut': true}")
+    goes_round.flows[0].entries.push(an_entry(3, "FlagMoves", "$open, 'next': {'flag': false}", mail_md("AC1", 12)))
+    let islands: Vec<(Draft, str)> = [(breaks, "BREAKS"), (disagrees, "DISAGREE"), (goes_round, "NEVER ENDS")]
+    for (d, word) in islands {
+        let rest = explored_within([(.Mailbox, without_ac3(d))], .Some(7))?
+        assert rest.told[0].word == word && rest.told[0].stopped
+        let r = explored_within([(.Mailbox, d.clone())], .Some(7))?
+        assert [t.word.clone() for t in r.told] == ["UNSURE"]
+        assert r.told[0].stopped_without == ["AC3"]
+        assert r.told[0].not_noticed.is_empty() && !r.told[0].stopped
+    }
+}
+test "each walk has the whole limit for itself, also a walk without a criterion" {
+    // The mailbox has 5 situations, and so has the walk without AC2. The walk without AC1 has 3.
+    let all = explored_within([(.Mailbox, mailbox())], .Some(5))?
+    assert all.told.len() == 1
+    // A wrong product reaches more than 5.
+    assert not_only(all.told[0], [.StoppedWrong, .StoppedHearing]) == ""
+    // This one has 6, and only the walk without AC3 has more.
+    let more = explored_within([(.Mailbox, shut_in_time(FLAG_UP))], .Some(6))?
+    assert more.told[0].stopped_without == ["AC3"]
+    assert !more.told[0].stopped
+}
+test "a walk that stops at its limit says nothing about an entry that it didn't use" {
+    // With a limit of 2, the walk has seen an empty and a half mailbox with the flag down. It uses entry 3 later, and entry 4 never.
+    let d = mailbox_and("'status': {'filled': 'Empty', 'flag': true}, 'response': {'Moves': {}}, 'next': {'flag': false}")
+    assert told_of(.Mailbox, d)?.unused == ["AC1, flow 1, entry 4 (mail.md:13)"]
+    let r = explored_within([(.Mailbox, d)], .Some(2))?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["UNSURE"]
+    assert r.told[0].whys.contains(.Stopped) && r.told[0].stopped
+    assert r.told[0].unused.is_empty() && !r.told[0].whys.contains(.Unused)
+}
+test "a walk that stops at its limit doesn't say that the product does no step" {
+    // Others do each step of this island, and no flow answers one. Behind the limit, nobody knows that.
+    let d = only_silence()
+    assert told_of(.Mailbox, d)?.whys.contains(.NoProductStep)
+    let r = explored_within([(.Mailbox, d)], .Some(2))?
+    assert [t.word.clone() for t in r.told] == ["UNSURE"]
+    assert r.told[0].whys.contains(.Stopped) && !r.told[0].whys.contains(.NoProductStep)
+}
+
+// ---------- Every reason, and a finding before all of them
+
+/// No promise, two entries that nothing uses, and two criteria that nobody notices.
+priv fn five_reasons() -> Draft {
+    let d = mailbox_and("'status': {'filled': 'Empty', 'flag': true}, 'next': {'flag': false}")
+    d.others.push(an_entry(2, "SomebodyPosts", "'status': {'filled': 'Empty', 'flag': true}, 'next': {'flag': false}", mail_md("Use", 6)))
+    d.flows.push(a_flow("AC3", [RAISES], 15))
+    d.flows.push(a_flow("AC4", [RAISES], 16))
+    d.promises = []
+    for i in 0..d.flows.len() { d.flows[i].promises = [] }
+    d
+}
+test "every reason of an island is named, and none hides another one" {
+    let r = explored([(.Mailbox, five_reasons())])?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["UNSURE"]
+    let t = r.told[0]
+    assert not_only(t, [.NoPromise, .Unused, .NotNoticed]) == ""
+    assert t.unused.len() == 2 && t.unused.contains("others, entry 2 (mail.md:6)") && t.unused.contains("AC1, flow 1, entry 4 (mail.md:13)")
+    assert not_both(t, "AC3", "AC4") == ""
+}
+test "a hole comes before a plan that proves nothing, and hides its reasons" {
+    let d = five_reasons()
+    assert told_of(.Mailbox, d)?.whys.contains(.NoPromise)
+    // Nobody says what happens to an empty mailbox.
+    d.flows[0] = a_flow("AC1", [RAISES, "'status': {'flag': true, 'filled': {'not': 'Empty'}}", "'status': {'filled': 'Empty', 'flag': true}, 'next': {'flag': false}"], 10)
+    d.flows[0].promises = []
+    let r = explored([(.Mailbox, d)])?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["HOLE"]
+    assert r.told[0].holes == [a_hole("FlagMoves", [], 1)]
+    assert r.told[0].whys.is_empty()
+}

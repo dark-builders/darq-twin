@@ -1,0 +1,281 @@
+/// The twin of the tool's own spec, with its real data file: nothing is wrong in it, the mistakes that a test plants in memory are found, and each source names the right line of the spec.
+namespace twin_tests
+
+// ---------- The names: only these know what the types, the steps and the data file are called
+
+/// The data file, as `islands` names it.
+priv const FILE: str = "plan.json"
+/// The spec, as the sources in the data name it. It stands next to the data.
+priv const SPEC: str = "spec.md"
+/// The same file, from the root of the repository.
+priv const SPEC_FILE: str = "twin_tests/spec.md"
+/// The step of the product that stands for `explore`.
+priv const EXPLORE: str = "ToolExplores"
+/// The part of its response that has the word, and two of its values.
+priv const WORD: str = "word"
+priv const HOLDS: str = "Holds"
+priv const HOLE: str = "Hole"
+/// The note that breaks P5.
+priv const P5_NOTE: str = "wrong_exit_code"
+/// The wrong answers that people would hear and no promise forbids, and those where the walk would find something else. They change with the data.
+/// If a part of an answer is forgotten in the data, one of them is another one. So look at each new one with `explore --long`, before you write its number here.
+priv const NO_PROMISE_FORBIDS: u64 = 190
+priv const SOMETHING_ELSE: u64 = 16
+
+// ---------- The words of the result
+
+/// The words behind the two numbers for wrong answers in the last line.
+priv const HEARD: str = " that people would hear and no promise forbids"
+priv const OTHER: str = " more where the walk would find something else"
+/// The number in front of these words. `.None`: the text doesn't have them.
+priv fn number_before(text: str, words: str) -> Option<u64> {
+    let parts = text.split(words)
+    if parts.len() < 2 { return .None }
+    let before = parts[0].split(" ")
+    try std.num.parse_u64(before[before.len() - 1])
+}
+
+/// What `explore` says about the one island of this twin.
+priv struct Told { priv code: u8, priv word: str, priv lines: Vec<str>, priv out: str, priv err: str }
+priv fn told_of(data: str) -> Told fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text(FILE, data)?
+        let code = darq_twin.run(islands(), ["explore"])
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        // The first line has the word and the name of the island, and the last one has the counts. The others say why.
+        let words: Vec<str> = ["HOLDS", "BREAKS", "HOLE", "DISAGREE", "WRONG", "NEVER ENDS", "UNSURE"]
+        let word = words.find({ w => out.contains(" $w ") }) ?? "no word"
+        Told { code, word, lines: [l.lines()[0].trim() for l in out.split("│ ")[1..]], out, err: std.sys.Stdio.Capture.stderr_text()? }
+    }
+}
+
+// ---------- The data
+
+/// The real data file, and the spec that it names.
+priv fn own_data() -> std.json.Value needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } { std.json.Value.parse(own_file("twin_tests/$FILE")?)? }
+priv fn own_file(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text("${up()?}$path")? }
+/// The way from the folder where `blood test` runs to the one of the workspace. In the folder of a member it runs the tests of all members.
+priv fn up() -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    for way in ["", "../"] { if std.sys.Fs.exists("${way}workspace.blood")? { return way.clone() } }
+    "../../"
+}
+priv fn list_of(v: std.json.Value) -> Vec<std.json.Value> { match v { .List { items } => [items[i].clone() for i in 0..items.len()], _ => [] } }
+priv fn a_list(all: Vec<std.json.Value>) -> std.json.Value { .List { items: all.clone().items } }
+priv fn is_of(part: std.json.Value, key: str, name: str) -> bool { part.get_view(key).map_or(false, { move v => (v.as_str() ?? "") == name }) }
+/// The same object, with another value for this key.
+priv fn with(v: std.json.Value, key: str, change: (std.json.Value) -> std.json.Value) -> std.json.Value {
+    match v {
+        .Object { keys, values } => .Object { keys: keys.clone(), values: [if keys[i] == key { change(values[i]) } else { values[i].clone() } for i in 0..keys.len()].items },
+        _ => v.clone(),
+    }
+}
+/// The data without the flows and the cases of this criterion.
+priv fn without(data: std.json.Value, criterion: str) -> std.json.Value {
+    let rest = data.clone()
+    for key in ["flows", "cases"] { rest = with(rest, key, { all => a_list([part.clone() for part in list_of(all) if !is_of(part, "criterion", criterion)]) }) }
+    rest
+}
+/// The same flow, case or entry, with another value for this part of its response.
+priv fn with_part(line: std.json.Value, part: str, value: str) -> std.json.Value {
+    // A response is one form with its parts.
+    with(line, "response", { response => match response {
+        .Object { keys, values } => .Object { keys: keys.clone(), values: [with(values[i], part, { _ => std.json.Value.Str { value: value.clone() } }) for i in 0..values.len()].items },
+        _ => response.clone(),
+    } })
+}
+/// The data, where every entry of this criterion has another value for this part of its response.
+priv fn answering(data: std.json.Value, criterion: str, part: str, value: str) -> std.json.Value {
+    with(data, "flows", { flows => a_list([if is_of(flow, "criterion", criterion) { with(flow, "entries", { all => a_list([with_part(e, part, value) for e in list_of(all)]) }) } else { flow.clone() } for flow in list_of(flows)]) })
+}
+/// The word that this entry or case gives. Empty: its answer has none.
+priv fn word_of(line: std.json.Value) -> str {
+    match line.get_view("response") { .Some(.Object { keys: _, values }) => (values[0].get(WORD) ?? .Null).as_str() ?? "", _ => "" }
+}
+/// The same list, with one line changed.
+priv fn changed(all: std.json.Value, at: u64, change: (std.json.Value) -> std.json.Value) -> std.json.Value {
+    let lines = list_of(all)
+    lines[at] = change(lines[at])
+    a_list(lines)
+}
+
+test "explore finds nothing wrong in the twin of the tool's own spec" {
+    let t = told_of(provide { std.sys.SystemFs } { own_data()?.encode() })?
+    assert t.err == ""
+    assert t.word == "HOLDS"
+    assert t.code == 0
+    assert t.lines.is_empty()
+    assert number_before(t.out, HEARD) == .Some(NO_PROMISE_FORBIDS)
+    assert number_before(t.out, OTHER) == .Some(SOMETHING_ELSE)
+}
+test "without the lines of the notes for P5, nothing can break P5, and explore says so" {
+    let data = provide { std.sys.SystemFs } { own_data()? }
+    let planted = with(data, "notes", { all => a_list([line.clone() for line in list_of(all) if (line.get("next") ?? .Null).get_view(P5_NOTE).is_none()]) })
+    assert planted != data
+    let t = told_of(planted.encode())?
+    assert t.err == ""
+    assert t.code == 1
+    assert t.word == "UNSURE"
+    assert t.lines.any({ l => l.contains(", P5 (") })
+}
+test "without the entries of one criterion, explore shows a hole" {
+    let data = provide { std.sys.SystemFs } { own_data()? }
+    let planted = without(data, "AC24")
+    assert planted != data
+    let t = told_of(planted.encode())?
+    assert t.err == ""
+    assert t.code == 1
+    assert t.word == "HOLE"
+    let holes: Vec<str> = [l.clone() for l in t.lines if l.contains(" has no entry in ")]
+    assert holes.len() == 1 && holes[0].starts_with("$EXPLORE ")
+}
+test "with another answer for one criterion, explore shows the two criteria that disagree" {
+    let data = provide { std.sys.SystemFs } { own_data()? }
+    let planted = answering(data, "AC21", WORD, HOLE)
+    assert planted != data
+    let t = told_of(planted.encode())?
+    assert t.err == ""
+    assert t.code == 1
+    assert t.word == "DISAGREE"
+    // Two lines of the result name the two entries, each with its source.
+    let named: Vec<str> = [l.clone() for l in t.lines if l.contains("(spec.md:")]
+    assert named.any({ l => l.starts_with("AC3, ") }) && named.any({ l => l.starts_with("AC21, ") })
+    assert !named.any({ l => !l.starts_with("AC3, ") && !l.starts_with("AC21, ") })
+}
+
+/// The line of the result with the way to a break of this promise.
+priv fn way_to_break(t: Told, promise: str) -> str {
+    match t.lines.find_index({ l => l.contains(", $promise ") && l.ends_with(" breaks") }) { .Some(i) => t.lines[i + 1].clone(), .None => "$promise doesn't break" }
+}
+test "if explore said HOLDS in place of any other word, P1 would break" {
+    let data = provide { std.sys.SystemFs } { own_data()? }
+    let ways: Vec<str> = []
+    // One entry at a time, because the way to the first one would hide the others.
+    let flows = list_of(data.get("flows") ?? .Null)
+    for f in 0..flows.len() {
+        let entries = list_of(flows[f].get("entries") ?? .Null)
+        for e in 0..entries.len() {
+            if word_of(entries[e]) == HOLDS { continue }
+            let planted = with(data, "flows", { all => changed(all, f, { flow => with(flow, "entries", { lines => changed(lines, e, { entry => with_part(entry, WORD, HOLDS) }) }) }) })
+            ways.push(way_to_break(told_of(planted.encode())?, "P1"))
+        }
+    }
+    // One step of others is enough to come to each of them.
+    let steps: Vec<str> = [
+        "AuthorWritesAPromiseThatBreaks", "AuthorLeavesAHole", "AuthorLetsEntriesDisagree", "AuthorWritesACircle",
+        "AuthorDropsThePromises", "AuthorGivesTheProductNoStep", "AuthorWritesSomethingUnused", "AuthorWritesAnIdleCriterion",
+    ]
+    assert ways == ["the shortest way is $step · $EXPLORE" for step in steps]
+    let cases = list_of(data.get("cases") ?? .Null)
+    let tried: u64 = 0
+    for c in 0..cases.len() {
+        let word = word_of(cases[c])
+        if word == "" || word == HOLDS { continue }
+        let planted = with(data, "cases", { all => changed(all, c, { line => with_part(line, WORD, HOLDS) }) })
+        assert way_to_break(told_of(planted.encode())?, "P1").starts_with("broken by cases, line ${c + 1} (")
+        tried += 1
+    }
+    assert tried == 13
+}
+test "if explore showed a wrong line as the proof of a broken promise, P4 would break" {
+    let data = provide { std.sys.SystemFs } { own_data()? }
+    let t = told_of(answering(data, "AC2", "proof", "TheWrongLine").encode())?
+    assert way_to_break(t, "P4") == "the shortest way is AuthorWritesAPromiseThatBreaks · $EXPLORE"
+}
+
+// ---------- The sources
+
+/// A source of the data: its document, its number and its line.
+priv struct Named { priv doc: str, priv number: str, priv line: u64 }
+/// Every source in this part of the data.
+priv fn sources_in(v: std.json.Value) -> Vec<Named> {
+    let found: Vec<Named> = []
+    match v {
+        .Object { keys, values } => {
+            if v.get_view("doc") is .Some(doc) { return [Named { doc: doc.as_str() ?? "", number: (v.get("number") ?? .Null).as_str() ?? "", line: (v.get("line") ?? .Null).as_u64() ?? 0 }] }
+            for i in 0..keys.len() { found.append_cloned(sources_in(values[i])) }
+        },
+        _ => { for x in list_of(v) { found.append_cloned(sources_in(x)) } },
+    }
+    found
+}
+/// The numbers of the spec in this line, such as AC3 and P1. AC30 isn't AC3.
+priv fn numbers_in(line: str) -> Vec<str> {
+    let words = line.replace("*", " ").replace("(", " ").replace(")", " ").replace(",", " ").split(" ")
+    words.filter({ w => (w.starts_with("AC") || w.starts_with("P")) && is_count(w.replace("AC", "").replace("P", "")) })
+}
+priv fn is_count(text: str) -> bool {
+    let n: Option<u64> = try std.num.parse_u64(text)
+    n.is_some()
+}
+/// Every place where the data and the spec don't fit together, a line for each: a source whose line doesn't have its number, a flow, a case or a line of a promise whose source isn't the sentence of its own number,
+/// and a number that begins a sentence of the spec and has no part in the data. An AC needs a flow or a case, and a P needs a line of a promise. A step or a note that names the number isn't enough.
+priv fn misplaced(data: std.json.Value, spec: str) -> str {
+    let lines = spec.lines()
+    let wrong: Vec<str> = []
+    for s in sources_in(data) {
+        if s.doc != SPEC || s.line == 0 || s.line > lines.len() || !numbers_in(lines[s.line - 1]).contains(s.number) { wrong.push("${s.number} isn't in ${s.doc}:${s.line}") }
+    }
+    let shown: Vec<str> = []
+    for (list, key) in [("flows", "criterion"), ("cases", "criterion"), ("promises", "promise")] {
+        for part in list_of(data.get(list) ?? .Null) {
+            let number = (part.get(key) ?? .Null).as_str() ?? ""
+            for s in sources_in(part) {
+                if s.number != number { wrong.push("$number has the source of ${s.number}") } else if s.line > 0 && s.line <= lines.len() && !lines[s.line - 1].starts_with("- **$number**") { wrong.push("the sentence of $number isn't $SPEC:${s.line}") }
+            }
+            shown.push(number)
+        }
+    }
+    for line in lines {
+        if !line.starts_with("- **") { continue }
+        let number = numbers_in(line)[0].clone()
+        if !shown.contains(number) { wrong.push("nothing in the data shows $number") }
+    }
+    std.text.join(wrong, "\n")
+}
+/// The promises at the end of a sentence of the spec, such as (P1, P5).
+priv fn promises_of(sentence: str) -> Vec<str> {
+    if !sentence.ends_with(")") { return [] }
+    let parts = sentence.split("(")
+    numbers_in(parts[parts.len() - 1])
+}
+/// Every flow and every case that doesn't name exactly the promises at the end of its sentence, a line for each. The tool can't see a name that somebody forgot.
+priv fn misnamed(data: std.json.Value, spec: str) -> str {
+    let wrong: Vec<str> = []
+    for list in ["flows", "cases"] {
+        for part in list_of(data.get(list) ?? .Null) {
+            let number = (part.get("criterion") ?? .Null).as_str() ?? ""
+            let named: Vec<str> = [(p.as_str() ?? "").clone() for p in list_of(part.get("promises") ?? .Null)]
+            let sentence = spec.lines().find({ l => l.starts_with("- **$number**") }) ?? ""
+            if named != promises_of(sentence) { wrong.push("$number in $list names ${std.text.join(named, ", ")}") }
+        }
+    }
+    std.text.join(wrong, "\n")
+}
+test "each flow and each case names the promises at the end of its sentence in the spec, and no other one" {
+    let (data, spec) = provide { std.sys.SystemFs } { (own_data()?, own_file(SPEC_FILE)?) }
+    assert misnamed(data, spec) == ""
+    // The check itself sees a promise that is another one, and one too much.
+    let one = std.json.Value.parse("[\"P1\"]") ?? .Null
+    let two = std.json.Value.parse("[\"P5\", \"P1\"]") ?? .Null
+    assert misnamed(with(data, "cases", { all => changed(all, 0, { line => with(line, "promises", { _ => one.clone() }) }) }), spec) == "AC4 in cases names P1"
+    assert misnamed(with(data, "cases", { all => changed(all, 0, { line => with(line, "promises", { _ => two.clone() }) }) }), spec) == "AC4 in cases names P5, P1"
+}
+/// The data, where the first line of this list has another source.
+priv fn sourced(data: std.json.Value, list: str, number: str, line: u64) -> std.json.Value {
+    let source = std.json.Value.parse("{\"doc\": \"$SPEC\", \"number\": \"$number\", \"line\": $line}") ?? .Null
+    with(data, list, { all => {
+        let parts = list_of(all)
+        parts[0] = with(parts[0], "source", { _ => source.clone() })
+        a_list(parts)
+    } })
+}
+test "each source of the data names a line of the spec with its number, and each number of the spec has its part in the data" {
+    let (data, spec) = provide { std.sys.SystemFs } { (own_data()?, own_file(SPEC_FILE)?) }
+    assert misplaced(data, spec) == ""
+    // The check itself sees a line without the number, a line that only names the promise, the source of a promise at a case, and a criterion that is gone: one with a flow, and one with a case.
+    assert misplaced(sourced(data, "notes", "P1", 6), spec) == "P1 isn't in $SPEC:6"
+    assert misplaced(sourced(data, "promises", "P1", 13), spec) == "the sentence of P1 isn't $SPEC:13"
+    assert misplaced(sourced(data, "cases", "P1", 5), spec) == "AC4 has the source of P1"
+    assert misplaced(without(data, "AC24"), spec) == "nothing in the data shows AC24"
+    assert misplaced(without(data, "AC27"), spec) == "nothing in the data shows AC27"
+}

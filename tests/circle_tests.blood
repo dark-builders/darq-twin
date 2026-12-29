@@ -1,0 +1,210 @@
+/// Tests of work that never ends: steps of the product that each change a fact, and that go round in a circle.
+/// The result shows one circle. Which one, and where it begins, is open, so `not_round` plays what the result shows.
+namespace darq_twin
+
+/// Heating a kettle that isn't empty switches it on and off.
+priv const HEATS_ON_AND_OFF: Vec<str> = ["'status': {'level': {'not': 'Empty'}, 'hot': false}, 'next': {'hot': true}", "'status': {'level': {'not': 'Empty'}, 'hot': true}, 'next': {'hot': false}", "'status': {'level': 'Empty'}"]
+/// The kettle heats, and showing its level makes it cold, so it heats again. An empty and cold kettle does nothing. 4 situations: empty, half, half and hot, empty and hot.
+priv fn heats_again(promises: Vec<str> = []) -> Draft {
+    let d = a_row([HEATS_ONCE, "'status': {'hot': true}", "'status': {'level': 'Empty', 'hot': false}"], ["'status': {'hot': true}, 'response': {'Shows': {}}, 'next': {'hot': false}", "'status': {'hot': false}"])
+    d.promises = promises.clone()
+    d
+}
+
+// ---------- What goes round
+
+test "a product that starts the same work again and again never ends, with the way and the steps that go round" {
+    let r = explored([(.Logged, heats_again())])?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["NEVER ENDS"]
+    assert not_round(.Logged, heats_again(), r.told[0]) == ""
+    let c = r.told[0].circle ?? ToldCircle { way: [], steps: [] }
+    assert c.steps.len() == 2 && c.steps.contains("KettleHeats") && c.steps.contains("KettleShows")
+    assert c.way[0] == "SomebodyFills"
+    assert counts(r.told[0]) == [4, 0]
+}
+test "one step that switches a fact on and off never ends, also if others have to start it" {
+    let d = a_row(HEATS_ON_AND_OFF, [""])
+    let t = told_of(.Logged, d)?
+    assert t.word == "NEVER ENDS"
+    assert not_round(.Logged, d, t) == ""
+    let c = t.circle ?? ToldCircle { way: [], steps: [] }
+    assert c.steps == ["KettleHeats", "KettleHeats"]
+    assert c.way[0] == "SomebodyFills"
+}
+test "a circle can have three steps, begin at the start, or come after other work of the product" {
+    let rounds: Vec<(str, u64)> = [("'Empty'", 3), ("'Half'", 2)]
+    for (back, steps) in rounds {
+        // The kettle fills itself, and a full one gets this level.
+        let d = a_row(["'status': {'level': {'not': 'Full'}}, 'next': {'level': {'after': 'level'}}", "'status': {'level': 'Full'}, 'next': {'level': $back}"], [""])
+        d.others = [an_entry(1, "SomebodyFills", "", kettle_md("Use", 3)), an_entry(2, "SomebodyPours", "", kettle_md("Use", 4))]
+        let t = told_of(.Logged, d)?
+        assert t.word == "NEVER ENDS"
+        assert not_round(.Logged, d, t) == ""
+        assert t.circle.map_or(0, { move c => c.steps.len() }) == steps
+    }
+}
+test "work that goes round never ends, also if it writes a note each time" {
+    // One note counts up to its last value and stays there. The other one turns around each time.
+    let heats = "'response': {'Heats': {}}"
+    let counts_up: Vec<str> = [a_note(["KettleHeats"], heats, "{'times': {'after': 'times'}}", 20)]
+    let turns: Vec<str> = [a_note(["KettleHeats"], "'status': {'noted': false}, $heats", "{'noted': true}", 20), a_note(["KettleHeats"], "'status': {'noted': true}, $heats", "{'noted': false}", 21)]
+    for notes in [counts_up, turns] {
+        let d = heats_again()
+        d.notes = notes.clone()
+        let t = told_of(.Logged, d)?
+        assert t.word == "NEVER ENDS"
+        assert not_round(.Logged, d, t) == ""
+    }
+}
+test "work that can go round never ends, also if another step of the product can end it" {
+    // A hot kettle can also empty itself, and then it has no work left. Nobody says that it has to.
+    let d = a_row(HEATS_ON_AND_OFF, ["'status': {'level': 'Half', 'hot': true}, 'next': {'level': 'Empty', 'hot': false}", "'status': {'hot': false}", "'status': {'level': 'Empty', 'hot': true}"])
+    let t = told_of(.Logged, d)?
+    assert t.word == "NEVER ENDS"
+    assert not_round(.Logged, d, t) == ""
+}
+
+test "work that can go round never ends, also if the step that is tried first leads to an end" {
+    // Heating a hot kettle ends all its work for good. This step comes first in the types, and only the other one goes round.
+    let works = "'level': {'not': 'Empty'}, 'shown': {'not': 'Full'}"
+    let off = "'level': {'not': 'Empty'}, 'shown': 'Full'"
+    let d = a_row(["'status': {$works, 'hot': true}, 'next': {'shown': 'Full'}", "'status': {$works, 'hot': false}", "'status': {$off}", "'status': {'level': 'Empty'}"], ["'status': {$works, 'hot': false}, 'next': {'hot': true}", "'status': {$works, 'hot': true}, 'next': {'hot': false}", "'status': {$off}", "'status': {'level': 'Empty'}"])
+    let t = told_of(.Logged, d)?
+    assert t.word == "NEVER ENDS"
+    assert not_round(.Logged, d, t) == ""
+    let c = t.circle ?? ToldCircle { way: [], steps: [] }
+    assert c.steps == ["KettleShows", "KettleShows"]
+}
+test "a long circle is found too, and so is one next to cases, to a case that can't happen, or to a type that cuts a step of the product" {
+    // A cold kettle fills itself, empties itself and is hot. Then it does the same again, and is cold.
+    let long = a_row(["'status': {'level': {'not': 'Full'}}, 'next': {'level': {'after': 'level'}}", "'status': {'level': 'Full', 'hot': false}, 'next': {'level': 'Empty', 'hot': true}", "'status': {'level': 'Full', 'hot': true}, 'next': {'level': 'Empty', 'hot': false}"], [""])
+    let cased = with_two_cases(a_row(HEATS_ON_AND_OFF, [""]))
+    // This kettle is full at the start, so there is no level after it.
+    let cant_happen = cased.clone()
+    cant_happen.cases[1] = a_case("KettleBlinks", "{'Shows': {'level': {'after': 'level'}}}", 41)
+    let cut = a_row(HEATS_ON_AND_OFF, [FILLS])
+    let rounds: Vec<(Types, Draft, u64)> = [(.Logged, long, 6), (.LateCased, cased, 2), (.LateCased, cant_happen, 2), (.Logged, cut, 2)]
+    for (types, d, steps) in rounds {
+        let t = told_of(types, d)?
+        assert t.word == "NEVER ENDS"
+        assert not_round(types, d, t) == ""
+        assert t.circle.map_or(0, { move c => c.steps.len() }) == steps
+    }
+}
+
+// ---------- What doesn't
+
+test "a circle that needs a step of others is no work that never ends" {
+    // The kettle heats, somebody cools it, and it heats again.
+    let cools = "'status': {'hot': true}, 'next': {'hot': false}"
+    let d = heats_again([never("P1", "{'shown': 'Full'}", 30)])
+    d.flows[1].entries = [an_entry(1, "KettleShows", "", kettle_md("AC2", 20))]
+    let fills: Vec<str> = [d.others[0].clone(), d.others[1].clone()]
+    d.others = [fills[0].clone(), fills[1].clone(), an_entry(3, "SomebodyPours", cools, kettle_md("Use", 4)), an_entry(4, "SomebodyPours", "'status': {'hot': false}", kettle_md("Use", 4))]
+    let t = told_of(.Logged, d)?
+    // This kettle never shows a level, so P1 can't break.
+    assert not_only(t, [.NeverBreaks]) == ""
+    assert t.circle.is_none()
+    // Now the product does the same step.
+    d.steps[1] = a_step("SomebodyPours", "Product", [], kettle_md("Use", 4))
+    d.others = fills
+    d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "SomebodyPours", cools, kettle_md("AC4", 16)), an_entry(2, "SomebodyPours", "'status': {'hot': false}", kettle_md("AC4", 17))] })
+    let own = told_of(.Logged, d)?
+    assert own.word == "NEVER ENDS"
+    assert not_round(.Logged, d, own) == ""
+}
+test "a step of the product that only writes a note, again and again, is no work that never ends" {
+    // In a hot kettle each heating turns the note around.
+    let d = heats_once([never("P1", "{'shown': 'Full'}", 30)])
+    d.notes = [a_note(["KettleHeats"], "'status': {'hot': true, 'noted': false}", "{'noted': true}", 20), a_note(["KettleHeats"], "'status': {'hot': true, 'noted': true}", "{'noted': false}", 21)]
+    let t = told_of(.Logged, d)?
+    // This kettle never shows a level, so P1 can't break.
+    assert not_only(t, [.NeverBreaks]) == ""
+    assert t.circle.is_none()
+    // It is an end, with each value of the note.
+    d.promises = [in_the_end("P1", "{'hot': true, 'noted': false}", 30)]
+    assert breaks_at(told_of(.Logged, d)?, promise_at("P1", 1, 30)) == "SomebodyFills · KettleHeats"
+    d.promises = [in_the_end("P1", "{'hot': true, 'noted': true}", 30)]
+    assert breaks_at(told_of(.Logged, d)?, promise_at("P1", 1, 30)) == "SomebodyFills · KettleHeats · KettleHeats"
+}
+
+// ---------- The word, the limit, and playing it again
+
+test "a broken promise, a hole and entries that disagree come before work that never ends, and hide it" {
+    let d = heats_again()
+    assert told_of(.Logged, d)?.word == "NEVER ENDS"
+    // Neither of the three is on the circle.
+    let breaks = heats_again([never("P1", "{'level': 'Empty', 'hot': true}", 30)])
+    let hole = d.clone()
+    hole.flows[0].entries = [d.flows[0].entries[0].clone(), d.flows[0].entries[1].clone()]
+    let disagrees = d.clone()
+    disagrees.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "KettleHeats", "'status': {'level': 'Empty', 'hot': false}, 'response': {'Heats': {}}", kettle_md("AC4", 16))] })
+    let words: Vec<(Draft, str)> = [(breaks, "BREAKS"), (hole, "HOLE"), (disagrees, "DISAGREE")]
+    for (island, word) in words {
+        let t = told_of(.Logged, island)?
+        assert t.word == word
+        assert t.circle.is_none()
+    }
+}
+test "work that never ends comes before a line about the end that nobody checked" {
+    // Each situation of this kettle has work, so there is no end.
+    let d = a_row(["'status': {'hot': false}, 'next': {'hot': true}", "'status': {'hot': true}, 'next': {'hot': false}"], [""])
+    d.promises = [in_the_end("P1", "{'level': 'Half'}", 30)]
+    let t = told_of(.Logged, d)?
+    assert t.word == "NEVER ENDS"
+    assert not_round(.Logged, d, t) == ""
+}
+/// The kettle that heats again, and somebody can also fill it up. 5 situations: an empty one, and two circles of two. The last one, full and hot, is three steps away.
+priv fn heats_again_full() -> Draft {
+    let d = heats_again()
+    d.others = kettle().others.clone()
+    d
+}
+test "a circle that the walk found before its limit stays, and the last line says that it stopped" {
+    let r = explored_within([(.Logged, heats_again_full())], .Some(4))?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["NEVER ENDS"]
+    assert not_round(.Logged, heats_again_full(), r.told[0]) == ""
+    assert r.told[0].stopped
+}
+test "a walk that stops at its limit before a circle is unsure" {
+    let r = explored_within([(.Logged, heats_again_full())], .Some(2))?
+    assert r.code == 1
+    assert [t.word.clone() for t in r.told] == ["UNSURE"]
+    assert r.told[0].whys.contains(.Stopped) && r.told[0].stopped
+    assert r.told[0].circle.is_none()
+    let whole = told_of(.Logged, heats_again_full())?
+    assert whole.word == "NEVER ENDS"
+    assert !whole.stopped
+}
+test "a circle that gives another result when it is played again is unsure, and it isn't shown" {
+    let d = a_row(HEATS_ON_AND_OFF, [""])
+    assert seam_judged(file_of(d), file_of(d)).word == "NEVER ENDS"
+    // The second time nothing happens to a hot kettle, or another fact changes, or the kettle never heats, or the way leads to an empty kettle, or it stops because filling has no entry there.
+    let agains: Vec<Draft> = []
+    for next in ["'response': 'Nothing'", "'next': {'shown': 'Full'}"] { agains.push(a_row([HEATS_ON_AND_OFF[0].clone(), "'status': {'level': {'not': 'Empty'}, 'hot': true}, $next", HEATS_ON_AND_OFF[2].clone()], [""])) }
+    agains.push(a_row([""], [""]))
+    let stays_empty = d.clone()
+    stays_empty.others[0] = an_entry(1, "SomebodyFills", "'status': {'level': 'Empty'}", kettle_md("Use", 3))
+    agains.push(stays_empty)
+    // This kettle would also go round at the start, but the way to the circle doesn't get through.
+    let stops = a_row(["'status': {'hot': false}, 'next': {'hot': true}", "'status': {'hot': true}, 'next': {'hot': false}"], [""])
+    stops.others[0] = an_entry(1, "SomebodyFills", "'status': {'level': 'Full'}", kettle_md("Use", 3))
+    agains.push(stops)
+    for again in agains {
+        let t = seam_judged(file_of(d), file_of(again))
+        assert t.word == "UNSURE"
+        assert t.differs == [CIRCLE]
+        assert t.circle.is_none()
+    }
+}
+test "a hole that is gone when its way is played again is unsure, and the circle next to it isn't shown" {
+    let d = heats_again()
+    let hole = d.clone()
+    hole.flows[0].entries = [d.flows[0].entries[0].clone(), d.flows[0].entries[1].clone()]
+    let t = seam_judged(file_of(hole), file_of(d))
+    assert t.word == "UNSURE"
+    assert t.differs == ["KettleHeats"]
+    assert t.circle.is_none()
+}

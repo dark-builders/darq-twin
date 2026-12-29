@@ -1,0 +1,1080 @@
+/// What all tests share: the small twins, how a test writes a data file, and how it runs the tool.
+/// Only the functions of the seam know the tool, but for one test of the highest exit code. A test says what it wants with `Draft`, `Run`, `Told` and `Seen`.
+namespace darq_twin
+
+// ---------- The kettle: a small twin that is right
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Level { Empty, Half, Full }
+
+/// The start is an empty, cold kettle.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Kettle {
+    pub level: Level = .Empty,
+    pub hot: bool = false,
+    /// The level that the kettle showed last.
+    pub shown: Level = .Empty,
+}
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct KettleNotes { pub was_hot: bool = false }
+
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum KettleStep { SomebodyFills, SomebodyPours, KettleHeats, KettleShows }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum KettleSays { Nothing, Heats { level: Level = .Empty }, Shows { level: Level = .Empty, hot: bool = false } }
+
+/// 15 situations: every level, hot or cold, and every shown level, but never empty and hot. In 6 of them it is full, and nobody can fill it.
+priv fn kettle() -> Draft {
+    Draft {
+        name: "kettle"
+        steps: [
+            a_step("SomebodyFills", "Others", [], kettle_md("Use", 3)),
+            a_step("SomebodyPours", "Others", [], kettle_md("Use", 4)),
+            a_step("KettleHeats", "Product", ["Heats"], kettle_md("Use", 5)),
+            a_step("KettleShows", "Product", ["Shows"], kettle_md("Use", 6)),
+        ]
+        others: [
+            an_entry(1, "SomebodyFills", "'next': {'level': {'after': 'level'}}", kettle_md("Use", 3)),
+            an_entry(2, "SomebodyPours", "'next': {'level': 'Empty', 'hot': false}", kettle_md("Use", 4)),
+        ]
+        flows: [
+            DraftFlow { criterion: "AC1", entries: [
+                an_entry(1, "KettleHeats", "'status': {'level': {'not': 'Empty'}, 'hot': false}, 'response': {'Heats': {'level': {'as': 'level'}}}, 'next': {'hot': true}", kettle_md("AC1", 10)),
+                an_entry(2, "KettleHeats", "'status': {'hot': true}", kettle_md("AC1", 11)),
+            ] },
+            DraftFlow { criterion: "AC1", entries: [
+                an_entry(1, "KettleHeats", "'status': {'level': 'Empty'}", kettle_md("AC1", 12)),
+            ] },
+            DraftFlow { criterion: "AC2", entries: [
+                an_entry(1, "KettleShows", "'status': {'shown': {'not': {'as': 'level'}}}, 'response': {'Shows': {'level': {'as': 'level'}}}, 'next': {'shown': {'as': 'level'}}", kettle_md("AC2", 13)),
+                an_entry(2, "KettleShows", "'status': {'shown': {'as': 'level'}}", kettle_md("AC2", 14)),
+            ] },
+            DraftFlow { criterion: "AC3", entries: [
+                an_entry(1, "KettleShows", "'status': {'shown': {'not': {'as': 'level'}}, 'hot': true}, 'response': {'Shows': {'hot': true}}", kettle_md("AC3", 15)),
+            ] },
+        ]
+    }
+}
+/// Nobody says what heating does in a hot kettle. The nearest such place is behind "somebody fills, kettle heats".
+priv fn kettle_with_a_hole() -> Draft {
+    let d = kettle()
+    d.flows[0].entries = [d.flows[0].entries[0].clone()]
+    d
+}
+/// One more criterion for heating a half and cold kettle, with another response than AC1.
+priv fn half_heats_otherwise() -> DraftFlow { DraftFlow { criterion: "AC8", entries: [an_entry(1, "KettleHeats", "'status': {'level': 'Half', 'hot': false}, 'response': {'Heats': {'level': 'Empty'}}, 'next': {'hot': true}", kettle_md("AC8", 18))] } }
+priv fn the_hole() -> ToldHole { a_hole("KettleHeats", ["SomebodyFills", "KettleHeats"], 6) }
+
+// ---------- The lamp: a second small twin that is right, with types of its own
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Color { White, Red }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Lamp {
+    /// The switch.
+    pub on: bool = false,
+    /// The light.
+    pub lit: bool = false,
+    pub color: Color = .White,
+}
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct LampNotes { pub was_lit: bool = false }
+
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum LampStep { SomebodyPresses, SomebodyTurns, LampLights, LampGoesDark }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum LampSays { Nothing, Lights { color: Color = .White }, Dark }
+
+/// 8 situations: the switch, the light and the color, in every combination. In 4 of them the color is red, and nobody can turn it further.
+priv fn lamp() -> Draft {
+    Draft {
+        name: "lamp"
+        steps: [
+            a_step("SomebodyPresses", "Others", [], lamp_md("Use", 3)),
+            a_step("SomebodyTurns", "Others", [], lamp_md("Use", 4)),
+            a_step("LampLights", "Product", ["Lights"], lamp_md("Use", 5)),
+            a_step("LampGoesDark", "Product", ["Dark"], lamp_md("Use", 6)),
+        ]
+        others: [
+            an_entry(1, "SomebodyPresses", "'status': {'on': false}, 'next': {'on': true}", lamp_md("Use", 3)),
+            an_entry(2, "SomebodyPresses", "'status': {'on': true}, 'next': {'on': false}", lamp_md("Use", 3)),
+            an_entry(3, "SomebodyTurns", "'next': {'color': {'after': 'color'}}", lamp_md("Use", 4)),
+        ]
+        flows: [
+            DraftFlow { criterion: "AC1", entries: [
+                an_entry(1, "LampLights", "'status': {'on': true, 'lit': false}, 'response': {'Lights': {'color': {'as': 'color'}}}, 'next': {'lit': true}", lamp_md("AC1", 10)),
+                an_entry(2, "LampLights", "'status': {'on': false}", lamp_md("AC1", 11)),
+                an_entry(3, "LampLights", "'status': {'lit': true}", lamp_md("AC1", 12)),
+            ] },
+            DraftFlow { criterion: "AC2", entries: [
+                an_entry(1, "LampGoesDark", "'status': {'on': false, 'lit': true}, 'response': 'Dark', 'next': {'lit': false}", lamp_md("AC2", 13)),
+                an_entry(2, "LampGoesDark", "'status': {'on': true}", lamp_md("AC2", 14)),
+                an_entry(3, "LampGoesDark", "'status': {'lit': false}", lamp_md("AC2", 15)),
+            ] },
+        ]
+    }
+}
+/// Two criteria name another color for a red lamp.
+priv fn lamp_that_disagrees() -> Draft {
+    let d = lamp()
+    d.flows.push(DraftFlow { criterion: "AC3", entries: [an_entry(1, "LampLights", "'status': {'on': true, 'lit': false, 'color': 'Red'}, 'response': {'Lights': {'color': 'White'}}", lamp_md("AC3", 16))] })
+    d
+}
+/// 2 situations, and nobody says what "lamp goes dark" does after somebody presses.
+priv fn lamp_with_a_hole() -> Draft {
+    let d = lamp()
+    d.others = [
+        an_entry(1, "SomebodyPresses", "'status': {'on': false}, 'next': {'on': true}", lamp_md("Use", 3)),
+        an_entry(2, "SomebodyPresses", "'status': {'on': true}, 'next': {'on': false}", lamp_md("Use", 3)),
+        an_entry(3, "SomebodyTurns", "", lamp_md("Use", 4)),
+    ]
+    d.flows = [DraftFlow { criterion: "AC1", entries: [
+        an_entry(1, "LampLights", "", lamp_md("AC1", 10)),
+        an_entry(2, "LampGoesDark", "'status': {'on': false}", lamp_md("AC1", 11)),
+    ] }]
+    d
+}
+
+// ---------- The kettle with notes, promises and single cases
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Times { Never, Once, Often }
+/// Three notes for the kettle: a yes or no, a level and a count.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct KettleLog { pub noted: bool = false, pub told: Level = .Empty, pub times: Times = .Never }
+/// The same notes, and no note starts with the first value of its type.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct LateLog { pub noted: bool = true, pub told: Level = .Full, pub times: Times = .Once }
+
+/// The steps of the kettle, and two more that only have single cases.
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum CasedStep { SomebodyFills, SomebodyPours, KettleHeats, KettleShows, KettleBeeps, KettleBlinks }
+
+/// The kettle with these lines of the notes and of the promises. Its types are `Logged`.
+priv fn kettle_with(notes: Vec<str>, promises: Vec<str>) -> Draft {
+    let d = kettle()
+    d.notes = notes.clone()
+    d.promises = promises.clone()
+    d
+}
+/// Without AC3, a hot kettle shows that it is cold. This line of the notes sees it, so a promise can forbid it.
+priv fn hot_shown_as_cold() -> str { a_note(["KettleShows"], "'status': {'hot': true}, 'response': {'Shows': {'hot': false}}", "{'noted': true}", 22) }
+/// The kettle where each criterion counts: P1 breaks without AC3. Its types are `Logged`, and it has the same 15 situations.
+priv fn kettle_that_counts() -> Draft { kettle_with([hot_shown_as_cold()], [never("P1", "{'noted': true}", 30)]) }
+/// The kettle with one of each new part, and two cases. Its types are `Cased`. It is right: 15 situations as before, and no promise breaks.
+priv fn kettle_with_cases() -> Draft {
+    let d = kettle_with([a_note(["KettleBeeps"], "'response': {'Shows': {'hot': true}}", "{'noted': true}", 20), hot_shown_as_cold()], [never("P1", "{'noted': true}", 30), in_the_end("P2", "{'noted': true, 'level': 'Full'}", 31)])
+    d.steps.push(a_step("KettleBeeps", "Product", ["Heats", "Shows"], kettle_md("Use", 7)))
+    d.steps.push(a_step("KettleBlinks", "Product", ["Heats", "Shows"], kettle_md("Use", 8)))
+    d.flows[2].promises = ["P1"]
+    d.cases = [a_case("KettleBeeps", "{'Shows': {'level': 'Half'}}", 40, ["P1"]), a_case("KettleBlinks", "{'Heats': {}}", 41)]
+    d
+}
+
+// ---------- The bell: a small island where everything that HOLDS needs is true. Each test changes one thing in it
+
+/// How bright the light is. Only some tests use it.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Glow { Bright, Dim, Off }
+/// The start: nobody rang, and the light shows no number.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Bell {
+    /// How often somebody rang. After "Often" nobody can ring any more, because the type ends there.
+    pub rung: Times = .Never,
+    /// The number that the light showed last.
+    pub shown: Times = .Never,
+    /// Only some tests use the next three.
+    pub tries: Times = .Never,
+    pub glow: Glow = .Bright,
+    pub power: bool = true,
+}
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct BellLog { pub wrong_number: bool = false, pub wrong_blink: bool = false, pub flashes: Times = .Never }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum BellStep { SomebodyRings, LightShows, LightBlinks }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum BellSays { Nothing, Shows { count: Times = .Never, loud: bool = false, bright: bool = false }, Blinks { times: Times = .Never, loud: bool = false }, Rings }
+
+/// The light shows how often somebody rang. 6 situations: 0 rings, 1 ring with 0 or 1 shown, 2 rings with 0, 1 or 2 shown. In the 3 with 2 rings a type cuts the step of others.
+/// Every wrong answer breaks a promise. AC1 has a flow for P1 and one for P2, and AC9 is the single case.
+priv fn bell() -> Draft {
+    Draft {
+        name: "bell"
+        steps: [a_step("SomebodyRings", "Others", [], bell_md("Use", 3)), a_step("LightShows", "Product", ["Shows", "Rings"], bell_md("Use", 4)), a_step("LightBlinks", "Product", ["Blinks"], bell_md("Use", 5))]
+        others: [an_entry(1, "SomebodyRings", RINGS, bell_md("Use", 3))]
+        flows: [shows_for("AC1", ["P1"], [SHOWS, SHOWN], 10), shows_for("AC1", ["P2"], [REMEMBERS], 12)]
+        notes: [a_note(["LightShows"], "'response': {'Shows': {'count': {'not': {'as': 'rung'}}}}", "{'wrong_number': true}", 20), a_note(["LightBlinks"], "'response': {'Blinks': {'times': {'not': 'Once'}}}", "{'wrong_blink': true}", 21)]
+        promises: [never("P1", "{'wrong_number': true}", 30), in_the_end("P2", "{'shown': {'not': {'as': 'rung'}}}", 31), never("P3", "{'wrong_blink': true}", 32)]
+        cases: [a_case("LightBlinks", "{'Blinks': {'times': 'Once'}}", 40, ["P3"])]
+    }
+}
+priv const RINGS: str = "'next': {'rung': {'after': 'rung'}}"
+/// The light has a new number to show.
+priv const NEW: str = "'shown': {'not': {'as': 'rung'}}"
+priv const SHOWS: str = "'status': {'shown': {'not': {'as': 'rung'}}}, 'response': {'Shows': {'count': {'as': 'rung'}}}"
+priv const REMEMBERS: str = "'status': {'shown': {'not': {'as': 'rung'}}}, 'next': {'shown': {'as': 'rung'}}"
+/// It shows the number already, and nothing happens.
+priv const SHOWN: str = "'status': {'shown': {'as': 'rung'}}"
+priv fn bell_md(number: str, line: u64) -> str { a_source("bell.md", number, line) }
+/// A flow with an entry for "light shows" from each of these, and their sources from this line on.
+priv fn shows_for(criterion: str, promises: Vec<str>, entries: Vec<str>, line: u64) -> DraftFlow { DraftFlow { criterion: criterion.clone(), entries: [an_entry(i + 1, "LightShows", entries[i], bell_md(criterion, line + i)) for i in 0..entries.len()], promises: promises.clone() } }
+/// The bell, and AC3 says what the light does behind a number that it has shown. `entries`: each one is about such a place, with this condition and this answer.
+priv fn bell_then(entries: Vec<(str, str)>, promises: Vec<str> = []) -> Draft {
+    let d = bell()
+    d.flows = [shows_for("AC1", ["P1"], [SHOWS], 10), shows_for("AC1", ["P2"], [REMEMBERS], 12), shows_for("AC3", promises, ["'status': {'shown': {'as': 'rung'}, ${e.0}}${if e.1 == "" { "" } else { ", ${e.1}" }}" for e in entries], 14)]
+    d
+}
+/// The light gets dim, and then it goes off. With one wrong answer it gets bright again, and its work never ends.
+priv const FADES: Vec<(str, str)> = [("'glow': 'Bright'", "'next': {'glow': 'Dim'}"), ("'glow': 'Dim'", "'next': {'glow': 'Off'}"), ("'glow': 'Off'", "")]
+/// The light remembers its first try. No response shows that.
+priv const TRIES_ONCE: Vec<(str, str)> = [("'tries': 'Never'", "'next': {'tries': 'Once'}"), ("'tries': {'not': 'Never'}", "")]
+/// The bell, and people hear three wrong answers that no promise forbids: the number isn't loud, or it isn't bright, or the blink isn't loud.
+/// With "the same as power" these parts have the right value again, so such a wrong answer changes nothing. A fourth one never ends, and nobody hears it.
+priv fn bell_with_gaps() -> Draft {
+    let d = bell_then(FADES)
+    d.flows[0] = shows_for("AC1", ["P1"], [SHOWS.replace("{'count': {'as': 'rung'}}", "{'count': {'as': 'rung'}, 'loud': true, 'bright': true}")], 10)
+    d.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once', 'loud': true}}", 40, ["P3"])]
+    d
+}
+/// This line of a promise can't break: nothing counts the tries here.
+priv const CANT_BREAK: str = "{'tries': 'Often'}"
+/// This line of the notes fits nowhere, for the same reason.
+priv fn fits_nowhere() -> str { a_note(["LightShows"], "'status': {'tries': 'Often'}", "{'flashes': 'Once'}", 29) }
+/// Only the ring of others has a sound here, and AC3 says so. No entry gives a part or a next status, so there is no wrong answer. P1 breaks without AC3.
+priv fn bell_with_a_sound() -> Draft {
+    let d = bell()
+    d.steps[0] = a_step("SomebodyRings", "Others", ["Rings"], bell_md("Use", 3))
+    let blinks = an_entry(2, "LightBlinks", "", bell_md("AC1", 11))
+    d.flows = [DraftFlow { criterion: "AC1", entries: [an_entry(1, "LightShows", "", bell_md("AC1", 10)), blinks] }, DraftFlow { criterion: "AC3", promises: ["P1"], entries: [an_entry(1, "SomebodyRings", "'response': 'Rings'", bell_md("AC3", 14))] }]
+    d.notes = [a_note(["SomebodyRings"], "'response': 'Nothing'", "{'wrong_number': true}", 20)]
+    d.promises = [never("P1", "{'wrong_number': true}", 30)]
+    d.cases = []
+    d
+}
+
+// ---------- The smallest island: two facts with the same three values, and one that is true or false
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Small { pub a: Times = .Never, pub b: Times = .Never, pub done: bool = false }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum SmallStep { Works, Moves, Shows, SomebodyAsks }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum SmallSays { Nothing, Says { shown: Times = .Never }, Beeps }
+
+/// Each of these is an entry of AC1: its step, and what stands in it. A step without one does nothing.
+priv fn small(entries: Vec<(str, str)>) -> Draft {
+    let all = entries.clone()
+    for step in ["Works", "Moves", "Shows"] { if !entries.any({ e => e.0 == step }) { all.push((step.clone(), "")) } }
+    let d = Draft {
+        name: "small"
+        steps: [a_step(step, "Product", ["Says", "Beeps"], small_md("Use", 3)) for step in ["Works", "Moves", "Shows"]]
+        others: []
+        flows: [DraftFlow { criterion: "AC1", entries: [an_entry(i + 1, all[i].0, all[i].1, small_md("AC1", 10 + i)) for i in 0..all.len()] }]
+    }
+    d.steps.push(a_step("SomebodyAsks", "Others", ["Beeps"], small_md("Use", 4)))
+    when_asked(d, "")
+}
+/// The same island, and this is what happens when somebody asks.
+priv fn when_asked(d: Draft, what: str) -> Draft {
+    let more = d.clone()
+    more.others = [an_entry(1, "SomebodyAsks", what, small_md("Use", 4))]
+    more
+}
+priv fn small_md(number: str, line: u64) -> str { a_source("small.md", number, line) }
+
+// ---------- A data file in parts, so that a test can change one thing
+
+priv struct DraftFlow { priv criterion: str, priv entries: Vec<str>, priv more: str = "", priv promises: Vec<str> = [] }
+/// `more` in both: more keys, as they stand in the file.
+priv struct Draft { priv name: str, priv steps: Vec<str>, priv others: Vec<str>, priv flows: Vec<DraftFlow>, priv more: str = "", priv notes: Vec<str> = [], priv promises: Vec<str> = [], priv cases: Vec<str> = [] }
+
+/// The tests write JSON with ' and not with ".
+priv fn json(text: str) -> str { text.replace("'", "\"") }
+priv fn kettle_md(number: str, line: u64) -> str { a_source("kettle.md", number, line) }
+priv fn lamp_md(number: str, line: u64) -> str { a_source("lamp.md", number, line) }
+
+// The keys of the format stand in the functions up to `file_of`, and in the few texts of the tests: `n`, `step`, `status`,
+// `response`, `next`, `as`, `not`, `after`, `said`, and the wrong keys.
+priv fn a_source(doc: str, number: str, line: u64) -> str { json("{'doc':'$doc','number':'$number','line':$line}") }
+/// Who does a step, and the forms that it can answer with.
+priv fn a_step(step: str, by: str, forms: Vec<str>, source: str) -> str {
+    let names: Vec<str> = ["'$f'" for f in forms]
+    json("{'name':'$step','by':'$by','answers':[${std.text.join(names, ",")}],'source':$source}")
+}
+/// `what`: its status, its response and its next status, as they stand in the file.
+priv fn an_entry(n: u64, step: str, what: str, source: str) -> str {
+    json("{'n':$n,'step':'$step',${if what == "" { "" } else { "$what," }}'source':$source}")
+}
+/// A line of the notes. `steps`: what it watches, and empty for every step. `fits`: its status and its response, as they stand in the file. `next`: the notes that it writes.
+priv fn a_note(steps: Vec<str>, fits: str, next: str, line: u64) -> str {
+    json("{${if steps.is_empty() { "" } else { "'steps':${names(steps)}," }}${if fits == "" { "" } else { "$fits," }}'next':$next,'source':${kettle_md("Notes", line)}}")
+}
+/// A line of a promise that says "always", and one that says "in the end". `what`: what the facts and the notes are never like.
+priv fn never(promise: str, what: str, line: u64) -> str { json("{'promise':'$promise','when':'Always','never':$what,'source':${kettle_md(promise, line)}}") }
+priv fn in_the_end(promise: str, what: str, line: u64) -> str { never(promise, what, line).replace("\"Always\"", "\"InTheEnd\"") }
+/// A single case, and the promises that it names.
+priv fn a_case(step: str, response: str, line: u64, promises: Vec<str> = []) -> str {
+    json("{'criterion':'AC9',${promises_text(promises)}'step':'$step','response':$response,'source':${kettle_md("AC9", line)}}")
+}
+priv fn promises_text(promises: Vec<str>) -> str { if promises.is_empty() { "" } else { json("'promises':${names(promises)},") } }
+priv fn names(all: Vec<str>) -> str { "[${std.text.join(["\"$x\"" for x in all], ",")}]" }
+priv fn flow_text(f: DraftFlow) -> str { json("{'criterion':'${f.criterion}',${promises_text(f.promises)}${f.more}'entries':[${std.text.join(f.entries, ",\n")}]}") }
+/// The data file.
+priv fn file_of(d: Draft) -> str {
+    let flows: Vec<str> = [flow_text(f) for f in d.flows]
+    // Without a line, the key of a new list isn't in the file.
+    let new = ""
+    let lists: Vec<(str, Vec<str>)> = [("notes", d.notes.clone()), ("promises", d.promises.clone()), ("cases", d.cases.clone())]
+    for (key, lines) in lists { if !lines.is_empty() { new.push(",\n'$key':[${std.text.join(lines, ",\n")}]") } }
+    json("{'island':'${d.name}',${d.more}'steps':[${std.text.join(d.steps, ",\n")}],\n'others':[${std.text.join(d.others, ",\n")}],\n'flows':[${std.text.join(flows, ",\n")}]$new}\n")
+}
+
+// The names of the new parts, in a result and in a refusal. `line` 0: the part has no source.
+priv fn note_at(place: u64, line: u64) -> str { "notes, line $place${from(line)}" }
+priv fn promise_at(promise: str, place: u64, line: u64) -> str { "promises, line $place, $promise${from(line)}" }
+priv fn case_at(place: u64, line: u64) -> str { "cases, line $place${from(line)}" }
+priv fn from(line: u64) -> str { if line == 0 { "" } else { " (kettle.md:$line)" } }
+
+// ---------- What a test sees
+
+/// The types of an island. Those behind `Switches` are the kettle, and the last one is the lamp, with one thing changed.
+@derive(Copy, Eq)
+priv enum Types { Kettle, Lamp, HotKettle, Switches, NumberFact, FieldsFact, NumberNote, TextPart, LoudSilence, EnumFacts, EnumNotes, StructSays, PlainSays, NoFacts, SameValues, OtherOrder, SharedName, OwnStart, MoodNote, OwnMoodNote, TagFact, TagSays, TagSteps, OwnJson, Quoted, OwnSteps, UnitFact, OneLevelFact, FlatFacts, LampHotNote, Logged, Late, Cased, LateCased, Mailbox, Bell, Small }
+/// One island in the `main` of a twin: its types and its data file. Its start is what the struct of its facts says, such as `Kettle {}`.
+priv struct Sample { priv types: Types, priv file: str }
+
+@derive(Eq)
+priv struct ToldHole { priv step: str, priv way: Vec<str>, priv places: u64 }
+/// Two entries, two lines of the notes or two cases by their names, and what they give differently. `kind`: "part", "fact", "note", or empty for the other kinds.
+@derive(Eq)
+priv struct ToldClash { priv one: str, priv other: str, priv about: str, priv kind: str }
+/// A case that breaks a promise: its name, its step and its response.
+@derive(Eq)
+priv struct ToldCase { priv name: str, priv step: str, priv response: str }
+/// A line of a promise that breaks, by its name. `way`: the shortest way of the walk, and `.None` if the walk doesn't break it.
+@derive(Eq)
+priv struct ToldBreak { priv line: str, priv way: Option<Vec<str>>, priv cases: Vec<ToldCase> }
+/// Why nobody knows.
+@derive(Copy, Eq)
+priv enum Why {
+    /// The walk stopped at its limit.
+    Stopped,
+    /// A way or a case gave another result when it was played again.
+    Differs,
+    /// A case can't happen at the start.
+    NotTried,
+    /// The walk reached no end, so nobody checked the lines about the end.
+    NoEnd,
+    /// The island has no promise.
+    NoPromise,
+    /// The product does no step, and answers no step of others.
+    NoProductStep,
+    /// Nothing uses an entry.
+    Unused,
+    /// Nobody notices that a criterion is gone.
+    NotNoticed,
+    /// A walk without a criterion stopped at its limit.
+    StoppedWithout,
+    /// A type stops an entry of a flow.
+    StopsStep,
+    /// A type stops a line of the notes.
+    StopsNote,
+    /// A walk for a wrong answer stopped at its limit.
+    StoppedWrong,
+    /// A search for what people can hear stopped at its limit.
+    StoppedHearing,
+    /// The proof for a wrong answer gave another result when it was played again.
+    WrongDiffers,
+    /// A line of a promise breaks for no wrong answer.
+    NeverBreaks,
+    /// A promise breaks for no wrong answer of a criterion that names it.
+    NotForIts,
+    /// A line of the notes changes no note.
+    UnusedNote,
+}
+/// Work that never ends: the way to it, and the steps that go round.
+@derive(Eq)
+priv struct ToldCircle { priv way: Vec<str>, priv steps: Vec<str> }
+/// One wrong answer: the entry or the case that gives it, the part or the fact that is another one, and its value there. The value is JSON text, or `as` with the name of a fact.
+@derive(Eq)
+priv struct ToldWrong { priv who: str, priv what: str, priv to: str }
+/// A line of the long list: a wrong answer, and the shortest way to hear it. A case has an empty way.
+@derive(Eq)
+priv struct ToldHeard { priv wrong: ToldWrong, priv way: Vec<str> }
+/// What the last line says about the wrong answers that break no promise.
+@derive(Copy, Eq)
+priv enum ToldNumbers {
+    /// The line says neither of the two below, or both.
+    Unsaid,
+    /// No wrong answer was tried.
+    NoneTried,
+    /// People can hear so many, and for so many the walk finds something else.
+    Counted { heard: u64, other: u64 },
+}
+/// What the result says about one island.
+priv struct Told {
+    priv island: str,
+    priv word: str,
+    priv breaks: Vec<ToldBreak>,
+    priv holes: Vec<ToldHole>,
+    priv clashes: Vec<ToldClash>,
+    priv whys: Vec<Why>,
+    /// What gave another result: the step with the hole, the line of the promise, the case, or `CIRCLE`.
+    priv differs: Vec<str>,
+    /// The last line of this island, as it stands in the text.
+    priv last: str,
+    /// How many cases the last line counts.
+    priv cases: u64,
+    /// Does the last line say that the walk stopped at its limit?
+    priv stopped: bool,
+    priv circle: Option<ToldCircle> = .None,
+    /// The lines of the promises that nobody checked, by their names, because the walk reached no end.
+    priv unchecked: Vec<str> = [],
+    /// The entries that nothing uses, by their names.
+    priv unused: Vec<str> = [],
+    /// The criteria that nobody notices when they are gone.
+    priv not_noticed: Vec<str> = [],
+    /// The criteria without which a walk stopped at its limit.
+    priv stopped_without: Vec<str> = [],
+    /// The steps where a type stops an entry of a flow, and the lines of the notes that a type stops.
+    priv stops: Vec<str> = [],
+    /// The lines of the promises that break for no wrong answer.
+    priv never_breaks: Vec<str> = [],
+    /// Each criterion with a promise that it names and that doesn't break for it.
+    priv not_for: Vec<(str, str)> = [],
+    /// The lines of the notes that nothing uses.
+    priv unused_notes: Vec<str> = [],
+    priv numbers: ToldNumbers = .Unsaid,
+    /// Does the last line say that walks for wrong answers stopped at their limit?
+    priv some_stopped: bool = false,
+    /// The long list.
+    priv heard: Vec<ToldHeard> = [],
+}
+/// What a step does in one place.
+@derive(Eq)
+priv enum Seen { NotBuilt, Hole, Disagree { one: str, other: str }, Cut, Goes { response: str, next: str } }
+
+// ---------- The seam: these functions know the tool.
+
+/// The call that names an island, as in the `main` of a twin.
+priv fn an_island(i: Sample) -> Island {
+    match i.types {
+        .Kettle => island<Kettle, KettleNotes, KettleStep, KettleSays>(Kettle {}, KettleNotes {}, i.file),
+        .Lamp => island<Lamp, LampNotes, LampStep, LampSays>(Lamp {}, LampNotes {}, i.file),
+        .HotKettle => island<HotKettle, KettleNotes, KettleStep, KettleSays>(HotKettle {}, KettleNotes {}, i.file),
+        .Switches => island<Switches, KettleNotes, SwitchStep, SwitchSays>(Switches {}, KettleNotes {}, i.file),
+        .NumberFact => island<NumberFact, KettleNotes, KettleStep, KettleSays>(NumberFact {}, KettleNotes {}, i.file),
+        .FieldsFact => island<FieldsFact, KettleNotes, KettleStep, KettleSays>(FieldsFact {}, KettleNotes {}, i.file),
+        .NumberNote => island<Kettle, NumberNote, KettleStep, KettleSays>(Kettle {}, NumberNote {}, i.file),
+        .TextPart => island<Kettle, KettleNotes, KettleStep, TextPart>(Kettle {}, KettleNotes {}, i.file),
+        .LoudSilence => island<Kettle, KettleNotes, KettleStep, LoudSilence>(Kettle {}, KettleNotes {}, i.file),
+        .EnumFacts => island<Level, KettleNotes, KettleStep, KettleSays>(.Empty, KettleNotes {}, i.file),
+        .EnumNotes => island<Kettle, Level, KettleStep, KettleSays>(Kettle {}, .Empty, i.file),
+        .StructSays => island<Kettle, KettleNotes, KettleStep, StructSays>(Kettle {}, KettleNotes {}, i.file),
+        .PlainSays => island<Kettle, KettleNotes, KettleStep, PlainSays>(Kettle {}, KettleNotes {}, i.file),
+        .NoFacts => island<NoFacts, KettleNotes, KettleStep, KettleSays>(NoFacts {}, KettleNotes {}, i.file),
+        .SameValues => island<SameValues, KettleNotes, KettleStep, KettleSays>(SameValues {}, KettleNotes {}, i.file),
+        .OtherOrder => island<OtherOrder, KettleNotes, KettleStep, KettleSays>(OtherOrder {}, KettleNotes {}, i.file),
+        .OwnStart => island<OwnStart, KettleNotes, KettleStep, KettleSays>(OwnStart {}, KettleNotes {}, i.file),
+        .TagFact => island<TagFact, KettleNotes, KettleStep, KettleSays>(TagFact {}, KettleNotes {}, i.file),
+        .TagSays => island<Kettle, KettleNotes, KettleStep, TagSays>(Kettle {}, KettleNotes {}, i.file),
+        .TagSteps => island<Kettle, KettleNotes, TagSteps, KettleSays>(Kettle {}, KettleNotes {}, i.file),
+        .OwnJson => island<OwnJson, KettleNotes, KettleStep, KettleSays>(OwnJson {}, KettleNotes {}, i.file),
+        .Quoted => island<QuotedFacts, KettleNotes, QuotedSteps, QuotedSays>(QuotedFacts {}, KettleNotes {}, i.file),
+        .OwnSteps => island<Kettle, KettleNotes, OwnSteps, KettleSays>(Kettle {}, KettleNotes {}, i.file),
+        .UnitFact => island<UnitFact, KettleNotes, KettleStep, KettleSays>(UnitFact {}, KettleNotes {}, i.file),
+        .OneLevelFact => island<OneLevelFact, KettleNotes, KettleStep, KettleSays>(OneLevelFact {}, KettleNotes {}, i.file),
+        .FlatFacts => island<FlatFacts, KettleNotes, KettleStep, KettleSays>(FlatFacts { inner: InnerFacts {} }, KettleNotes {}, i.file),
+        .LampHotNote => island<Lamp, SharedName, LampStep, LampSays>(Lamp {}, SharedName {}, i.file),
+        .SharedName => island<Kettle, SharedName, KettleStep, KettleSays>(Kettle {}, SharedName {}, i.file),
+        .Logged => island<Kettle, KettleLog, KettleStep, KettleSays>(Kettle {}, KettleLog {}, i.file),
+        .Late => island<Kettle, LateLog, KettleStep, KettleSays>(Kettle {}, LateLog {}, i.file),
+        .Cased => island<Kettle, KettleLog, CasedStep, KettleSays>(Kettle {}, KettleLog {}, i.file),
+        .LateCased => island<HotKettle, LateLog, CasedStep, KettleSays>(HotKettle {}, LateLog {}, i.file),
+        .Mailbox => island<Mailbox, MailboxLog, MailboxStep, MailboxSays>(Mailbox {}, MailboxLog {}, i.file),
+        .Bell => island<Bell, BellLog, BellStep, BellSays>(Bell {}, BellLog {}, i.file),
+        .MoodNote => island<Bell, MoodLog, BellStep, BellSays>(Bell {}, MoodLog {}, i.file),
+        .OwnMoodNote => island<Bell, OwnMoodLog, BellStep, BellSays>(Bell {}, OwnMoodLog {}, i.file),
+        .Small => island<Small, KettleNotes, SmallStep, SmallSays>(Small {}, KettleNotes {}, i.file),
+    }
+}
+/// Runs the tool as the `main` of a twin does. `limit`: the most situations of one walk, or the tool's own limit.
+priv fn seam_run(islands: Vec<Sample>, args: Vec<str>, limit: Option<u64>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let all: Vec<Island> = [an_island(i) for i in islands]
+    match limit { .Some(most) => run_within(all, args, most), .None => run(all, args) }
+}
+// The words for work that never ends, and for a walk without an end. If the tool says it in another way, only these change.
+/// In front of the steps that go round. They stand in one line, and the way to them in the next one.
+priv const GOES_ROUND: str = "goes round in a circle: "
+priv const WAY_THERE: str = "the way to it is "
+priv const ROUND_FROM_START: str = "it begins at the start"
+/// What the reason names when a circle gave another result.
+priv const CIRCLE: str = "the circle"
+/// Two parts of one reason. Behind the second one stands the name of the line.
+priv const NO_END: str = "reached no end"
+priv const NOT_CHECKED: str = "nobody checked "
+// The words for a plan that proves nothing. If the tool says it in another way, only these change.
+priv const NO_PROMISE: str = "has no promise"
+priv const NO_PRODUCT_STEP: str = "the product does no step and answers no step of others"
+/// What stands in front of the name of an entry that nothing uses, and behind it.
+priv const UNUSED: (str, str) = ("nothing uses ", ": ")
+/// What stands in front of the number of a criterion that nobody notices, and behind it. One line can also name several, with a comma between them.
+priv const NOT_NOTICED: (str, str) = ("nobody would notice that ", " is gone")
+/// The same for a criterion without which the walk stopped at its limit.
+priv const STOPPED_WITHOUT: (str, str) = ("the walk without ", " stopped at its limit")
+
+// The words for the wrong answers, and for a type that stops an entry or a line of the notes. If the tool says it in another way, only these change.
+/// What stands in front of the name, and behind it: a step, and a line of the notes.
+priv const STOPS_STEP: (str, str) = ("a type stops ", ": ")
+priv const STOPS_NOTE: (str, str) = ("a note stays as it is: ", " asks ")
+/// What the two reasons tell the writer to do, in this order.
+priv const STEP_ADVICE: (str, str) = ("Give the last value an entry of its own", "give the entry that asks a condition")
+priv const NOTE_ADVICE: (str, str) = ("Give the note one more value", "give the line a condition instead")
+priv const STOPPED_WRONG: str = "the walk for "
+priv const STOPPED_HEARING: str = "the search for what people can hear"
+/// The part of "gave another result" that says it is about a wrong answer.
+priv const WRONG_PROOF: str = "the proof for "
+/// What stands behind the name of a line of a promise that never breaks.
+priv const NEVER_BREAKS: str = " breaks for no wrong answer, "
+/// What stands around the criterion and its promise: CRITERION names PROMISE, ...
+priv const NOT_FOR_ITS: (str, str) = (" names ", ", and this promise breaks for no wrong answer of ")
+priv const UNUSED_NOTE: (str, str) = ("no way changes a note with ", ": ")
+/// The last line: the words behind each of the two numbers, the words for none, and the words for walks that stopped.
+priv const HEARD: str = " that people would hear and no promise forbids"
+priv const OTHER: str = " more where the walk would find something else"
+priv const NONE_TRIED: str = "no wrong answer was tried"
+priv const SOME_STOPPED: str = "stopped at the limit"
+/// One line of the long list: what stands in front of the entry or the case, in front of the part or the fact, in front of its value, or in front of the fact with the same value, and in front of the way. A case has no way.
+priv const LISTED: (str, str, str, str, str, str) = ("no promise forbids ", " with \"", "\" = ", "\" the same as \"", ": people would hear it after ", ": people would hear it at once")
+
+/// Reads stdout: what it says about each island, in the order of the text. Nothing, if there is a line that it doesn't know.
+priv fn seam_read(out: str) -> Vec<Told> {
+    let all: Vec<Told> = []
+    let lines = out.lines()
+    let n: u64 = 0
+    while n < lines.len() {
+        let line = lines[n]
+        n += 1
+        if WORDS.find({ w => line.contains(" $w ") }) is .Some(word) {
+            all.push(Told { island: line.split(word)[1].trim(), word, breaks: [], holes: [], clashes: [], whys: [], differs: [], last: "", cases: 0, stopped: false })
+            continue
+        }
+        if all.is_empty() { return [] }
+        let t = all.len() - 1
+        if line.starts_with("╰ ") {
+            all[t].last = line.replace("╰ ", "")
+            all[t].cases = number_of(line, " case") ?? 0
+            all[t].stopped = line.contains("stopped at its limit")
+            all[t].some_stopped = line.contains(SOME_STOPPED)
+            all[t].numbers = match (number_of(line, HEARD), number_of(line, OTHER), line.contains(NONE_TRIED)) {
+                (.Some(heard), .Some(other), false) => .Counted { heard, other },
+                (.None, .None, true) => .NoneTried,
+                _ => .Unsaid,
+            }
+        } else if line.ends_with(" breaks") {
+            all[t].breaks.push(ToldBreak { line: between(line, "│ ", " breaks"), way: .None, cases: [] })
+        } else if line.contains("the shortest way ") || line.ends_with("the nearest place is the start") {
+            if all[t].breaks.is_empty() { return [] }
+            let b = all[t].breaks.len() - 1
+            all[t].breaks[b].way = .Some(if line.contains("the shortest way ") { between(line, " is ", "").split(" · ") } else { [] })
+        } else if line.contains("broken by ") {
+            if all[t].breaks.is_empty() { return [] }
+            let b = all[t].breaks.len() - 1
+            all[t].breaks[b].cases.push(ToldCase { name: between(line, "broken by ", ": "), step: between(line, "): ", " answers "), response: between(line, " answers ", "") })
+        } else if line.contains(" has no entry in ") {
+            let way = between(lines[n], "is after ", "")
+            if way == "" && !lines[n].ends_with(" is the start") { return [] }
+            all[t].holes.push(ToldHole {
+                step: between(line, "│ ", " has no entry")
+                way: if way == "" { [] } else { way.split(" · ") }
+                places: std.num.parse_u64(between(line, " has no entry in ", " ")) ?? 0
+            })
+            n += 1
+        } else if line.contains("two entries give different") || line.contains("one entry says that nothing happens") || line.contains("two lines of the notes write different") || line.contains("two cases give different") {
+            let quoted = line.split("\"")
+            let about = if quoted.len() > 1 { quoted[1].clone() } else if line.contains("different forms") { "forms" } else if line.contains("different responses") { "responses" } else { "nothing happens" }
+            all[t].clashes.push(ToldClash { one: between(lines[n], "│   ", ""), other: between(lines[n + 1], "│   ", ""), about, kind: if line.contains("into the note") { "note" } else { between(line, "values for the ", " ") } })
+            n += 2
+        } else if line.contains(GOES_ROUND) {
+            let there = lines[n]
+            if !there.contains(WAY_THERE) && !there.contains(ROUND_FROM_START) { return [] }
+            all[t].circle = .Some(ToldCircle { way: if there.contains(WAY_THERE) { between(there, WAY_THERE, "").split(" · ") } else { [] }, steps: between(line, GOES_ROUND, "").split(" · ") })
+            n += 1
+        } else if line.contains(NO_END) {
+            if !all[t].whys.contains(.NoEnd) { all[t].whys.push(.NoEnd) }
+            all[t].unchecked.push(between(line, NOT_CHECKED, ""))
+        } else if line.contains(NO_PROMISE) {
+            all[t].whys.push(.NoPromise)
+        } else if line.contains(NO_PRODUCT_STEP) {
+            all[t].whys.push(.NoProductStep)
+        } else if line.contains(UNUSED.0) {
+            if !all[t].whys.contains(.Unused) { all[t].whys.push(.Unused) }
+            all[t].unused.push(between(line, UNUSED.0, UNUSED.1))
+        } else if line.contains(NOT_NOTICED.0) {
+            if !all[t].whys.contains(.NotNoticed) { all[t].whys.push(.NotNoticed) }
+            all[t].not_noticed.append_cloned(between(line, NOT_NOTICED.0, NOT_NOTICED.1).split(", "))
+        } else if line.contains(STOPPED_WITHOUT.0) {
+            // The reason names the limit too.
+            if !line.contains(STOPPED_WITHOUT.1) { return [] }
+            if !all[t].whys.contains(.StoppedWithout) { all[t].whys.push(.StoppedWithout) }
+            all[t].stopped_without.append_cloned(between(line, STOPPED_WITHOUT.0, STOPPED_WITHOUT.1).split(", "))
+        } else if line.contains(LISTED.0) {
+            all[t].heard.push(a_listed(line))
+        } else if line.contains(STOPS_NOTE.0) {
+            if !all[t].whys.contains(.StopsNote) { all[t].whys.push(.StopsNote) }
+            all[t].stops.push(between(line, STOPS_NOTE.0, STOPS_NOTE.1))
+        } else if line.contains(STOPS_STEP.0) {
+            if !all[t].whys.contains(.StopsStep) { all[t].whys.push(.StopsStep) }
+            all[t].stops.push(between(line, STOPS_STEP.0, STOPS_STEP.1))
+        } else if line.contains(NOT_FOR_ITS.1) {
+            if !all[t].whys.contains(.NotForIts) { all[t].whys.push(.NotForIts) }
+            all[t].not_for.push((between(line, "│ ", NOT_FOR_ITS.0), between(line, NOT_FOR_ITS.0, NOT_FOR_ITS.1)))
+        } else if line.contains(NEVER_BREAKS) {
+            if !all[t].whys.contains(.NeverBreaks) { all[t].whys.push(.NeverBreaks) }
+            all[t].never_breaks.push(between(line, "│ ", NEVER_BREAKS))
+        } else if line.contains(UNUSED_NOTE.0) {
+            if !all[t].whys.contains(.UnusedNote) { all[t].whys.push(.UnusedNote) }
+            all[t].unused_notes.push(between(line, UNUSED_NOTE.0, UNUSED_NOTE.1))
+        } else if line.contains(STOPPED_HEARING) {
+            all[t].whys.push(.StoppedHearing)
+        } else if line.contains(STOPPED_WRONG) {
+            all[t].whys.push(.StoppedWrong)
+        } else if line.contains(WRONG_PROOF) {
+            if !all[t].whys.contains(.WrongDiffers) { all[t].whys.push(.WrongDiffers) }
+        } else if line.contains("stopped at its limit") {
+            all[t].whys.push(.Stopped)
+        } else if line.contains("nobody tried cases, ") {
+            all[t].whys.push(.NotTried)
+        } else if line.contains("gave another result") {
+            all[t].whys.push(.Differs)
+            for what in ["a hole of ", "a break of ", "the case "] { if line.contains(what) { all[t].differs.push(between(line, what, " gave")) } }
+            if line.contains(CIRCLE) { all[t].differs.push(CIRCLE.clone()) }
+        } else { return [] }
+    }
+    all
+}
+/// One line of the long list.
+priv fn a_listed(line: str) -> ToldHeard {
+    let (who_at, what_at, value_at, same_at, way_at, no_way) = LISTED
+    let end = if line.contains(way_at) { way_at.clone() } else { no_way.clone() }
+    let same = line.contains(same_at)
+    ToldHeard {
+        wrong: ToldWrong {
+            who: between(line, who_at, what_at)
+            what: between(line, what_at, if same { same_at } else { value_at })
+            to: if same { "as ${between(line, same_at, "\"")}" } else { between(line, value_at, end) }
+        }
+        way: if line.contains(way_at) { between(line, way_at, "").split(" · ") } else { [] }
+    }
+}
+/// What stands between two texts, and up to the end if `to` is empty. Empty: one of the two isn't there.
+priv fn between(text: str, from: str, to: str) -> str {
+    let parts = text.split(from)
+    if parts.len() < 2 { return "" }
+    if to == "" { return parts[1].clone() }
+    let rest = parts[1].split(to)
+    if rest.len() < 2 { "" } else { rest[0].clone() }
+}
+/// Reads stderr: one text for each place that doesn't fit.
+priv fn seam_misfits(err: str) -> Vec<str> { [l.trim() for l in err.lines() if l.starts_with("  ")] }
+/// The core: what this step of the kettle does in this situation. The response and the next status are JSON.
+priv fn seam_place(data: str, now: Kettle, step: str) -> Seen {
+    let m = try { a_machine(data)? } catch { Unfit { .. } => return .NotBuilt }
+    let facts = parsed(std.json.encode(now))
+    let values: Vec<u64> = []
+    for f in m.shape.facts {
+        let .Some(value) = index_of(f.values, (facts.get(f.name) ?? .Null).encode()) else { return .NotBuilt }
+        values.push(value)
+    }
+    let .Some(at_step) = index_of(m.shape.steps, step) else { return .NotBuilt }
+    match m.place(values, at_step) {
+        .Hole => .Hole,
+        .Disagree(clashes) => .Disagree { one: m.entry_name(clashes[0].one), other: m.entry_name(clashes[0].other) },
+        .Cut => .Cut,
+        .Goes { form, parts, after } => {
+            let said = m.shape.forms[form]
+            .Goes { response: if said.parts.is_empty() { "\"${said.name}\"" } else { "{\"${said.name}\":${as_json(said.parts, parts)}}" }, next: as_json(m.shape.facts, after) }
+        },
+    }
+}
+/// The core: every situation that the walk of this kettle reaches, as JSON, and its distance from the start.
+priv fn seam_reached(data: str) -> Vec<(str, u64)> {
+    let m = try { a_machine(data)? } catch { Unfit { .. } => return [] }
+    let reached = try { m.search(1_000)? } catch { Stopped { .. } => return [] }
+    [(as_json(m.shape.facts, reached.at(i) ?? []), reached.way(i).len()) for i in 0..reached.len()]
+}
+/// The core: the verdict about this kettle, when the ways and the cases are played again on a machine that is made from `again`.
+/// `long`: with the long list.
+priv fn seam_judged(data: str, again: str, limit: u64 = 1_000, types: Types = .Kettle, long: bool = false) -> Told {
+    let nothing = Told { island: "", word: "not built", breaks: [], holes: [], clashes: [], whys: [], differs: [], last: "", cases: 0, stopped: false }
+    let m = try { a_machine(data, types)? } catch { Unfit { .. } => return nothing }
+    let second = try { a_machine(again, types)? } catch { Unfit { .. } => return nothing }
+    let shown = match try m.explore(second, limit) { .Ok(verdict) => verdict.shown(m, long), .Err(no_proof) => no_proof.shown(m, long) }
+    let told = seam_read(painted(shown.text, false))
+    if told.is_empty() { nothing } else { told[0].clone() }
+}
+/// The core: every wrong answer that the tool makes from this data, in any order.
+priv fn seam_wrong(types: Types, d: Draft) -> Vec<ToldWrong> {
+    let m = try { a_machine(file_of(d), types)? } catch { Unfit { .. } => return [] }
+    [told_wrong(m, w) for w in m.wrong_answers()]
+}
+priv fn told_wrong(m: Machine, w: Wrong) -> ToldWrong {
+    let (who, slot): (str, Slot) = match w.given {
+        .Part { entry, at } => (m.entry_name(entry), m.shape.forms[m.rules[entry].form ?? 0].parts[m.rules[entry].parts[at].slot].clone()),
+        .Next { entry, at } => (m.entry_name(entry), m.shape.facts[m.rules[entry].next[at].slot].clone()),
+        .Case { case, at } => (m.case_name(case), m.shape.forms[m.cases[case].form].parts[m.cases[case].parts[at].slot].clone()),
+    }
+    ToldWrong { who, what: slot.name.clone(), to: match w.put { .Value(v) => slot.values[v].clone(), .Same(f) => "as ${m.shape.facts[f].name}", .After(f) => "after ${m.shape.facts[f].name}" } }
+}
+/// The core: the shortest way on which people hear that the second product isn't the first one. `.None`: nobody can hear it.
+/// The second product is the first one with a wrong answer, and here a test writes it as data of its own.
+priv fn seam_heard(types: Types, right: Draft, wrong: Draft) -> Option<Vec<str>> {
+    let m = try { a_machine(file_of(right), types)? } catch { Unfit { .. } => return .Some(["not built"]) }
+    let other = try { a_machine(file_of(wrong), types)? } catch { Unfit { .. } => return .Some(["not built"]) }
+    try { m.search_both(other, 1_000)?.map({ move way => [m.step_name(s) for s in way] }) } catch { StoppedHearing { .. } => .Some(["stopped"]) }
+}
+/// The core: why these steps are no work that never ends. Empty: the way leads to the first one, the product does each of them, each one changes a fact, and after the last one the facts are as before.
+priv fn not_round(types: Types, d: Draft, t: Told) -> str {
+    let .Some(c) = t.circle else { return "${t.word}, and no circle" }
+    let m = try { a_machine(file_of(d), types)? } catch { Unfit { .. } => return "not built" }
+    let facts = m.shape.facts.len()
+    let now = m.start()
+    for step in c.way {
+        let .Some(after) = m.situation_after(now, step) else { return "$step doesn't happen on the way" }
+        now = after.clone()
+    }
+    let first: Vec<u64> = [now[f] for f in 0..facts]
+    for step in c.steps {
+        if !d.steps.any({ s => s.starts_with(json("{'name':'$step','by':'Product'")) }) { return "the product doesn't do $step" }
+        let .Some(after) = m.situation_after(now, step) else { return "$step doesn't happen in the circle" }
+        if [after[f] for f in 0..facts] == [now[f] for f in 0..facts] { return "$step changes no fact" }
+        now = after.clone()
+    }
+    if [now[f] for f in 0..facts] == first { "" } else { "the last step doesn't lead back" }
+}
+/// The situation after the step with this name. `.None`: there is no such step, or it goes nowhere from here.
+priv fn Machine.situation_after(m: Machine, now: Vec<u64>, step: str) -> Option<Vec<u64>> {
+    let .Some(s) = index_of(m.shape.steps, step) else { return .None }
+    if m.place(now, s) is .Goes { after, .. } { .Some(after.clone()) } else { .None }
+}
+/// The machine of a kettle with this data.
+priv fn a_machine(data: str, types: Types = .Kettle) -> Machine fails { Unfit } {
+    let names: Vec<(str, str)> = []
+    Machine.read(an_island(Sample { types, file: "" }), .Ok(data.clone()), mut names)?
+}
+/// An object with these facts or parts. `values`: for each one, the place of its value in its type.
+priv fn as_json(slots: Vec<Slot>, values: Vec<u64>) -> str {
+    let all: Vec<str> = ["\"${slots[i].name}\":${slots[i].values[values[i]]}" for i in 0..slots.len()]
+    "{${std.text.join(all, ",")}}"
+}
+
+// ---------- One run through the command
+
+priv const WORDS: Vec<str> = ["HOLDS", "BREAKS", "HOLE", "DISAGREE", "WRONG", "NEVER ENDS", "UNSURE"]
+
+priv struct Run { priv code: u8, priv out: str, priv err: str, priv told: Vec<Told> }
+
+/// What is wrong between an exit code and the text. Empty: they say the same.
+priv fn mismatch(code: u8, words: Vec<str>, out: str, err: str) -> str {
+    match code {
+        0 => if !words.is_empty() && !words.any({ w => w != "HOLDS" }) { "" } else { "0, and not every island holds" },
+        1 => if words.any({ w => w != "HOLDS" }) { "" } else { "1, and no island says why" },
+        2 => if !words.is_empty() || WORDS.any({ w => out.contains(w) }) { "2, and there is a verdict" } else if err.trim().is_empty() { "2, and nobody says why" } else { "" },
+        _ => "an exit code that has no meaning",
+    }
+}
+
+/// What a test read about an island, and the text doesn't say. Empty: the text says all of it.
+priv fn unsaid(t: Told, out: str) -> str {
+    let words: Vec<str> = [t.island.clone(), t.word.clone(), t.last.clone()]
+    for b in t.breaks {
+        words.push(b.line.clone())
+        for step in b.way ?? [] { words.push(step.clone()) }
+        for c in b.cases { words.append_cloned([c.name.clone(), c.step.clone(), c.response.clone()]) }
+    }
+    if t.cases > 0 { words.push("${t.cases}") }
+    for h in t.holes {
+        words.push(h.step.clone())
+        words.push("${h.places}")
+        for step in h.way { words.push(step.clone()) }
+    }
+    for c in t.clashes {
+        words.push(c.one.clone())
+        words.push(c.other.clone())
+        words.push(c.about.clone())
+    }
+    for step in t.differs { words.push(step.clone()) }
+    for line in t.unchecked { words.push(line.clone()) }
+    for entry in t.unused { words.push(entry.clone()) }
+    for criterion in t.not_noticed { words.push(criterion.clone()) }
+    for criterion in t.stopped_without { words.push(criterion.clone()) }
+    if t.circle is .Some(c) { words.append_cloned(c.way); words.append_cloned(c.steps) }
+    words.append_cloned(t.stops)
+    words.append_cloned(t.never_breaks)
+    words.append_cloned(t.unused_notes)
+    for (criterion, promise) in t.not_for { words.append_cloned([criterion.clone(), promise.clone()]) }
+    for h in t.heard { words.append_cloned([h.wrong.who.clone(), h.wrong.what.clone(), h.wrong.to.replace("as ", "")]); words.append_cloned(h.way) }
+    for w in words { if w == "" || !out.contains(w) { return "\"$w\" is not in: $out" } }
+    ""
+}
+
+/// Runs the tool with these files in memory. Each run also checks that the exit code and the text agree, that the text says what a test reads in it, and that every file is as before.
+priv fn ran(islands: Vec<Sample>, files: Vec<(str, str)>, args: Vec<str>, limit: Option<u64>) -> Run needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        for (name, text) in files { std.sys.write_text(name, text)? }
+        let code = seam_run(islands, args, limit)
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        let err = std.sys.Stdio.Capture.stderr_text()?
+        let told = seam_read(out)
+        let words: Vec<str> = [t.word.clone() for t in told]
+        assert mismatch(code, words, out, err) == ""
+        for t in told {
+            assert unsaid(t, out) == ""
+            assert miscounted(t) == ""
+        }
+        for (name, text) in files { assert std.sys.Fs.read_text(name)? == text }
+        Run { code, out, err, told }
+    }
+}
+/// `explore` with these islands, each with its data file. `args`: the words of the command.
+priv fn explored_within(islands: Vec<(Types, Draft)>, limit: Option<u64>, args: Vec<str> = ["explore"]) -> Run needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let samples: Vec<Sample> = []
+    let files: Vec<(str, str)> = []
+    for (types, d) in islands {
+        samples.push(Sample { types, file: "/${d.name}.json" })
+        files.push(("/${d.name}.json", file_of(d)))
+    }
+    ran(samples, files, args, limit)?
+}
+priv fn explored(islands: Vec<(Types, Draft)>) -> Run needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } { explored_within(islands, .None)? }
+
+/// What `explore` says about one kettle. If it refuses the file, the word is the reason, so a test fails with it.
+priv fn told_of(types: Types, d: Draft) -> Told needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let r = explored([(types, d.clone())])?
+    if r.told.len() == 1 { return r.told[0].clone() }
+    Told { island: "", word: "code ${r.code}: ${r.err}", breaks: [], holes: [], clashes: [], whys: [], differs: [], last: "", cases: 0, stopped: false }
+}
+// ---------- Does the island hold, or which reasons are left?
+
+/// Why this island doesn't have everything that HOLDS needs. Empty: it has, and the tool says so.
+priv fn not_right(t: Told) -> str {
+    if t.word == "HOLDS" && t.whys.is_empty() { "" } else { said_by(t) }
+}
+/// Why this island isn't unsure for exactly these reasons. Empty: it is. The order says nothing.
+priv fn not_only(t: Told, whys: Vec<Why>) -> str {
+    if t.word == "UNSURE" && t.whys.len() == whys.len() && whys.all({ w => t.whys.contains(w) }) { "" } else { said_by(t) }
+}
+/// The word of this island and its reasons, for the message of a test.
+priv fn said_by(t: Told) -> str { "${t.word}, for ${t.whys.len()} reasons: ${std.text.join([name_of(w) for w in t.whys], ", ")}" }
+priv fn name_of(w: Why) -> str {
+    match w {
+        .Stopped => "the limit of the walk", .Differs => "a proof that differs", .NotTried => "a case that nobody tried", .NoEnd => "no end",
+        .NoPromise => "no promise", .NoProductStep => "no step and no answer of the product", .Unused => "an entry that nothing uses", .NotNoticed => "a criterion that nobody notices", .StoppedWithout => "the limit without a criterion",
+        .StopsStep => "a type that stops an entry", .StopsNote => "a type that stops a note", .StoppedWrong => "the limit for a wrong answer", .StoppedHearing => "the limit of what people hear", .WrongDiffers => "a proof for a wrong answer that differs",
+        .NeverBreaks => "a line that never breaks", .NotForIts => "a promise that doesn't break for its criterion", .UnusedNote => "a line of the notes that changes no note",
+    }
+}
+/// The reasons that come from the wrong answers. With one of them, or with HOLDS, wrong answers were tried, if there are any.
+priv const AFTER_TRYING: Vec<Why> = [.StoppedWrong, .StoppedHearing, .WrongDiffers, .NeverBreaks, .NotForIts, .UnusedNote]
+/// What is wrong with the numbers in the last line. Each island has two numbers or says that no wrong answer was tried, and it never has numbers if something came before the wrong answers.
+priv fn miscounted(t: Told) -> str {
+    if t.numbers == .Unsaid { return "the last line says nothing about wrong answers: ${t.last}" }
+    let tried = t.word == "HOLDS" || t.whys.any({ w => AFTER_TRYING.contains(w) })
+    if !tried && t.numbers != .NoneTried { return "${said_by(t)}, and there are numbers: ${t.last}" }
+    ""
+}
+/// Are these the same ones, in any order?
+priv fn same_wrong(found: Vec<ToldWrong>, expected: Vec<ToldWrong>) -> bool { found.len() == expected.len() && expected.all({ w => found.contains(w) }) }
+
+/// Where a line of a promise breaks: its shortest way, the start, or only a case. If no line has this name, what the island says.
+priv fn breaks_at(t: Told, line: str) -> str {
+    let .Some(b) = t.breaks.find({ b => b.line == line }) else { return "${t.word}, and no line \"$line\" that breaks" }
+    match b.way { .Some(way) => if way.is_empty() { "the start" } else { std.text.join(way, " · ") }, .None => "only a case" }
+}
+
+/// Why this run is not "refused because of exactly these places". Empty: it is. For each place: the words that name it.
+priv fn not_refused_for(r: Run, places: Vec<Vec<str>>) -> str {
+    if r.code != 2 { return "the exit code is ${r.code}" }
+    let found = seam_misfits(r.err)
+    for words in places { if !found.any({ f => !words.any({ w => !f.contains(w) }) }) { return "no place with ${std.text.join(words, " and ")} in: ${r.err}" } }
+    if found.len() != places.len() { return "${found.len()} places and not ${places.len()}: ${r.err}" }
+    ""
+}
+/// The same for a kettle with cases and one misfit.
+priv fn not_refused_new(d: Draft, words: Vec<str>) -> str needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } { not_refused_for(explored([(.Cased, d.clone())])?, [words.clone()]) }
+/// The same for a kettle with one misfit.
+priv fn not_refused(d: Draft, words: Vec<str>) -> str needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } { not_refused_for(explored([(.Kettle, d.clone())])?, [words.clone()]) }
+
+priv fn a_hole(step: str, way: Vec<str>, places: u64) -> ToldHole { ToldHole { step: step.clone(), way: way.clone(), places } }
+/// Does the result show this pair, in one or the other order?
+priv fn shows(t: Told, one: str, other: str, about: str) -> bool {
+    t.clashes.any({ c => c.about == about && (c.one == one && c.other == other || c.one == other && c.other == one) })
+}
+/// What the last line says: the number of situations, and the number of those where a type cut the walk. Empty: it doesn't say both.
+priv fn counts(t: Told) -> Vec<u64> {
+    if number_of(t.last, " situation") is .Some(all) && number_of(t.last, " where a type cut the walk") is .Some(cut) { [all, cut] } else { [] }
+}
+/// The number right in front of these words.
+priv fn number_of(text: str, words: str) -> Option<u64> {
+    let parts = text.split(words)
+    if parts.len() < 2 { return .None }
+    let before = parts[0].split(" ")
+    try std.num.parse_u64(before[before.len() - 1])
+}
+
+test "the exit code and the text have to agree, or the helper of these tests says so" {
+    let why = "a reason"
+    // These agree.
+    assert mismatch(0, ["HOLDS"], "HOLDS", "") == ""
+    assert mismatch(1, ["HOLDS", "UNSURE"], "HOLDS UNSURE", "") == ""
+    assert mismatch(2, [], "", why) == ""
+    // And these don't.
+    assert mismatch(0, ["UNSURE"], "UNSURE", "") != ""
+    assert mismatch(0, ["HOLDS", "UNSURE"], "HOLDS UNSURE", "") != ""
+    assert mismatch(0, [], "", "") != ""
+    assert mismatch(1, ["HOLDS"], "HOLDS", "") != ""
+    assert mismatch(1, [], "", why) != ""
+    assert mismatch(2, ["HOLE"], "HOLE", why) != ""
+    assert mismatch(2, [], "HOLE", why) != ""
+    assert mismatch(2, [], "", "") != ""
+    assert mismatch(3, ["UNSURE"], "UNSURE", "") != ""
+}
+
+// ---------- `schema`, and an output that nobody can write to
+
+/// What `schema` says about one island. A fact, a note or a part is one text, such as `level: Empty, Half, Full`, and a form too, such as `Shows(level: Empty, Half, Full; hot: false, true)`.
+priv struct ToldTypes { priv file: str, priv facts: Vec<str>, priv notes: Vec<str>, priv steps: Vec<str>, priv forms: Vec<str> }
+/// What `schema` says. Without anything in it: the text has a line that `seam_schema` doesn't know.
+priv struct ToldSchema {
+    /// Each key of the data file with its place, such as `flows[].entries[].status?`. The `?` says that it can be left out. If only some words fit, they stand behind it: `steps[].by: Product, Others`.
+    priv keys: Vec<str>,
+    /// Each key with its place, and the text behind it.
+    priv texts: Vec<(str, str)>,
+    /// The ways to write a condition, a new value and a response, by the word that shows each one. "only in the notes" stands behind a way for the notes only.
+    priv condition: Vec<str>,
+    priv new_value: Vec<str>,
+    priv response: Vec<str>,
+    priv islands: Vec<ToldTypes>,
+}
+
+/// The seam of `schema`: only this function, and the text below it, know its words.
+priv fn seam_schema(out: str) -> ToldSchema {
+    let nothing = ToldSchema { keys: [], texts: [], condition: [], new_value: [], response: [], islands: [] }
+    let told = ToldSchema { keys: [], texts: [], condition: [], new_value: [], response: [], islands: [] }
+    // The line without an indent above this one, and what this line stands in, such as `flows` and `entries`.
+    let head = ""
+    let above: Vec<str> = []
+    for line in out.lines() {
+        if line == "" { continue }
+        let depth = indent_of(line)
+        if depth == 0 {
+            head = line.clone()
+            if head.starts_with(ISLAND) { told.islands.push(ToldTypes { file: head.replace(ISLAND, ""), facts: [], notes: [], steps: [], forms: [] }) }
+            continue
+        }
+        // A name, and what stands in the second column. Quotes stand around the values of a type and the words of a key, as they do in the data file.
+        let columns: Vec<str> = [c.trim() for c in line.split("  ") if c.trim() != ""]
+        let (name, what) = (columns[0].clone(), if columns.len() > 1 { columns[1].clone() } else { "" })
+        above = [above[i].clone() for i in 0..std.num.min(depth - 1, above.len())]
+        if head.starts_with("The data file") {
+            let place = "${std.text.join(["$list[]." for list in above], "")}$name"
+            let kind = what.split(". ")[0]
+            told.keys.push(if kind.contains("\" or \"") { "$place: ${kind.replace("\"", "").replace(" or ", ", ")}" } else { place.clone() })
+            // The keys of an object stand in the same line.
+            if kind.starts_with("{") { for key in kind.split(", ") { told.keys.push("$place.${key.split("\"")[1]}") } }
+            told.texts.push((place, what.clone()))
+        } else if head.starts_with("How the entries ") { continue
+        } else if head.starts_with("A condition ") { told.condition.push(way_of(line))
+        } else if head.starts_with("A new value ") { told.new_value.push(way_of(line))
+        } else if head.starts_with("A \"response\" ") { told.response.push(way_of(line))
+        } else if !told.islands.is_empty() {
+            let i = told.islands.len() - 1
+            let slot = "$name: ${what.replace("\"", "")}"
+            match if above.is_empty() { "" } else { above[0] } {
+                "" => {},
+                "facts" => told.islands[i].facts.push(slot),
+                "notes" => told.islands[i].notes.push(slot),
+                "steps" => told.islands[i].steps.push(name.clone()),
+                "forms" => {
+                    if depth == 2 { told.islands[i].forms.push(name.clone()) } else {
+                        // A part belongs to the form above it.
+                        let f = told.islands[i].forms.len() - 1
+                        let form = told.islands[i].forms[f].clone()
+                        told.islands[i].forms[f] = if form.ends_with(")") { form.replace(")", "; $slot)") } else { "$form($slot)" }
+                    }
+                },
+                _ => return nothing,
+            }
+        } else { return nothing }
+        above.push(name.replace("?", "").split(" ")[0].clone())
+    }
+    told
+}
+priv const ISLAND: str = "The island in "
+/// How many times two blanks stand in front of a line.
+priv fn indent_of(line: str) -> u64 {
+    let blanks: u64 = 0
+    while blanks < line.len() && line.byte(blanks) == 0x20 { blanks += 1 }
+    blanks / 2
+}
+/// The way that this line shows, by the key or the word in it.
+priv fn way_of(line: str) -> str {
+    let signs: Vec<(str, str)> = [("{\"not\": ", "not"), ("{\"after\": ", "after"), ("{\"said\": ", "said"), ("[", "list"), ("{\"as\": ", "as"), (": NEW VALUE}", "form with new values"), (": CONDITION}", "form with conditions"), ("\"FORM\"", "form"), ("VALUE", "value")]
+    let way = signs.find({ s => line.contains(s.0) }).map_or(line.clone(), { move s => s.1.clone() })
+    if line.contains("only in the notes") { "$way only in the notes" } else { way }
+}
+/// The reason why a result isn't there.
+priv const UNWRITTEN: str = "can't write the result"
+
+/// Runs a command that gives no verdict, such as `schema`, with these files in memory. Each run also checks that a refusal says why and writes nothing on stdout, and that every file is as before.
+priv fn asked(islands: Vec<Island>, files: Vec<(str, str)>, args: Vec<str>) -> Run needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        for (name, text) in files { std.sys.write_text(name, text)? }
+        let code = run(islands, args)
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        let err = std.sys.Stdio.Capture.stderr_text()?
+        assert if code == 0 { out != "" && err == "" } else { code == 2 && out == "" && !err.trim().is_empty() }
+        for (name, text) in files { assert std.sys.Fs.read_text(name)? == text }
+        Run { code, out, err, told: [] }
+    }
+}
+
+/// An output that takes nothing: its reader closed it, or the disk is full.
+@derive(Copy, Eq)
+priv enum Output { Closed, Full }
+/// `std.sys.Stdio.Full` also drops stderr. This one keeps it, so a test can read the reason.
+priv layer FullOutput: std.sys.Stdio needs { std.sys.Stdio } {
+    fn write_out(bytes: [u8]) fails { std.sys.IoError } { let _ = bytes; fail std.sys.io_of(std.os.ENOSPC, "<stdout>") }
+    fn write_out_no_sigpipe(bytes: [u8]) fails { std.sys.IoError } { let _ = bytes; fail std.sys.io_of(std.os.ENOSPC, "<stdout>") }
+    ..
+}
+priv fn into_full(islands: Vec<Sample>, command: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } { provide { FullOutput } { seam_run(islands, [command.clone()], .None) } }
+/// The exit code of a command with such an output, and what stands on stderr. If the reader closed the output, nobody reads stderr here.
+priv fn ran_into(output: Output, d: Draft, command: str, types: Types = .Kettle) -> (u8, str) fails { std.sys.IoError, std.Malformed } {
+    let islands: Vec<Sample> = [Sample { types, file: "/kettle.json" }]
+    match output {
+        .Closed => provide { std.sys.MemFs, std.sys.Stdio.BrokenPipe } {
+            std.sys.write_text("/kettle.json", file_of(d))?
+            (seam_run(islands, [command.clone()], .None), "")
+        },
+        .Full => provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+            std.sys.write_text("/kettle.json", file_of(d))?
+            let code = into_full(islands, command)
+            (code, std.sys.Stdio.Capture.stderr_text()?)
+        },
+    }
+}

@@ -1,0 +1,29 @@
+/// The tests run the same island as `main`, with a file of their own and with its own data file.
+namespace restless_kettle
+
+/// Its own data file.
+priv fn own_data() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text("${up()?}tests/restless_kettle/kettle.json")? }
+/// The way from the folder where `blood test` runs to the one of the workspace. In the folder of a member it runs the tests of all members.
+priv fn up() -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    for way in ["", "../"] { if std.sys.Fs.exists("${way}workspace.blood")? { return way.clone() } }
+    "../../"
+}
+test "the island of this twin runs with a file in memory, and gives back the exit code" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("kettle.json", "{}")?
+        assert darq_twin.run(islands(), ["explore"]) == 2
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("kettle.json doesn't fit:")
+        assert std.sys.Stdio.Capture.stdout_text()? == ""
+    }
+}
+test "the work of the restless kettle never ends, with 4 situations" {
+    let data = provide { std.sys.SystemFs } { own_data()? }
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("kettle.json", data)?
+        assert darq_twin.run(islands(), ["explore"]) == 1
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        assert out.contains(" NEVER ENDS ")
+        assert out.contains(" KettleHeats · KettleSavesPower")
+        assert out.contains(" 4 situations, 0 where a type cut the walk")
+    }
+}

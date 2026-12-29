@@ -1,0 +1,13 @@
+/// The only place that makes a `Holds`, and `Verdict.shown` says HOLDS only for one. The fields are private to this small namespace, so no other namespace can build one.
+/// A second file with this namespace could, so there must be none.
+namespace darq_twin.holds
+
+/// Everything that HOLDS needs is true. Its last line has these numbers.
+pub struct Holds { priv counts: darq_twin.Counts, priv tried: Option<darq_twin.Tried> }
+/// HOLDS, but only without a single reason against it.
+pub fn without_doubt(doubts: Vec<darq_twin.Doubt>, counts: darq_twin.Counts, tried: Option<darq_twin.Tried>) -> Holds fails { darq_twin.NoProof } {
+    if !doubts.is_empty() { fail darq_twin.NoProof { doubts: doubts.clone(), counts, tried: tried.clone() } }
+    Holds { counts, tried: tried.clone() }
+}
+pub fn Holds.counts(h: Holds) -> darq_twin.Counts { h.counts }
+pub fn Holds.tried(h: Holds) -> Option<darq_twin.Tried> { h.tried.clone() }

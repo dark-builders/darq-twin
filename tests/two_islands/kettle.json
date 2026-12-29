@@ -1,0 +1,28 @@
+{
+  "island": "kettle",
+  "steps": [
+    {"name": "SomebodyFills", "by": "Others", "answers": [], "source": {"doc": "kettle.md", "number": "Use", "line": 3}},
+    {"name": "SomebodyPours", "by": "Others", "answers": [], "source": {"doc": "kettle.md", "number": "Use", "line": 4}},
+    {"name": "KettleHeats", "by": "Product", "answers": ["Heats"], "source": {"doc": "kettle.md", "number": "Use", "line": 5}},
+    {"name": "KettleShows", "by": "Product", "answers": ["Shows"], "source": {"doc": "kettle.md", "number": "Use", "line": 6}}
+  ],
+  "others": [
+    {"n": 1, "step": "SomebodyFills", "next": {"level": {"after": "level"}}, "source": {"doc": "kettle.md", "number": "Use", "line": 3}},
+    {"n": 2, "step": "SomebodyPours", "next": {"level": "Empty", "hot": false}, "source": {"doc": "kettle.md", "number": "Use", "line": 4}}
+  ],
+  "flows": [
+    {"criterion": "AC1", "entries": [
+      {"n": 1, "step": "KettleHeats", "status": {"level": {"not": "Empty"}, "hot": false}, "response": {"Heats": {"level": {"as": "level"}}}, "next": {"hot": true}, "source": {"doc": "kettle.md", "number": "AC1", "line": 10}}
+    ]},
+    {"criterion": "AC1", "entries": [
+      {"n": 1, "step": "KettleHeats", "status": {"level": "Empty"}, "source": {"doc": "kettle.md", "number": "AC1", "line": 12}}
+    ]},
+    {"criterion": "AC2", "entries": [
+      {"n": 1, "step": "KettleShows", "status": {"shown": {"not": {"as": "level"}}}, "response": {"Shows": {"level": {"as": "level"}}}, "next": {"shown": {"as": "level"}}, "source": {"doc": "kettle.md", "number": "AC2", "line": 13}},
+      {"n": 2, "step": "KettleShows", "status": {"shown": {"as": "level"}}, "source": {"doc": "kettle.md", "number": "AC2", "line": 14}}
+    ]},
+    {"criterion": "AC3", "entries": [
+      {"n": 1, "step": "KettleShows", "status": {"shown": {"not": {"as": "level"}}, "hot": true}, "response": {"Shows": {"hot": true}}, "source": {"doc": "kettle.md", "number": "AC3", "line": 15}}
+    ]}
+  ]
+}

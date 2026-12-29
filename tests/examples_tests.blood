@@ -1,0 +1,57 @@
+/// The examples in `examples/`: each source in their data points at the right line of their plan. The tool never reads a plan, so only this test sees a source that is wrong.
+namespace darq_twin
+
+/// Every source in this part of a data file.
+priv fn sources_in(part: std.json.Value) -> Vec<Source> fails { std.json.Bad } {
+    let found: Vec<Source> = []
+    for (key, v) in pairs(part) {
+        if key == "source" { found.push(std.json.decode<Source>(v.encode())?) } else { found.append_cloned(sources_in(v)?) }
+    }
+    for v in items_of(part) { found.append_cloned(sources_in(v)?) }
+    found
+}
+/// The number that a line of a plan belongs to: the nearest one at or above it that begins a sentence, as in `- **AC1** ...`, or the nearest heading.
+priv fn number_at(plan: Vec<str>, line: u64) -> str {
+    let i = line
+    while i > 0 {
+        i -= 1
+        if plan[i].starts_with("- **") { return plan[i].split("**")[1].clone() }
+        if plan[i].starts_with("#") { return plan[i].replace("#", "").trim().clone() }
+    }
+    "no number"
+}
+/// Every source of the data that doesn't name a line of this plan with something in it, or that names another number than the one of its line.
+priv fn misplaced(data: str, doc: str, plan: str) -> Vec<str> fails { std.json.Bad } {
+    let lines = plan.lines()
+    let wrong: Vec<str> = []
+    for s in sources_in(std.json.Value.parse(data)?)? {
+        let there = s.doc == doc && s.line > 0 && s.line <= lines.len() && !lines[s.line - 1].trim().is_empty()
+        if !there || number_at(lines, s.line) != s.number { wrong.push("${s.number} isn't in ${s.doc}:${s.line}") }
+    }
+    wrong
+}
+/// The way from the folder where `blood test` runs to the one of the workspace. In the folder of a member it runs the tests of all members.
+priv fn up() -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    for way in ["", "../"] { if std.sys.Fs.exists("${way}workspace.blood")? { return way.clone() } }
+    "../../"
+}
+priv fn of_example(file: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text("${up()?}examples/$file")? }
+
+test "each source in the data of the examples names a line of the plan, and the number that this line belongs to" {
+    let none: Vec<str> = []
+    for (folder, file, doc) in [("library_book", "book.json", "book.md"), ("parcel_locker", "door.json", "locker.md"), ("parcel_locker", "screen.json", "locker.md")] {
+        let (data, plan) = provide { std.sys.SystemFs } { (of_example("$folder/$file")?, of_example("$folder/$doc")?) }
+        assert !sources_in(std.json.Value.parse(data)?)?.is_empty()
+        assert misplaced(data, doc, plan)? == none
+        // The check itself sees a plan that got a line more at its top, and another document.
+        assert !misplaced(data, doc, "# A new first line\n$plan")?.is_empty()
+        assert !misplaced(data, "other.md", plan)?.is_empty()
+    }
+}
+test "a source is wrong if its line isn't there, is empty, or belongs to another number" {
+    let plan = "# The bell\n## Use\n- Somebody rings.\n\n## Criteria\n- **AC1** The bell answers.\n  - Once for each ring."
+    let asked: Vec<(str, u64, bool)> = [("Use", 3, true), ("AC1", 6, true), ("AC1", 7, true), ("AC1", 3, false), ("Use", 7, false), ("Use", 4, false), ("AC1", 8, false), ("AC1", 0, false)]
+    for (number, line, right) in asked {
+        assert misplaced("{\"steps\": [{\"source\": ${a_source("bell.md", number, line)}}]}", "bell.md", plan)?.is_empty() == right
+    }
+}

@@ -1,0 +1,155 @@
+/// The ten points: the right bell with exactly one thing wrong never holds. Each row has its word, and for UNSURE its reason.
+/// Point 8 is about saved paths. There are none yet, so it is true for every island.
+namespace darq_twin
+
+/// Why this bell with one thing wrong doesn't get this word with exactly these reasons, and exit code 1. Empty: it does.
+priv fn not_word(what: str, d: Draft, word: str, whys: Vec<Why> = [], limit: Option<u64> = .None) -> str needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let r = explored_within([(.Bell, d.clone())], limit)?
+    if r.told.len() != 1 { return "$what: exit code ${r.code}, ${r.err}" }
+    let t = r.told[0]
+    if r.code != 1 { return "$what: exit code ${r.code} for ${said_by(t)}" }
+    if word == "UNSURE" { let wrong = not_only(t, whys); return if wrong == "" { "" } else { "$what: $wrong" } }
+    if t.word == word && t.whys.is_empty() { "" } else { "$what: ${said_by(t)}" }
+}
+
+test "the bell is right, and each row below changes one thing in it" {
+    let r = explored([(.Bell, bell())])?
+    assert r.code == 0 && r.told[0].word == "HOLDS"
+}
+test "point 1: with a wrong name, or a part without a source, nothing is checked" {
+    let name = bell()
+    name.flows[0].entries[0] = name.flows[0].entries[0].replace("LightShows", "LightSows")
+    let source = bell()
+    source.promises[0] = source.promises[0].replace(",\"source\":", ",\"sorce\":")
+    for d in [name, source] {
+        let r = explored([(.Bell, d.clone())])?
+        assert r.code == 2
+        assert r.told.is_empty()
+    }
+}
+test "point 2: without a promise, or if the product does no step and answers none, nothing is proved" {
+    let no_promise = bell()
+    no_promise.promises = []
+    no_promise.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once'}}", 40)]
+    for i in 0..no_promise.flows.len() { no_promise.flows[i].promises = [] }
+    assert not_word("no promise", no_promise, "UNSURE", [.NoPromise])? == ""
+    // Others do every step, and the light only answers. A single case would be a step of the product. And without such a step each situation is an end, so P2 would break after a ring.
+    let others = bell()
+    others.steps[1] = a_step("LightShows", "Others", ["Shows"], bell_md("Use", 4))
+    others.steps[2] = a_step("LightBlinks", "Others", [], bell_md("Use", 5))
+    others.others.push(an_entry(2, "LightBlinks", "", bell_md("Use", 5)))
+    others.cases = []
+    others.notes = [others.notes[0].clone()]
+    others.promises = [others.promises[0].clone()]
+    others.flows[1].promises = []
+    assert not_right(told_of(.Bell, others)?) == ""
+    // Now the light says only what is so already: it has shown no number, and it stays like that. Everything else is right, because P1 breaks for another number.
+    others.flows = [shows_for("AC1", ["P1"], ["'next': {'shown': 'Never'}"], 10)]
+    others.notes = []
+    others.promises = [never("P1", "{'shown': 'Often'}", 30)]
+    assert not_word("only others", others, "UNSURE", [.NoProductStep])? == ""
+}
+/// The light switches the bell off in a flow of its own. Without AC3 the bell stays on, and then this island has 8 situations and not 6.
+priv fn switched_off_by_ac3() -> Draft {
+    let d = switches_off()
+    d.flows[1] = shows_for("AC1", ["P2"], ["'status': {'glow': 'Bright'}, 'next': {'shown': {'as': 'rung'}, 'glow': 'Dim'}"], 12)
+    d.flows.push(shows_for("AC3", ["P2"], ["'status': {'glow': 'Bright'}, 'next': {'power': false}"], 14))
+    d
+}
+test "point 3: a type that stops an entry of a flow or a line of the notes, and each limit, is a reason of its own" {
+    assert not_word("a step of the product", tries_again(), "UNSURE", [.StopsStep])? == ""
+    assert not_word("a note", flashes_too_often(), "UNSURE", [.StopsNote])? == ""
+    assert not_right(told_of(.Bell, switched_off_by_ac3())?) == ""
+    assert not_word("the walk without a criterion", switched_off_by_ac3(), "UNSURE", [.StoppedWithout], .Some(6))? == ""
+    assert not_word("the walk for a wrong answer", switches_off(), "UNSURE", [.StoppedWrong], .Some(6))? == ""
+    assert not_word("the search for what people hear", remembers_quietly(), "UNSURE", [.StoppedHearing], .Some(ONLY_HEARING_STOPS))? == ""
+    // The walk of the data stops, and with this limit other walks may stop too.
+    let r = explored_within([(.Bell, bell())], .Some(5))?
+    assert r.code == 1
+    assert r.told[0].word == "UNSURE" && r.told[0].whys.contains(.Stopped) && r.told[0].stopped
+}
+test "point 4: a hole, and two entries, two lines of the notes or two cases that disagree" {
+    let hole = bell()
+    hole.flows[0] = shows_for("AC1", ["P1"], [SHOWS], 10)
+    assert not_word("a hole", hole, "HOLE")? == ""
+    let entries = bell()
+    entries.flows[1] = shows_for("AC1", ["P2"], [REMEMBERS, "'status': {$NEW}, 'next': {'shown': 'Never'}"], 12)
+    assert not_word("two entries", entries, "DISAGREE")? == ""
+    // Others say that the first ring counts one. AC3 says that it counts two and starts a try, and P4 needs this try.
+    let with_others = bell()
+    with_others.flows.push(DraftFlow { criterion: "AC3", promises: ["P4"], entries: [an_entry(1, "SomebodyRings", "'status': {'rung': 'Never'}, 'next': {'rung': 'Often', 'tries': 'Once'}", bell_md("AC3", 14))] })
+    with_others.promises.push(never("P4", "{'rung': {'not': 'Never'}, 'tries': 'Never'}", 33))
+    assert not_word("an entry of others and one of a flow", with_others, "DISAGREE")? == ""
+    let notes = bell()
+    notes.notes.push(a_note(["LightShows"], "'response': {'Shows': {}}", "{'flashes': 'Once'}", 22))
+    notes.notes.push(a_note(["LightShows"], "'response': {'Shows': {}}", "{'flashes': 'Often'}", 23))
+    assert not_word("two lines of the notes", notes, "DISAGREE")? == ""
+    let at_a_ring = bell()
+    at_a_ring.notes.push(a_note(["SomebodyRings"], "", "{'flashes': 'Once'}", 22))
+    at_a_ring.notes.push(a_note(["SomebodyRings"], "", "{'flashes': 'Often'}", 23))
+    assert not_word("two lines of the notes at a step of others", at_a_ring, "DISAGREE")? == ""
+    let cases = bell()
+    cases.cases.push(a_case("LightBlinks", "{'Blinks': {'times': 'Once', 'loud': true}}", 41, ["P3"]))
+    assert not_word("two cases", cases, "DISAGREE")? == ""
+}
+test "point 5: a promise that breaks in the walk, for a case or in the end, and a line about the end that no end checks" {
+    let always = bell()
+    always.promises.push(never("P4", "{'rung': 'Often'}", 33))
+    assert not_word("always", always, "BREAKS")? == ""
+    let case = bell()
+    case.cases[0] = case.cases[0].replace("Once", "Often")
+    assert not_word("a case", case, "BREAKS")? == ""
+    let end = bell()
+    end.promises.push(in_the_end("P4", "{'rung': 'Once'}", 33))
+    assert not_word("in the end", end, "BREAKS")? == ""
+    // Nobody can look at an end: the light always has something to do, and a type stops it only behind "Often". That is a second reason.
+    let no_end = bell()
+    no_end.flows = [shows_for("AC1", ["P1"], ["'response': {'Shows': {'count': {'as': 'rung'}}}"], 10), shows_for("AC1", ["P2"], ["'next': {'tries': {'after': 'tries'}}"], 12)]
+    assert not_word("no end", no_end, "UNSURE", [.NoEnd, .StopsStep])? == ""
+}
+test "point 6: an entry, a case or a line of the notes that nothing uses" {
+    let flow = bell()
+    flow.flows[0] = shows_for("AC1", ["P1"], [SHOWS, SHOWN, "'status': {'rung': 'Never', 'shown': 'Often'}"], 10)
+    assert not_word("an entry of a flow", flow, "UNSURE", [.Unused])? == ""
+    let others = bell()
+    others.others.push(an_entry(2, "SomebodyRings", "'status': {'rung': 'Never', 'shown': 'Often'}, $RINGS", bell_md("Use", 6)))
+    assert not_word("an entry of others", others, "UNSURE", [.Unused])? == ""
+    // It adds a fact at the last ring, and there the type stops the step of others.
+    let cut = bell()
+    cut.others.push(an_entry(2, "SomebodyRings", "'status': {'rung': 'Often'}, 'next': {'tries': 'Once'}", bell_md("Use", 6)))
+    assert not_word("an entry that a type cuts", cut, "UNSURE", [.Unused])? == ""
+    let notes = bell()
+    notes.notes.push(fits_nowhere())
+    assert not_word("a line of the notes", notes, "UNSURE", [.UnusedNote])? == ""
+    let no_change = bell()
+    no_change.notes.push(a_note(["LightShows"], "", "{'flashes': 'Never'}", 29))
+    assert not_word("a line of the notes that changes nothing", no_change, "UNSURE", [.UnusedNote])? == ""
+    let every_step = bell()
+    every_step.notes.push(a_note([], "'status': {'tries': 'Often'}", "{'flashes': 'Once'}", 29))
+    assert not_word("a line of the notes that watches every step", every_step, "UNSURE", [.UnusedNote])? == ""
+    // Nothing comes after "on", so the blink can't be louder than that.
+    let case = bell()
+    case.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once', 'loud': {'after': 'power'}}}", 40, ["P3"])]
+    assert not_word("a case that can't happen", case, "UNSURE", [.NotTried])? == ""
+}
+test "point 7: a criterion that only says again what another one says, as an entry and as a case" {
+    let entry = bell()
+    entry.flows.push(shows_for("AC3", [], [SHOWN], 14))
+    assert not_word("an entry", entry, "UNSURE", [.NotNoticed])? == ""
+    // Now nobody notices one of the two cases, so both criteria are named.
+    let case = bell()
+    case.cases.push(case.cases[0].replace("AC9", "AC3"))
+    assert not_word("a case", case, "UNSURE", [.NotNoticed])? == ""
+}
+test "point 9: a line of a promise that can't break, and a promise that breaks only for another criterion" {
+    let line = bell()
+    line.promises.push(never("P4", CANT_BREAK, 33))
+    assert not_word("a line", line, "UNSURE", [.NeverBreaks])? == ""
+    let named = bell()
+    named.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once'}}", 40, ["P3", "P1"])]
+    assert not_word("a name", named, "UNSURE", [.NotForIts])? == ""
+}
+test "point 10: work of the product that never ends" {
+    let d = bell_then([("'glow': 'Bright'", "'next': {'glow': 'Dim'}"), ("'glow': 'Dim'", "'next': {'glow': 'Bright'}"), ("'glow': 'Off'", "")])
+    assert not_word("a circle", d, "NEVER ENDS")? == ""
+}

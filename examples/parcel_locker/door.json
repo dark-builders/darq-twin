@@ -1,0 +1,300 @@
+{
+  "island": "door",
+  "steps": [
+    {
+      "name": "SomebodyTypesRightCode",
+      "by": "Others",
+      "answers": [
+        "Opens",
+        "Refuses"
+      ],
+      "source": {
+        "doc": "locker.md",
+        "number": "Use",
+        "line": 3
+      }
+    },
+    {
+      "name": "SomebodyTypesWrongCode",
+      "by": "Others",
+      "answers": [
+        "Refuses"
+      ],
+      "source": {
+        "doc": "locker.md",
+        "number": "Use",
+        "line": 4
+      }
+    },
+    {
+      "name": "SomebodyClosesDoor",
+      "by": "Others",
+      "source": {
+        "doc": "locker.md",
+        "number": "Use",
+        "line": 5
+      }
+    }
+  ],
+  "others": [
+    {
+      "n": 1,
+      "step": "SomebodyClosesDoor",
+      "status": {
+        "open": true
+      },
+      "next": {
+        "open": false
+      },
+      "source": {
+        "doc": "locker.md",
+        "number": "Use",
+        "line": 5
+      }
+    },
+    {
+      "n": 2,
+      "step": "SomebodyClosesDoor",
+      "status": {
+        "open": false
+      },
+      "source": {
+        "doc": "locker.md",
+        "number": "Use",
+        "line": 5
+      }
+    }
+  ],
+  "flows": [
+    {
+      "criterion": "AC1",
+      "promises": [
+        "P1",
+        "P4"
+      ],
+      "entries": [
+        {
+          "n": 1,
+          "step": "SomebodyTypesRightCode",
+          "status": {
+            "wrong": [
+              "None",
+              "One",
+              "Two"
+            ],
+            "open": false
+          },
+          "response": {
+            "Opens": {
+              "for_right_code": true
+            }
+          },
+          "next": {
+            "open": true,
+            "wrong": "None"
+          },
+          "source": {
+            "doc": "locker.md",
+            "number": "AC1",
+            "line": 10
+          }
+        },
+        {
+          "n": 2,
+          "step": "SomebodyTypesRightCode",
+          "status": {
+            "wrong": [
+              "None",
+              "One",
+              "Two"
+            ],
+            "open": true
+          },
+          "source": {
+            "doc": "locker.md",
+            "number": "AC1",
+            "line": 11
+          }
+        }
+      ]
+    },
+    {
+      "criterion": "AC2",
+      "entries": [
+        {
+          "n": 1,
+          "step": "SomebodyTypesWrongCode",
+          "status": {
+            "wrong": [
+              "None",
+              "One",
+              "Two"
+            ],
+            "open": false
+          },
+          "response": {
+            "Refuses": {
+              "counted": true
+            }
+          },
+          "next": {
+            "wrong": {
+              "after": "wrong"
+            }
+          },
+          "source": {
+            "doc": "locker.md",
+            "number": "AC2",
+            "line": 13
+          }
+        }
+      ]
+    },
+    {
+      "criterion": "AC3",
+      "promises": [
+        "P2"
+      ],
+      "entries": [
+        {
+          "n": 1,
+          "step": "SomebodyTypesWrongCode",
+          "status": {
+            "wrong": "Three"
+          },
+          "response": {
+            "Refuses": {
+              "counted": false
+            }
+          },
+          "source": {
+            "doc": "locker.md",
+            "number": "AC3",
+            "line": 15
+          }
+        },
+        {
+          "n": 2,
+          "step": "SomebodyTypesRightCode",
+          "status": {
+            "wrong": "Three"
+          },
+          "response": {
+            "Refuses": {
+              "counted": false
+            }
+          },
+          "source": {
+            "doc": "locker.md",
+            "number": "AC3",
+            "line": 16
+          }
+        }
+      ]
+    },
+    {
+      "criterion": "AC5",
+      "entries": [
+        {
+          "n": 1,
+          "step": "SomebodyTypesWrongCode",
+          "status": {
+            "wrong": [
+              "None",
+              "One",
+              "Two"
+            ],
+            "open": true
+          },
+          "source": {
+            "doc": "locker.md",
+            "number": "AC5",
+            "line": 18
+          }
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "steps": [
+        "SomebodyTypesRightCode",
+        "SomebodyTypesWrongCode"
+      ],
+      "response": {
+        "Opens": {
+          "for_right_code": false
+        }
+      },
+      "next": {
+        "opened_wrongly": true
+      },
+      "source": {
+        "doc": "locker.md",
+        "number": "P1",
+        "line": 20
+      }
+    },
+    {
+      "steps": [
+        "SomebodyTypesRightCode",
+        "SomebodyTypesWrongCode"
+      ],
+      "status": {
+        "wrong": "Three"
+      },
+      "response": {
+        "Refuses": {
+          "counted": true
+        }
+      },
+      "next": {
+        "answered_when_locked": true
+      },
+      "source": {
+        "doc": "locker.md",
+        "number": "P2",
+        "line": 21
+      }
+    }
+  ],
+  "promises": [
+    {
+      "promise": "P1",
+      "when": "Always",
+      "never": {
+        "opened_wrongly": true
+      },
+      "source": {
+        "doc": "locker.md",
+        "number": "P1",
+        "line": 20
+      }
+    },
+    {
+      "promise": "P2",
+      "when": "Always",
+      "never": {
+        "answered_when_locked": true
+      },
+      "source": {
+        "doc": "locker.md",
+        "number": "P2",
+        "line": 21
+      }
+    },
+    {
+      "promise": "P4",
+      "when": "Always",
+      "never": {
+        "wrong": "Three",
+        "open": true
+      },
+      "source": {
+        "doc": "locker.md",
+        "number": "P4",
+        "line": 23
+      }
+    }
+  ]
+}

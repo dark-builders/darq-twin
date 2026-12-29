@@ -1,0 +1,8 @@
+/// A small twin where everything is right. It is made up for the tests, and it isn't the twin of a real product.
+Package {
+    name: "right_bell"
+    version: "0.1.0"
+    entry: "right_bell.main"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "darq_twin", source: .Path { path: "../.." }, caps: [.Fs, .Stdio] }]
+}

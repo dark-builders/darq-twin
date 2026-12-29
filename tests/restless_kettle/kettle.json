@@ -1,0 +1,28 @@
+{
+  "island": "restless kettle",
+  "steps": [
+    {"name": "SomebodyFills", "by": "Others", "source": {"doc": "kettle.md", "number": "Use", "line": 3}},
+    {"name": "KettleHeats", "by": "Product", "answers": ["Heats"], "source": {"doc": "kettle.md", "number": "Use", "line": 4}},
+    {"name": "KettleSavesPower", "by": "Product", "answers": ["Cools"], "source": {"doc": "kettle.md", "number": "Use", "line": 5}}
+  ],
+  "others": [
+    {"n": 1, "step": "SomebodyFills", "next": {"full": true}, "source": {"doc": "kettle.md", "number": "Use", "line": 3}}
+  ],
+  "flows": [
+    {"criterion": "AC1", "promises": ["P1"], "entries": [
+      {"n": 1, "step": "KettleHeats", "status": {"full": true, "hot": false}, "response": "Heats", "next": {"hot": true}, "source": {"doc": "kettle.md", "number": "AC1", "line": 10}},
+      {"n": 2, "step": "KettleHeats", "status": {"full": false}, "source": {"doc": "kettle.md", "number": "AC1", "line": 11}},
+      {"n": 3, "step": "KettleHeats", "status": {"full": true, "hot": true}, "source": {"doc": "kettle.md", "number": "AC1", "line": 12}}
+    ]},
+    {"criterion": "AC2", "entries": [
+      {"n": 1, "step": "KettleSavesPower", "status": {"hot": true}, "response": "Cools", "next": {"hot": false}, "source": {"doc": "kettle.md", "number": "AC2", "line": 13}},
+      {"n": 2, "step": "KettleSavesPower", "status": {"hot": false}, "source": {"doc": "kettle.md", "number": "AC2", "line": 14}}
+    ]}
+  ],
+  "notes": [
+    {"steps": ["KettleHeats"], "response": "Heats", "next": {"heated": true}, "source": {"doc": "kettle.md", "number": "P1", "line": 20}}
+  ],
+  "promises": [
+    {"promise": "P1", "when": "InTheEnd", "never": {"full": true, "heated": false}, "source": {"doc": "kettle.md", "number": "P1", "line": 20}}
+  ]
+}

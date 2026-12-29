@@ -1,0 +1,65 @@
+/// Tests of `explore --long`: each wrong answer that people would hear and no promise forbids, with the shortest way to hear it.
+namespace darq_twin
+
+/// `explore --long` with this one island.
+priv fn listed(d: Draft, limit: Option<u64> = .None) -> Run needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } { explored_within([(.Bell, d.clone())], limit, ["explore", "--long"])? }
+/// Is this the wrong answer, and the way to hear it?
+priv fn hears(t: Told, who: str, what: str, to: str, way: Vec<str>) -> bool { t.heard.contains(ToldHeard { wrong: ToldWrong { who: who.clone(), what: what.clone(), to: to.clone() }, way: way.clone() }) }
+
+test "the long list shows each wrong answer that people would hear and no promise forbids, with the shortest way" {
+    let r = listed(bell_with_gaps())?
+    assert r.code == 0
+    let t = r.told[0]
+    assert t.heard.len() == 3
+    // Nobody rang, and the light has nothing new to show. So a ring comes first.
+    let light = "AC1, flow 1, entry 1 (bell.md:10)"
+    assert hears(t, light, "loud", "false", ["SomebodyRings", "LightShows"])
+    assert hears(t, light, "bright", "false", ["SomebodyRings", "LightShows"])
+    // A case is heard at once.
+    assert hears(t, case_at(1, 40), "loud", "false", [])
+}
+test "the long list names the part or the fact that is wrong, its value, and the fact with the same value" {
+    // In each entry here, the wrong part or fact isn't the first one of its form or of the facts.
+    let d = bell_then([("'glow': 'Bright'", "'next': {'glow': 'Dim'}"), ("'glow': 'Dim'", "'response': 'Rings'")])
+    d.flows[1] = shows_for("AC1", ["P2"], ["'status': {$NEW}, 'response': {'Shows': {'loud': true}}, 'next': {'shown': {'as': 'rung'}}"], 12)
+    let t = listed(d)?.told[0]
+    let named: Vec<(str, str, str)> = [("AC3, flow 1, entry 1 (bell.md:14)", "glow", "\"Bright\""), ("AC3, flow 1, entry 1 (bell.md:14)", "glow", "as glow"), ("AC1, flow 2, entry 1 (bell.md:12)", "loud", "false")]
+    assert t.heard.len() == named.len()
+    for (who, what, to) in named { assert t.heard.any({ h => h.wrong == ToldWrong { who: who.clone(), what: what.clone(), to: to.clone() } }) }
+}
+test "the long list changes neither the word, nor the reasons, nor the last line, nor the exit code" {
+    let unsure = bell_with_gaps()
+    unsure.promises.push(never("P4", CANT_BREAK, 33))
+    let broken = bell()
+    broken.promises.push(never("P4", "{'rung': 'Often'}", 33))
+    let islands: Vec<(Draft, str, u64)> = [(bell(), "HOLDS", 0), (bell_with_gaps(), "HOLDS", 3), (unsure, "UNSURE", 3), (tries_again(), "UNSURE", 0), (broken, "BREAKS", 0), (bell_with_a_sound(), "HOLDS", 0)]
+    for (d, word, heard) in islands {
+        let short = explored([(.Bell, d.clone())])?
+        let long = listed(d)?
+        assert short.told[0].word == word
+        assert short.told[0].heard.is_empty()
+        assert long.told[0].heard.len() == heard
+        assert long.told[0].word == word
+        assert long.told[0].last == short.told[0].last
+        assert long.code == short.code
+        // Without the list, the text is the same.
+        assert [l.clone() for l in long.out.lines() if !l.contains(LISTED.0)] == [l.clone() for l in short.out.lines()]
+    }
+}
+test "each island has its own long list" {
+    let second = bell_with_gaps()
+    second.name = "second bell"
+    let r = explored_within([(.Bell, bell()), (.Bell, second)], .None, ["explore", "--long"])?
+    assert r.code == 0
+    assert [t.heard.len() for t in r.told] == [0, 3]
+}
+test "the long list belongs to explore only, and only once" {
+    let wrong: Vec<Vec<str>> = [["schema", "--long"], ["--long"], ["explore", "--long", "--long"], ["--long", "explore"], ["explore", "--longer"], ["explore", "long"]]
+    for args in wrong {
+        let r = explored_within([(.Bell, bell())], .None, args)?
+        assert r.code == 2
+        assert r.out == ""
+        assert r.err.trim() != ""
+    }
+    assert listed(bell())?.code == 0
+}

@@ -1,0 +1,153 @@
+/// The wrong answers. The tool changes one answer of the data at a time, only in memory, and looks if anybody notices it.
+/// A promise that breaks for none of them proves nothing.
+namespace darq_twin
+
+/// One value that a criterion gives: a part of the response or a fact of the next status of an entry, or a part of the response of a case. `at`: its place there.
+@derive(Copy, Eq)
+pub enum Given { Part { entry: u64, at: u64 }, Next { entry: u64, at: u64 }, Case { case: u64, at: u64 } }
+/// One wrong answer: another value in place of this one.
+@derive(Copy, Eq)
+pub struct Wrong { pub given: Given, pub put: Put }
+
+/// Every wrong answer of the data. An entry that says "nothing happens" gives no value, and what others do by themselves is no answer of the product.
+pub fn Machine.wrong_answers(m: Machine) -> Vec<Wrong> {
+    let all: Vec<Wrong> = []
+    for entry in 0..m.rules.len() {
+        let r = m.rules[entry]
+        if r.criterion.is_none() { continue }
+        for at in 0..r.parts.len() { m.add_wrong(.Part { entry, at }, r.parts[at], m.shape.forms[r.form ?? 0].parts, mut all) }
+        for at in 0..r.next.len() { m.add_wrong(.Next { entry, at }, r.next[at], m.shape.facts, mut all) }
+    }
+    for case in 0..m.cases.len() {
+        let c = m.cases[case]
+        for at in 0..c.parts.len() { m.add_wrong(.Case { case, at }, c.parts[at], m.shape.forms[c.form].parts, mut all) }
+    }
+    all
+}
+/// Every other value of the type, and the value that each fact of this type has before the step. For a next status this can be the same fact, and then the product forgets the change.
+/// Only what stands in the data is left out. Another one can still say the same in some places, and then the walk shows no difference there.
+priv fn Machine.add_wrong(m: Machine, given: Given, right: Gift, slots: Vec<Slot>, mut all: Vec<Wrong>) {
+    let values = slots[right.slot].values
+    let puts: Vec<Put> = [.Value(v) for v in 0..values.len()]
+    for f in 0..m.shape.facts.len() { if m.shape.facts[f].values == values { puts.push(.Same(f)) } }
+    for put in puts { if put != right.put { all.push(Wrong { given, put }) } }
+}
+/// The criterion that gives the right answer.
+priv fn Machine.criterion_with(m: Machine, w: Wrong) -> Option<u64> {
+    match w.given { .Part { entry, .. } | .Next { entry, .. } => m.rules[entry].criterion, .Case { case, .. } => .Some(m.cases[case].criterion) }
+}
+
+// ---------- What proves something
+
+/// What the walks and the wrong answers proved. `broke`: each criterion with each line of a promise that broke without it, or for a wrong answer of it. `wrote`: the lines of the notes that changed a note, also in the walk of the data.
+pub struct Proved { pub broke: Vec<(u64, u64)>, pub wrote: Vec<u64> }
+/// Adds what another product showed. `criterion`: the one that is gone in it, or that gives the wrong answer.
+pub fn Proved.add(mut p: Proved, criterion: u64, o: Other) {
+    for line in o.wrote { if !p.wrote.contains(line) { p.wrote.push(line) } }
+    let .Some(.Breaks(breaks)) = o.found else { return }
+    for b in breaks { if !p.broke.contains((criterion, b.line)) { p.broke.push((criterion, b.line)) } }
+}
+/// Each line of a promise that never broke, each promise that never broke for a criterion that names it, and each line of the notes that never changed a note.
+priv fn Machine.unproved(m: Machine, p: Proved) -> Vec<Doubt> {
+    let doubts: Vec<Doubt> = [.NeverBreaks { line } for line in 0..m.promises.len() if !p.broke.any({ b => b.1 == line })]
+    for named in 0..m.named.len() {
+        let (criterion, promise) = m.named[named]
+        if !p.broke.any({ b => b.0 == criterion && m.promises[b.1].promise == promise }) { doubts.push(.NotForIts { named }) }
+    }
+    for line in 0..m.notes.len() { if !p.wrote.contains(line) { doubts.push(.UnusedNote { line }) } }
+    doubts
+}
+
+// ---------- One wrong answer after the other
+
+/// A wrong answer that people would hear and no promise forbids, and the shortest way to hear it. A case needs no way.
+@derive(Eq)
+pub struct Heard { pub wrong: Wrong, pub way: Vec<u64> }
+/// The wrong answers that break no promise. `others`: for so many, the walk finds something else. `stopped`: so many came to a limit, so nobody knows.
+@derive(Eq)
+pub struct Tried { pub heard: Vec<Heard>, pub others: u64, pub stopped: u64 }
+
+/// Tries every wrong answer alone. Each reason why the island doesn't hold goes into `doubts`. `before`: what the walks before this one proved.
+/// It gives back what the last line says about them. `.None`: there is no wrong answer.
+pub fn Machine.try_wrong_answers(m: Machine, again: Machine, limit: u64, before: Proved, mut doubts: Vec<Doubt>) -> Option<Tried> {
+    let all = m.wrong_answers()
+    let proved = before.clone()
+    let heard: Vec<Heard> = []
+    let others: u64 = 0
+    let walks: u64 = 0
+    let searches: u64 = 0
+    let differ: u64 = 0
+    for wrong in all {
+        let (other, second) = (m.with(wrong), again.with(wrong))
+        let shown = try {
+            match wrong.given { .Case { case, .. } => other.other_case(second, case)?, _ => other.other_walk(second, limit)? }
+        } catch {
+            Stopped { .. } => { walks += 1; continue },
+            Differs { .. } => { differ += 1; continue },
+        }
+        if m.criterion_with(wrong) is .Some(criterion) { proved.add(criterion, shown) }
+        match shown.found {
+            .Some(.Breaks(_)) => {},
+            .Some(_) => { others += 1 },
+            .None => {
+                let way = try { m.way_to_hear(other, wrong, limit)? } catch { StoppedHearing { .. } => { searches += 1; continue } }
+                let .Some(steps) = way else { continue }
+                if again.hears(second, wrong, steps) { heard.push(Heard { wrong, way: steps.clone() }) } else { differ += 1 }
+            },
+        }
+    }
+    if walks > 0 { doubts.push(.StoppedWrong { walks, limit }) }
+    if searches > 0 { doubts.push(.StoppedHearing { searches, limit }) }
+    if differ > 0 { doubts.push(.WrongDiffers { answers: differ }) }
+    // Behind a walk that stopped, or a proof that differs, each line could still break or change a note. So nobody says that it doesn't.
+    if walks == 0 && differ == 0 { doubts.append_cloned(m.unproved(proved)) }
+    if all.is_empty() { .None } else { .Some(Tried { heard, others, stopped: walks + searches }) }
+}
+/// The same as `other_walk` for a wrong answer of a case: the case is tried alone, and nothing is walked.
+priv fn Machine.other_case(m: Machine, again: Machine, case: u64) -> Other fails { Differs } {
+    match m.tried(case) {
+        .Goes { form, parts, after } => {
+            // The start breaks no line here, or nobody would try a wrong answer.
+            let breaks: Vec<Break> = [Break { line, proof: .Case(case) } for line in m.forbids(after, .Always)]
+            if breaks.any({ b => !again.proves(b) }) { fail Differs { doubts: [.CaseDiffers { case }] } }
+            Other { found: if breaks.is_empty() { .None } else { .Some(.Breaks(breaks)) }, wrote: [l for l in m.writers(m.start(), m.case_step(case), form, parts) if m.changes_note(l, m.start(), parts)] }
+        },
+        .Disagree(clashes) => Other { found: .Some(.Disputes([Dispute { step: m.case_step(case), clash } for clash in clashes])), wrote: [] },
+        .Cut | .Hole => Other { found: .None, wrote: [] },
+    }
+}
+
+// ---------- What people hear
+
+/// The two products after the same steps, by their facts. `Heard`: they gave different responses to the last step.
+@derive(Eq, Hash)
+pub enum Both { Same { right: Vec<u64>, wrong: Vec<u64> }, Heard }
+pub fn Machine.both_start(m: Machine) -> Both { .Same { right: m.facts(m.start()), wrong: m.facts(m.start()) } }
+/// Both products do this step. `.None`: it can't happen in the right one, or people heard the difference before.
+/// If it can't happen in the wrong one, that one is silent, and its facts stay.
+pub fn Machine.both(m: Machine, other: Machine, now: Both, step: u64) -> Option<Both> {
+    let .Same { right, wrong } = now else { return .None }
+    let .Goes { form, parts, after } = m.outcome(right, step) else { return .None }
+    let answer = (form, parts.clone())
+    let (wrong_answer, wrong_after): ((u64, Vec<u64>), Vec<u64>) = match other.outcome(wrong, step) {
+        .Goes { form: f, parts: p, after: a } => ((f, p.clone()), a.clone()),
+        // Silence is the first form, and it has no part.
+        _ => ((0, []), wrong.clone()),
+    }
+    .Some(if answer == wrong_answer { .Same { right: after.clone(), wrong: wrong_after } } else { .Heard })
+}
+
+/// The shortest way on which people hear this wrong answer. `.None`: nobody hears it. A case is tried alone, so people hear it at once.
+priv fn Machine.way_to_hear(m: Machine, other: Machine, w: Wrong, limit: u64) -> Option<Vec<u64>> fails { StoppedHearing } {
+    match w.given { .Case { case, .. } => if m.answer(case) == other.answer(case) { .None } else { .Some([]) }, _ => m.search_both(other, limit)? }
+}
+/// Goes this way again. True: people hear a difference at its last step.
+priv fn Machine.hears(m: Machine, other: Machine, w: Wrong, way: Vec<u64>) -> bool {
+    if w.given is .Case { case, .. } { return m.answer(case) != other.answer(case) }
+    let now = m.both_start()
+    for step in way {
+        let .Some(next) = m.both(other, now, step) else { return false }
+        now = next.clone()
+    }
+    now == .Heard
+}

@@ -1,0 +1,280 @@
+/// How a result looks: its word, its lines and its colours.
+namespace darq_twin
+
+/// What a text means. A terminal shows it as a colour, and everything else shows only the text.
+@derive(Copy, Eq)
+priv enum Tone { Plain, Good, Bad, Care, Quiet }
+priv struct Piece { priv text: str, priv tone: Tone = .Plain }
+
+/// One line for people. Its names come from the data.
+priv fn plain(text: str) -> Piece { Piece { text: one_line(text) } }
+priv fn quiet(text: str) -> Piece { Piece { text: text.clone(), tone: .Quiet } }
+
+/// What the tool says about one island, and the exit code for it.
+pub struct Answer { pub code: u8, priv text: Vec<Piece> }
+
+/// The word of an island.
+@derive(Copy, Eq)
+priv enum Word { Holds, Breaks, Hole, Disagree, NeverEnds, Unsure }
+
+/// The word with the name of the island, and the lines below it. The last line closes the block.
+priv fn block(word: Word, name: str, lines: Vec<str>) -> Answer {
+    // One row for each word: its text and its exit code. So the two can't say different things.
+    let (head, code): (Piece, u8) = match word {
+        .Holds => (Piece { text: "✔ HOLDS       ", tone: .Good }, 0),
+        .Breaks => (Piece { text: "✖ BREAKS      ", tone: .Bad }, 1),
+        .Hole => (Piece { text: "✖ HOLE        ", tone: .Bad }, 1),
+        .Disagree => (Piece { text: "✖ DISAGREE    ", tone: .Bad }, 1),
+        .NeverEnds => (Piece { text: "✖ NEVER ENDS  ", tone: .Bad }, 1),
+        .Unsure => (Piece { text: "⚠ UNSURE      ", tone: .Care }, 1),
+    }
+    let text: Vec<Piece> = [head, plain(name)]
+    for i in 0..lines.len() {
+        text.push(quiet(if i + 1 == lines.len() { "\n╰ " } else { "\n│ " }))
+        text.push(plain(lines[i]))
+    }
+    Answer { code, text }
+}
+
+/// What `explore` says about an island. `long`: with each wrong answer that people would hear and no promise forbids.
+pub fn Verdict.shown(v: Verdict, m: Machine, long: bool) -> Answer {
+    match v {
+        .Holds(h) => {
+            let lines = if long { m.heard_lines(h.tried()) } else { [] }
+            lines.push(h.counts().text(h.tried()))
+            block(.Holds, m.name(), lines)
+        },
+        // No wrong answer was tried here.
+        .Finds(finding) => finding.shown(m),
+    }
+}
+/// The word for what is wrong, with its proof.
+priv fn Finding.shown(v: Finding, m: Machine) -> Answer {
+    let lines: Vec<str> = []
+    let word = match v.found {
+        .Breaks(breaks) => {
+            // Each line of a promise once, in the order of the file, with everything that proves it.
+            for line in 0..m.promises.len() {
+                let proofs = breaks.filter({ b => b.line == line })
+                if proofs.is_empty() { continue }
+                lines.push("${m.promise_name(line)} breaks")
+                for b in proofs { lines.push("  ${m.proof(b.proof, v)}") }
+            }
+            Word.Breaks
+        },
+        .Holes(holes) => {
+            for h in holes {
+                lines.push("${m.step_name(h.step)} has no entry in ${situations(h.places)}")
+                lines.push(if h.way.is_empty() { "  the nearest one is the start" } else { "  the nearest one${v.as_found(h.way)} is after ${m.way_text(h.way)}" })
+            }
+            Word.Hole
+        },
+        .Disputes(disputes) => {
+            for d in disputes {
+                lines.push("${m.step_name(d.step)}: ${m.about(d.clash.about)}")
+                let (one, other) = m.pair(d.clash)
+                lines.push("  $one")
+                lines.push("  $other")
+            }
+            Word.Disagree
+        },
+        .NeverEnds(circle) => {
+            lines.push("the work of the product goes round in a circle: ${m.way_text(circle.steps)}")
+            lines.push(if circle.way.is_empty() { "  it begins at the start" } else { "  the way to it is ${m.way_text(circle.way)}" })
+            Word.NeverEnds
+        },
+    }
+    lines.push(v.counts.text(.None))
+    block(word, m.name(), lines)
+}
+/// More words for a way, if a shorter one can lead through a step that the walk left out. Such a way has one step more than `left_out`, or longer.
+priv fn Finding.as_found(v: Finding, way: Vec<u64>) -> str { if v.left_out.map_or(false, { move steps => way.len() > steps + 1 }) { " that the walk found" } else { "" } }
+/// What proves a break.
+priv fn Machine.proof(m: Machine, p: Proof, v: Finding) -> str {
+    match p {
+        .Way(way) if way.is_empty() => "the nearest place is the start",
+        .Way(way) => "the shortest way${v.as_found(way)} is ${m.way_text(way)}",
+        .Case(case) => "broken by ${m.case_name(case)}: ${m.step_name(m.case_step(case))} answers ${m.answer(case).map_or("", { move said => m.response(said.0, said.1) })}",
+    }
+}
+/// A response: its form, and its parts with their values as they stand in the data.
+priv fn Machine.response(m: Machine, form: u64, parts: Vec<u64>) -> str {
+    let f = m.shape.forms[form]
+    if parts.is_empty() { return f.name.clone() }
+    "${f.name} {${std.text.join(["\"${f.parts[i].name}\":${f.parts[i].values[parts[i]]}" for i in 0..parts.len()], ",")}}"
+}
+priv fn Machine.way_text(m: Machine, way: Vec<u64>) -> str { std.text.join([m.step_name(s) for s in way], " · ") }
+/// The long list: a line for each wrong answer that people would hear and no promise forbids.
+priv fn Machine.heard_lines(m: Machine, tried: Option<Tried>) -> Vec<str> {
+    let .Some(t) = tried else { return [] }
+    ["no promise forbids ${m.wrong_text(h.wrong)}: people would hear it ${if h.way.is_empty() { "at once" } else { "after ${m.way_text(h.way)}" }}" for h in t.heard]
+}
+/// A wrong answer, such as `AC1, flow 1, entry 1 (bell.md:10) with "loud" = false`.
+priv fn Machine.wrong_text(m: Machine, w: Wrong) -> str {
+    let (who, slot): (str, Slot) = match w.given {
+        .Part { entry, at } => (m.entry_name(entry), m.shape.forms[m.rules[entry].form ?? 0].parts[m.rules[entry].parts[at].slot].clone()),
+        .Next { entry, at } => (m.entry_name(entry), m.shape.facts[m.rules[entry].next[at].slot].clone()),
+        .Case { case, at } => (m.case_name(case), m.shape.forms[m.cases[case].form].parts[m.cases[case].parts[at].slot].clone()),
+    }
+    "$who with \"${slot.name}\" ${match w.put { .Value(v) => "= ${slot.values[v]}", .Same(f) => "the same as \"${m.shape.facts[f].name}\"", .After(f) => "the one after \"${m.shape.facts[f].name}\"" }}"
+}
+/// Why nobody knows about this island. `long`: as for a verdict.
+pub fn NoProof.shown(p: NoProof, m: Machine, long: bool) -> Answer {
+    let lines: Vec<str> = [match d {
+        .HoleDiffers { step } => "the way to a hole of ${m.step_name(step)} gave another result when it was played again",
+        .BreakDiffers { line } => "the way to a break of ${m.promise_name(line)} gave another result when it was played again",
+        .CircleDiffers => "the circle of the product's work gave another result when it was played again",
+        .CaseDiffers { case } => "the case ${m.case_name(case)} gave another result when it was tried again",
+        .NotTried { case } => "nobody tried ${m.case_name(case)}: it asks for the value after the last one of a type, so it can't happen at the start",
+        .Stopped { limit } => "the walk stopped at its limit of $limit situations, so nobody knows about the rest",
+        .NoEnd { line } => "the walk reached no end (a place where each step of the product can happen, and none of them changes a fact), so nobody checked ${m.promise_name(line)}",
+        .NoPromise => "the island has no promise, so nobody says what must never happen",
+        .NoProductStep => "the product does no step and answers no step of others, so there is nothing of the product to check",
+        .Unused { entry } => "nothing uses ${m.entry_name(entry)}: no way comes to it, or its step never happens where it fits",
+        .NotNoticed { criterion } => "nobody would notice that ${m.criterion_name(criterion)} is gone: without its data, the walk finds nothing wrong",
+        .StoppedWithout { criterion, limit } => "the walk without ${m.criterion_name(criterion)} stopped at its limit of $limit situations, so nobody knows about the rest of it",
+        .StopsStep { step } => "a type stops ${m.step_name(step)}: an entry asks for the value after the last one, so nobody knows what the product does then. Give the last value an entry of its own, and give the entry that asks a condition, so that it doesn't fit there",
+        .StopsNote { line } => "a note stays as it is: ${m.note_name(line)} asks for the value after the last one, so nobody knows the real one. Give the note one more value. If the plan allows this step again here, give the line a condition instead, so that it doesn't count here",
+        .StoppedWrong { walks, limit } => "the walk for ${wrong_answers(walks)} stopped at its limit of $limit situations, so nobody knows what breaks there",
+        .StoppedHearing { searches, limit } => "the search for what people can hear stopped at its limit of $limit situations for ${wrong_answers(searches)}, so nobody knows if they hear it",
+        .WrongDiffers { answers } => "the proof for ${wrong_answers(answers)} gave another result when it was played again",
+        .NeverBreaks { line } => "${m.promise_name(line)} breaks for no wrong answer, and also not when a criterion is gone, so it proves nothing",
+        .NotForIts { named } => m.not_for_its(named),
+        .UnusedNote { line } => "no way changes a note with ${m.note_name(line)}: nothing fits its steps, its status and its response, or it leaves each note as it is",
+    } for d in p.doubts]
+    if long { lines.append_cloned(m.heard_lines(p.tried)) }
+    lines.push(p.counts.text(p.tried))
+    block(.Unsure, m.name(), lines)
+}
+priv fn Machine.not_for_its(m: Machine, named: u64) -> str {
+    let (criterion, promise) = m.named[named]
+    let name = m.criterion_name(criterion)
+    "$name names $promise, and this promise breaks for no wrong answer of $name, and also not when $name is gone"
+}
+priv fn wrong_answers(n: u64) -> str { if n == 1 { "1 wrong answer" } else { "$n wrong answers" } }
+/// The last line. `tried`: `.None` if no wrong answer was tried.
+pub fn Counts.text(c: Counts, tried: Option<Tried>) -> str {
+    let end = match c.limit { .Some(limit) => ", and the walk stopped at its limit of $limit", .None => "" }
+    let cases = if c.cases == 0 { "" } else if c.cases == 1 { ", 1 case" } else { ", ${c.cases} cases" }
+    let wrong = match tried {
+        .None => "no wrong answer was tried",
+        .Some(t) => "wrong answers tried: ${t.heard.len()} that people would hear and no promise forbids, ${t.others} more where the walk would find something else${if t.stopped == 0 { "" } else { ", and ${t.stopped} that stopped at the limit" }}",
+    }
+    "${situations(c.situations)}, ${c.cut} where a type cut the walk$cases, $wrong$end"
+}
+priv fn situations(n: u64) -> str { if n == 1 { "1 situation" } else { "$n situations" } }
+/// What the two give differently.
+pub fn Machine.about(m: Machine, about: About) -> str {
+    match about {
+        .Happens => "one entry says that nothing happens, and the other one doesn't",
+        .Form => "two entries give different forms",
+        .Part { form, part } => "two entries give different values for the part \"${m.shape.forms[form].parts[part].name}\"",
+        .Fact(fact) => "two entries give different values for the fact \"${m.shape.facts[fact].name}\"",
+        .Response => "two cases give different responses",
+        .Note(note) => "two lines of the notes write different values into the note \"${m.shape.slot(note).name}\"",
+    }
+}
+
+/// This text without anything that moves the cursor, such as a line break: it shows as `�`. So no name in the data can look like a line of the tool.
+priv fn one_line(text: str) -> str {
+    let line = ""
+    for c in text.chars() { if c < 0x20 || c >= 0x7f && c < 0xa0 { line.push("�") } else { line.push_char(c) } }
+    line
+}
+
+/// The colours are numbers from the 256 that every terminal knows.
+priv fn painted(pieces: Vec<Piece>, terminal: bool) -> str {
+    let text = ""
+    for p in pieces {
+        let color = match p.tone { .Plain => "", .Good => "10", .Bad => "9", .Care => "214", .Quiet => "244" }
+        text.push(if terminal && color != "" { "\u{1b}[38;5;${color}m${p.text}\u{1b}[0m" } else { p.text.clone() })
+    }
+    text
+}
+
+// ---------- The answer of `schema`
+
+/// What the types can't say: how the entries work together, and how a condition, a new value and a response are written, because their keys take any value.
+/// The code in `machine.blood` does it, such as `Machine.place`, `cond_of`, `put_of`, `said_of` and `response_in`. After a change there, change this text too.
+priv const WRITTEN: str = """
+
+How the entries work together:
+  Every step needs an entry for each situation that the walk reaches, also if nothing happens there. A place without one is a hole. Only the step of a case needs no entry.
+  All entries of a step that fit a situation are put together, so each one can say a part of the answer. If two of them say different things, they disagree, and the value after the last one differs from every value. Else, if one of them asks for the value after the last one, the step can't happen there.
+
+"status" and "never" are {"NAME": CONDITION}, with a condition for each fact that has to fit.
+A condition is one of these:
+  VALUE              this value
+  [VALUE, VALUE]     one of these. An "as" can stand here too.
+  {"as": "NAME"}     the same value as this fact
+  {"not": ...}       none of it, around one of the three above
+
+"next" is {"NAME": NEW VALUE}, with a new value for each fact that changes.
+A new value is one of these:
+  VALUE              this value
+  {"as": "NAME"}     the value that this fact has before the step
+  {"after": "NAME"}  the value after the one of this fact, in the order of its type. After the last one the step can't happen, and a note stays as it is.
+  {"said": "PART"}   only in the notes: the value of this part, if "response" in the same line names its form
+
+A "response" is one form of the island:
+  "FORM"                          no part is named. The first form says that the step is silent.
+  {"FORM": {"PART": NEW VALUE}}   what the step answers. A part that nobody names gets the first value of its type.
+  {"FORM": {"PART": CONDITION}}   only in the notes: what the line watches. A part that it doesn't name fits always.
+
+In the notes and in the promises, NAME can also be a note. The notes write only notes, and everything else writes only facts.
+"""
+
+/// How to write a data file, and the types of each island under the name of its file.
+pub fn schema_answer(islands: Vec<(str, Shape)>) -> Answer {
+    let lines: Vec<str> = ["The data file of an island is one JSON object. A key with a ? can be left out."]
+    add_keys(std.JsonSchema.json_schema<Data>(), "  ", mut lines)
+    lines.append_cloned(WRITTEN.lines())
+    for (file, shape) in islands {
+        lines.append_cloned(["", "The island in $file"])
+        add_slots("facts", shape.facts, mut lines)
+        add_slots("notes", shape.notes, mut lines)
+        lines.push("  steps")
+        for step in shape.steps { lines.push("    $step") }
+        lines.push("  forms of the response. The first one is silence.")
+        for form in shape.forms {
+            lines.push("    ${form.name}")
+            for part in form.parts { lines.push(row("      ${part.name}", std.text.join(part.values, ", "))) }
+        }
+    }
+    Answer { code: 0, text: [Piece { text: std.text.join([one_line(l) for l in lines], "\n") }] }
+}
+priv fn add_slots(what: str, slots: Vec<Slot>, mut lines: Vec<str>) {
+    lines.push(if slots.is_empty() { "  no $what" } else { "  $what" })
+    for s in slots { lines.push(row("    ${s.name}", std.text.join(s.values, ", "))) }
+}
+/// A line for each key of this object, and below a list the keys of its objects.
+priv fn add_keys(schema: std.json.Value, indent: str, mut lines: Vec<str>) {
+    let needed = items_of(schema.get("required") ?? .Null)
+    for (key, field) in pairs(schema.get("properties") ?? .Null) {
+        let optional = if needed.any({ k => k.as_str() == .Some(key.clone()) }) { "" } else { "?" }
+        // A list without a comment of its own has the one of its objects.
+        let line = field.get("items") ?? .Null
+        let about = (field.get("description") ?? line.get("description") ?? .Null).as_str() ?? ""
+        lines.push(row("$indent$key$optional", "${kind_text(field)}${if about == "" { "" } else { ". ${std.text.join(about.lines(), " ")}" }}"))
+        add_keys(line, "$indent  ", mut lines)
+    }
+}
+/// What can stand behind a key.
+priv fn kind_text(schema: std.json.Value) -> str {
+    let words: Vec<str> = [w.encode() for w in items_of(schema.get("enum") ?? .Null)]
+    if !words.is_empty() { return std.text.join(words, " or ") }
+    match kind(schema) {
+        "object" => "{${std.text.join(["\"${p.0}\": ${kind_text(p.1)}" for p in pairs(schema.get("properties") ?? .Null)], ", ")}}",
+        "array" => if kind(schema.get("items") ?? .Null) == "object" { "a list of objects" } else { "a list of texts" },
+        "string" => "a text",
+        "integer" => "a whole number",
+        // `WRITTEN` says how.
+        _ => "see below",
+    }
+}
+/// A name, and what belongs to it in a second column.
+priv fn row(name: str, text: str) -> str {
+    let line = name.clone()
+    while line.len() < 20 { line.push(" ") }
+    "$line  $text"
+}

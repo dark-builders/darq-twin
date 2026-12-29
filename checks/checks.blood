@@ -1,0 +1,157 @@
+/// The checks count how much `explore` notices. The right twin here is the one of the tool's own spec, `../twin_tests`, and it has to hold.
+/// Then each criterion is taken out of its data, one at a time, and after that each wrong twin of `wrong_twins.json` is tried.
+/// Run them in this folder, after each change of the tool, its spec or that twin: `blood run --release checks.main`.
+/// Exit code 0: each number is as good as it has to be today. 1: the right twin doesn't hold, or a number is worse than that. 2: nothing was counted.
+namespace checks
+
+/// So many wrong twins have to stand in the list.
+priv const PLANTED: u64 = 30
+/// The goal: so many of them pass, or fewer. It stands only in the text, and `MAY_PASS` decides the exit code.
+priv const GOAL: u64 = 8
+/// So many of them may pass today, and one more is exit code 1. On 2026-12-29 the count was 11, so 11 stands here.
+/// It isn't the goal. Almost all of these 11 are wrong only next to the spec, and `explore` doesn't read it. When fewer pass, the new count belongs here.
+/// The checks fail when one more passes, and not each time the tool gets worse: the tests of the tool have to see the rest.
+priv const MAY_PASS: u64 = 11
+priv const LIST_FILE: str = "wrong_twins.json"
+/// The data of the right twin, and how `twin_tests.islands` names it.
+priv const DATA_FILE: str = "../twin_tests/plan.json"
+priv const DATA_NAME: str = "plan.json"
+
+/// A wrong twin: the data of the right one with one mistake. `name`: what it says wrongly. `why`: the number of the sentence in the spec, and what that one says.
+/// `refused`: the tool may refuse this twin, and then it is caught. If it refuses one without this mark, the change broke more than it should, and nothing is counted.
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct WrongTwin { priv name: str, priv why: str, priv changes: Vec<Change>, priv refused: bool = false }
+/// `from` stands exactly once in the data, and `to` takes its place. In both, ' stands for ".
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct Change { priv from: str, priv to: str }
+
+/// Why there is no number. Each reason ends in `refuse`, with exit code 2.
+priv struct NothingCounted { priv why: str }
+
+/// What a person reads after a count, and the exit code.
+priv struct Result { priv code: u8, priv lines: Vec<str> }
+
+/// Counts with this tool. It takes the data of a twin and gives the exit code of `explore`, so nobody has to read its words.
+priv fn count(data: str, list: str, tool: (str) -> u8, planted: u64, may_pass: u64) -> Result fails { NothingCounted } {
+    // Everything that can be wrong in the two files comes before the first run.
+    let twins = twins_in(list)?
+    if twins.len() != planted { fail NothingCounted { why: "$LIST_FILE has ${twins.len()} wrong twins, and it should have $planted" } }
+    let right = json_in(data, DATA_FILE)?
+    let criteria = criteria_of(right)
+    if criteria.is_empty() { fail NothingCounted { why: "there is no criterion in $DATA_FILE" } }
+    let wrong: Vec<str> = [t.applied(data)? for t in twins]
+
+    match tool(data) {
+        0 => {},
+        1 => return Result { code: 1, lines: ["the right twin doesn't hold, so nothing else was counted. In ../twin_tests, `blood run twin_tests.main -- explore` says why"] },
+        _ => fail NothingCounted { why: "the tool refuses the right twin. In ../twin_tests, `blood run twin_tests.main -- explore` says why" },
+    }
+    let unnoticed: Vec<str> = []
+    for c in criteria {
+        match tool(without(right, c).encode()) {
+            0 => unnoticed.push(c.clone()),
+            1 => {},
+            _ => fail NothingCounted { why: "the tool refuses the right twin without $c, so nobody knows if it notices that" },
+        }
+    }
+    let passed: Vec<str> = []
+    for i in 0..planted {
+        match tool(wrong[i]) {
+            0 => passed.push(twins[i].name.clone()),
+            1 => {},
+            _ => if !twins[i].refused { fail NothingCounted { why: "the tool refuses \"${twins[i].name}\", and $LIST_FILE doesn't say so" } },
+        }
+    }
+
+    let lines: Vec<str> = ["the right twin holds: explore says HOLDS for the twin of its own spec"]
+    lines.push("explore notices ${criteria.len() - unnoticed.len()} of ${criteria.len()} criteria when their data is taken away. The goal is all of them")
+    for c in unnoticed { lines.push("  not noticed: $c") }
+    let goal = if passed.len() <= GOAL { "it is reached" } else { "it isn't reached yet. Until then, no more than $may_pass may pass" }
+    lines.push("explore still says HOLDS for ${passed.len()} of $planted wrong twins, each with one mistake. The goal is $GOAL or fewer, and $goal")
+    for name in passed { lines.push("  still HOLDS: $name") }
+    Result { code: if unnoticed.is_empty() && passed.len() <= may_pass { 0 } else { 1 }, lines }
+}
+
+priv fn twins_in(list: str) -> Vec<WrongTwin> fails { NothingCounted } {
+    std.json.decode<Vec<WrongTwin>>(list) catch { std.json.Bad { at, expected, field, .. } => fail NothingCounted { why: "$LIST_FILE doesn't have the right form: line ${line_of(list, at)}, at \"${field ?? "the list"}\", needs $expected" } }
+}
+priv fn json_in(text: str, name: str) -> std.json.Value fails { NothingCounted } {
+    std.json.Value.parse(text) catch { std.json.Bad { at, .. } => fail NothingCounted { why: "$name is no JSON, see line ${line_of(text, at)}" } }
+}
+/// The line of this byte, from 1 on.
+priv fn line_of(text: str, at: u64) -> u64 {
+    let before = text[0..text.floor_char_boundary(at)].clone()
+    before.split("\n").len()
+}
+
+/// The data with the mistake in it.
+priv fn WrongTwin.applied(t: WrongTwin, data: str) -> str fails { NothingCounted } {
+    let text = data.clone()
+    for c in t.changes {
+        let from = c.from.replace("'", "\"")
+        let places = text.split(from).len() - 1
+        if places != 1 { fail NothingCounted { why: "\"${t.name}\" doesn't fit the data any more: ${c.from} stands there $places times" } }
+        text = text.replace(from, c.to.replace("'", "\""))
+    }
+    if text == data { fail NothingCounted { why: "\"${t.name}\" is the same as the right twin" } }
+    // The tool refuses a broken file too, and then nobody tried the mistake.
+    let _ = json_in(text, "the data of \"${t.name}\"")?
+    text
+}
+
+/// The lists of the data whose parts belong to a criterion.
+priv fn has_criteria(key: str) -> bool { key == "flows" || key == "cases" }
+priv fn parts(list: std.json.Value) -> Vec<std.json.Value> { match list { .List { items } => [items[i].clone() for i in 0..items.len()], _ => [] } }
+priv fn criterion_of(part: std.json.Value) -> str { (part.get("criterion") ?? .Null).as_str() ?? "" }
+/// Every criterion with a flow or a case, once.
+priv fn criteria_of(data: std.json.Value) -> Vec<str> {
+    let found: Vec<str> = []
+    let .Object { keys, values } = data else { return found }
+    for i in 0..keys.len() {
+        if !has_criteria(keys[i]) { continue }
+        for part in parts(values[i]) { if !found.contains(criterion_of(part)) { found.push(criterion_of(part)) } }
+    }
+    found
+}
+/// The data without the flows and the cases of this criterion.
+priv fn without(data: std.json.Value, criterion: str) -> std.json.Value {
+    let .Object { keys, values } = data else { return data.clone() }
+    let left: Vec<std.json.Value> = [if has_criteria(keys[i]) { .List { items: parts(values[i]).filter({ part => criterion_of(part) != criterion }).items } } else { values[i].clone() } for i in 0..keys.len()]
+    .Object { keys: keys.clone(), values: left.items }
+}
+
+/// Counts, says what it found, and gives back the exit code.
+priv fn check(data: str, list: str, tool: (str) -> u8, planted: u64, may_pass: u64) -> u8 needs { std.sys.Stdio } {
+    let found = count(data, list, tool, planted, may_pass) catch { NothingCounted { why } => return refuse(why) }
+    std.sys.Stdio.write_out("${std.text.join(found.lines, "\n")}\n") catch { std.sys.IoError { kind, .. } => return refuse("can't write the result: ${kind.message()}") }
+    found.code
+}
+/// Says on stderr why there is no number.
+priv fn refuse(why: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("$why\nThere is no number.")
+    2
+}
+
+/// The exit code of `explore` for these islands, when their data file has this text. The file stands only in memory, and nobody sees what the tool prints.
+priv fn explored(islands: Vec<darq_twin.Island>, file: str, data: str) -> u8 {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text(file, data) catch { std.sys.IoError { .. } => return 2 }
+        darq_twin.run(islands, ["explore"])
+    }
+}
+
+priv fn text_in(file: str) -> str needs { std.sys.Fs } fails { NothingCounted } {
+    std.sys.Fs.read_text(file) catch {
+        std.sys.IoError { kind, .. } => fail NothingCounted { why: "can't read $file from this folder: ${kind.message()}" },
+        std.Malformed { .. } => fail NothingCounted { why: "$file is no text" },
+    }
+}
+/// The whole program. `main` only calls it, because a test can't call `main`.
+priv fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let (data, list) = try { (text_in(DATA_FILE)?, text_in(LIST_FILE)?) } catch { NothingCounted { why } => return refuse(why) }
+    check(data, list, { text => explored(twin_tests.islands(), DATA_NAME, text) }, PLANTED, MAY_PASS)
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } { run() }

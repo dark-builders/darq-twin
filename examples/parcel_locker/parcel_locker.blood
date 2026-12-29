@@ -1,0 +1,38 @@
+/// An example: a parcel locker with two islands, a door that opens with a code, and a screen that greets. Everything that HOLDS needs is true in both.
+/// The plan is `locker.md`. Here are its types, and `door.json` and `screen.json` have what each sentence says.
+/// The door does no step by itself. It only answers what others do.
+/// Door. P1: the door never opens for a wrong code. P2: after three wrong codes the door is locked, and it counts no more codes. P4: a locked door is never open.
+/// Screen. P3: the greeting is always friendly.
+/// Run it in this folder: `blood run parcel_locker.main -- explore`
+namespace parcel_locker
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Tries { None, One, Two, Three }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Door { pub wrong: Tries = .None, pub open: bool = false }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct DoorNotes { pub opened_wrongly: bool = false, pub answered_when_locked: bool = false }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum DoorStep { SomebodyTypesRightCode, SomebodyTypesWrongCode, SomebodyClosesDoor }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum DoorSays { Nothing, Opens { for_right_code: bool = false }, Refuses { counted: bool = false } }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Screen { pub lit: bool = false }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct ScreenNotes { pub rude: bool = false }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum ScreenStep { ScreenGreets }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum ScreenSays { Nothing, Greets { friendly: bool = false } }
+
+pub fn islands() -> Vec<darq_twin.Island> {
+    [darq_twin.island<Door, DoorNotes, DoorStep, DoorSays>(Door {}, DoorNotes {}, "door.json"),
+     darq_twin.island<Screen, ScreenNotes, ScreenStep, ScreenSays>(Screen {}, ScreenNotes {}, "screen.json")]
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } { darq_twin.run(islands(), std.os.args()) }

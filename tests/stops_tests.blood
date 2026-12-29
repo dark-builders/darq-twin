@@ -1,0 +1,263 @@
+/// Tests of the last value of a type: entries that say different things there, and a type that stops an entry of a flow or a line of the notes.
+/// In the real world the product goes on, and nobody says how. So such an island can't hold.
+namespace darq_twin
+
+// ---------- Two entries at the last value
+
+test "at the last value of a counter, an entry that gives the counter a value disagrees with the one that asks for the next value" {
+    // A bell that rang often starts again, or it can't ring any more. The second entry says nothing else, so nobody would ever hear about it.
+    let again = "'status': {'rung': 'Often'}, 'next': {'rung': 'Never'}"
+    let orders: Vec<(str, str)> = [(RINGS.clone(), again.clone()), (again, RINGS.clone())]
+    for (first, second) in orders {
+        let d = bell()
+        d.others = [an_entry(1, "SomebodyRings", first, bell_md("Use", 3)), an_entry(2, "SomebodyRings", second, bell_md("Use", 6))]
+        let r = explored([(.Bell, d)])?
+        assert r.code == 1
+        assert [t.word.clone() for t in r.told] == ["DISAGREE"]
+        assert r.told[0].clashes.len() == 1
+        assert shows(r.told[0], "others, entry 1 (bell.md:3)", "others, entry 2 (bell.md:6)", "rung")
+    }
+}
+test "at the last value of a type, two entries of the product disagree about a part of the response" {
+    let next = "'status': {'a': 'Often'}, 'response': {'Says': {'shown': {'after': 'a'}}}"
+    let never_again = "'status': {'a': 'Often'}, 'response': {'Says': {'shown': 'Never'}}"
+    let orders: Vec<(str, str)> = [(next.clone(), never_again.clone()), (never_again, next.clone())]
+    for (first, second) in orders {
+        let d = small([("Shows", first.clone()), ("Shows", second.clone()), ("Shows", "'status': {'a': {'not': 'Often'}}"), ("Works", "'status': {'a': 'Never'}, 'next': {'a': 'Often'}"), ("Works", "'status': {'a': {'not': 'Never'}}")])
+        let r = explored([(.Small, d)])?
+        assert r.code == 1
+        assert [t.word.clone() for t in r.told] == ["DISAGREE"]
+        assert shows(r.told[0], "AC1, flow 1, entry 1 (small.md:10)", "AC1, flow 1, entry 2 (small.md:11)", "shown")
+        assert r.told[0].clashes[0].kind == "part"
+    }
+}
+test "at the last value, an entry that gives only another fact joins the one that asks for the next value, and the step is cut" {
+    // Each ring also starts a try, and P4 needs that after the first ring. Behind the last ring nobody can ring, and that is no reason against the island.
+    let d = bell()
+    d.flows.push(DraftFlow { criterion: "AC3", promises: ["P4"], entries: [an_entry(1, "SomebodyRings", "'next': {'tries': 'Once'}", bell_md("AC3", 14))] })
+    d.promises.push(never("P4", "{'rung': {'not': 'Never'}, 'tries': 'Never'}", 33))
+    let t = told_of(.Bell, d)?
+    assert not_right(t) == ""
+    assert counts(t) == [6, 3]
+}
+test "two entries that both ask for the value after the last one say the same" {
+    let d = bell()
+    d.others.push(an_entry(2, "SomebodyRings", "'status': {'rung': {'not': 'Never'}}, $RINGS", bell_md("Use", 6)))
+    let t = told_of(.Bell, d)?
+    assert not_right(t) == ""
+    assert counts(t) == [6, 3]
+}
+
+// ---------- A type that stops a step of the product
+
+/// The light never remembers the number. It tries again until its count of tries ends.
+priv fn tries_again() -> Draft {
+    let d = bell()
+    d.flows[1] = shows_for("AC1", ["P2"], ["'status': {$NEW}, 'next': {'tries': {'after': 'tries'}}"], 12)
+    d
+}
+/// The line of the result with this text.
+priv fn line_with(r: Run, words: str) -> str { r.out.lines().find({ l => l.contains(words) }) ?? "" }
+
+test "a type that stops a step of the product is a reason, and the reason says that the last value needs an entry" {
+    // After the last try the light still shows a wrong number for ever. A cut step is no end, so nobody checks P2 there. The start is an end, and P2 is right there.
+    let with_the_end = tries_again()
+    // Now no line is about the end. This light tries for ever, and its circle isn't seen, because the type ends before.
+    let only_always = tries_again()
+    only_always.promises = [only_always.promises[0].clone(), only_always.promises[2].clone()]
+    only_always.flows[1].promises = []
+    for d in [with_the_end, only_always] {
+        let r = explored([(.Bell, d.clone())])?
+        assert r.code == 1
+        assert not_only(r.told[0], [.StopsStep]) == ""
+        assert r.told[0].stops == ["LightShows"]
+        assert between(line_with(r, STOPS_STEP.0), STEP_ADVICE.0, "").contains(STEP_ADVICE.1)
+    }
+}
+test "with one entry for the last value, the promise about the end is checked behind the last try" {
+    let more = "$NEW, 'tries': {'not': 'Often'}"
+    let last = "$NEW, 'tries': 'Often'"
+    let shows = "'response': {'Shows': {'count': {'as': 'rung'}}}"
+    // Nothing happens after the last try, and the light is still wrong.
+    let nothing = bell()
+    nothing.flows = [shows_for("AC1", ["P1"], ["'status': {$more}, $shows", SHOWN, "'status': {$last}"], 10), shows_for("AC1", ["P2"], ["'status': {$more}, 'next': {'tries': {'after': 'tries'}}"], 13)]
+    let t = told_of(.Bell, nothing)?
+    assert t.word == "BREAKS"
+    assert breaks_at(t, promise_at("P2", 2, 31)) == "SomebodyRings · LightShows · LightShows"
+    // The last try helps.
+    let helps = bell()
+    helps.flows[1] = shows_for("AC1", ["P2"], ["'status': {$more}, 'next': {'tries': {'after': 'tries'}}", "'status': {$last}, 'next': {'shown': {'as': 'rung'}}"], 12)
+    assert not_right(told_of(.Bell, helps)?) == ""
+}
+
+test "a type that stops a step of the product is a reason, also if another step helps behind it" {
+    // The light tries until its count ends, and then the blink remembers the number. Nobody says what the light does after the last try.
+    let d = tries_again()
+    let last = "$NEW, 'tries': 'Often'"
+    d.cases = []
+    d.notes = [d.notes[0].clone()]
+    d.promises = [d.promises[0].clone(), d.promises[1].clone()]
+    let blinks: Vec<str> = ["'status': {$last}, 'next': {'shown': {'as': 'rung'}}", "'status': {'tries': {'not': 'Often'}}", SHOWN]
+    d.flows.push(DraftFlow { criterion: "AC9", entries: [an_entry(i + 1, "LightBlinks", blinks[i], bell_md("AC9", 20 + i)) for i in 0..blinks.len()] })
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.StopsStep]) == ""
+    assert t.stops == ["LightShows"]
+}
+test "a type that stops a step of the product only at the start is a reason" {
+    // The power is on at the start, and nothing comes after "on". Each new number turns the power off, so behind the first ring the light can turn it on again.
+    let d = bell_then([("'glow': 'Bright'", "'next': {'power': {'after': 'power'}, 'glow': 'Dim'}"), ("'glow': {'not': 'Bright'}", "")])
+    d.flows.push(shows_for("AC3", [], ["'status': {$NEW}, 'next': {'power': false}"], 18))
+    let r = explored([(.Bell, d)])?
+    assert r.code == 1
+    assert not_only(r.told[0], [.StopsStep]) == ""
+    assert r.told[0].stops == ["LightShows"]
+}
+
+// ---------- A type that stops an entry of a flow, and others do the step
+
+/// Another count than the one of the rings.
+priv const COUNTS_TRIES: str = "'next': {'tries': {'after': 'tries'}}"
+/// AC1 says what a ring does, and it counts the rings. Nobody says what the ring after "Often" does. `more`: what others say about a ring.
+priv fn rings_by_ac1(more: Vec<str>) -> Draft {
+    let d = bell()
+    d.others = [an_entry(i + 1, "SomebodyRings", more[i], bell_md("Use", 3 + i)) for i in 0..more.len()]
+    d.flows.push(DraftFlow { criterion: "AC1", entries: [an_entry(1, "SomebodyRings", RINGS, bell_md("AC1", 14))] })
+    d
+}
+test "an entry of a flow that a type stops is a reason, also if others do the step" {
+    let t = told_of(.Bell, rings_by_ac1([]))?
+    assert not_only(t, [.StopsStep]) == ""
+    assert t.stops == ["SomebodyRings"]
+    // Others have an entry for the same places, and it asks for no value after the last one.
+    assert not_only(told_of(.Bell, rings_by_ac1(["'next': {'tries': 'Once'}"]))?, [.StopsStep]) == ""
+    // Others count something else, and their count hasn't ended yet.
+    assert not_only(told_of(.Bell, rings_by_ac1(["'status': {'rung': {'not': 'Never'}}, $COUNTS_TRIES"]))?, [.StopsStep]) == ""
+    // Here others ask for the next value too, but only before the first ring.
+    assert not_only(told_of(.Bell, rings_by_ac1(["'status': {'rung': 'Never'}, $RINGS"]))?, [.StopsStep]) == ""
+}
+test "if an entry of others asks for the value after the last one there too, others stop by themselves, and that is no reason" {
+    let t = told_of(.Bell, rings_by_ac1([RINGS]))?
+    assert not_right(t) == ""
+    assert counts(t) == [6, 3]
+    // Others count the rings, AC1 counts something else, and both counts end at the same ring.
+    let two_counts = rings_by_ac1([RINGS])
+    two_counts.flows[2].entries = [an_entry(1, "SomebodyRings", COUNTS_TRIES, bell_md("AC1", 14))]
+    let same = told_of(.Bell, two_counts)?
+    assert not_right(same) == ""
+    assert counts(same) == [6, 3]
+}
+/// Each ring makes a sound, and AC1 counts the rings. P4: no sound after two of them. `entries`: what AC1 says about a ring.
+priv fn sounds(entries: Vec<str>) -> Draft {
+    let d = bell()
+    d.steps[0] = a_step("SomebodyRings", "Others", ["Rings"], bell_md("Use", 3))
+    d.others = []
+    d.flows.push(DraftFlow { criterion: "AC1", promises: ["P4"], entries: [an_entry(i + 1, "SomebodyRings", entries[i], bell_md("AC1", 14 + i)) for i in 0..entries.len()] })
+    d.notes.push(a_note(["SomebodyRings"], "'status': {'rung': 'Often'}, 'response': 'Rings'", "{'flashes': 'Once'}", 22))
+    d.promises.push(never("P4", "{'flashes': 'Once'}", 33))
+    d
+}
+test "a promise about a step of others breaks behind the last value, as soon as an entry says what the product answers there" {
+    let sound = "'response': 'Rings'"
+    let t = told_of(.Bell, sounds(["$sound, $RINGS"]))?
+    assert not_only(t, [.StopsStep]) == ""
+    assert t.stops == ["SomebodyRings"]
+    let answered = told_of(.Bell, sounds(["'status': {'rung': {'not': 'Often'}}, $sound, $RINGS", "'status': {'rung': 'Often'}, $sound"]))?
+    assert answered.word == "BREAKS"
+    assert breaks_at(answered, promise_at("P4", 4, 33)) == "SomebodyRings · SomebodyRings · SomebodyRings"
+}
+
+// ---------- A type that stops a line of the notes
+
+/// The light flashes once for each ring, and a note counts the flashes. In the end both counts are the same.
+/// With some wrong answers the light flashes too often, or it asks for the number after "Often". That is only so for a wrong answer.
+priv fn flashes() -> Draft {
+    let d = bell_then([("'rung': 'Never'", ""), ("'rung': {'not': 'Never'}", "")])
+    d.flows[1] = shows_for("AC1", ["P2"], ["'status': {'shown': 'Never', 'rung': {'not': 'Never'}}, 'next': {'shown': 'Once'}", "'status': {'shown': {'not': ['Never', {'as': 'rung'}]}}, 'next': {'shown': {'after': 'shown'}}"], 12)
+    d.notes.push(a_note(["LightShows"], "'response': {'Shows': {}}", "{'flashes': {'after': 'flashes'}}", 22))
+    d.promises[1] = in_the_end("P2", "{'flashes': {'not': {'as': 'rung'}}}", 31)
+    d
+}
+/// The same light, and after two rings it flashes a third time.
+priv fn flashes_too_often() -> Draft {
+    let d = flashes()
+    let third = bell_then([("'rung': {'not': 'Often'}", ""), ("'rung': 'Often', 'power': true", "'response': {'Shows': {'count': {'as': 'rung'}}}, 'next': {'power': false}"), ("'rung': 'Often', 'power': false", "")])
+    d.flows[2] = third.flows[2].clone()
+    d
+}
+test "a note that stays at its last value is a reason, with its line and what to do" {
+    // Three flashes for two rings. The note has no value after two, so both counts look the same.
+    let r = explored([(.Bell, flashes_too_often())])?
+    assert r.code == 1
+    assert not_only(r.told[0], [.StopsNote]) == ""
+    assert r.told[0].stops == [note_at(3, 22)]
+    // With the condition alone, a light that flashes again and again would be right. So this advice comes second.
+    assert between(line_with(r, STOPS_NOTE.0), NOTE_ADVICE.0, "").contains(NOTE_ADVICE.1)
+}
+test "a step of the product and a note that ask for the value after the last one only for a wrong answer are no reason" {
+    assert not_right(told_of(.Bell, flashes())?) == ""
+}
+test "a note that is at its last value at the start stays there at a case too, and that is a reason" {
+    // These notes start with "told" at its last value.
+    let d = kettle_with_cases()
+    d.notes = [a_note(["KettleBeeps"], "", "{'told': {'after': 'told'}}", 24)]
+    d.promises = [never("P1", "{'times': 'Often'}", 30)]
+    let t = told_of(.LateCased, d)?
+    assert t.word == "UNSURE"
+    assert t.whys.contains(.StopsNote)
+    assert t.stops == [note_at(1, 24)]
+}
+test "a line of the notes is a reason also if only one of its two notes stays, or if another line writes the same note there" {
+    let two_notes = flashes_too_often()
+    two_notes.notes[2] = a_note(["LightShows"], "'response': {'Shows': {}}", "{'flashes': {'after': 'flashes'}, 'wrong_blink': false}", 22)
+    // The same with the note that stays in the second place.
+    let other_order = flashes_too_often()
+    other_order.notes[2] = a_note(["LightShows"], "'response': {'Shows': {}}", "{'wrong_blink': false, 'flashes': {'after': 'flashes'}}", 22)
+    // The second line writes the last value again. It asks for no other one, so only the first line is named.
+    let two_lines = flashes_too_often()
+    two_lines.notes.push(a_note(["LightShows"], "'status': {'flashes': 'Often'}, 'response': {'Shows': {}}", "{'flashes': 'Often'}", 23))
+    for d in [two_notes, other_order, two_lines] {
+        let t = told_of(.Bell, d)?
+        assert not_only(t, [.StopsNote]) == ""
+        assert t.stops == [note_at(3, 22)]
+    }
+}
+test "a line of the notes that a type stops in each place where it fits has only one reason" {
+    // It fits only after two rings, and nothing comes after "Often".
+    let d = bell()
+    d.notes.push(a_note(["LightShows"], "'status': {'rung': 'Often'}", "{'flashes': {'after': 'rung'}}", 22))
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.StopsNote]) == ""
+    assert t.stops == [note_at(3, 22)] && t.unused_notes.is_empty()
+    // Now it fits only for a wrong number. A type that stops a note only there is no reason, but the line still changes no note.
+    d.notes[2] = a_note(["LightShows"], "'status': {'rung': 'Often'}, 'response': {'Shows': {'count': {'not': 'Often'}}}", "{'flashes': {'after': 'rung'}}", 22)
+    let only_wrong = told_of(.Bell, d)?
+    assert not_only(only_wrong, [.UnusedNote]) == ""
+    assert only_wrong.unused_notes == [note_at(3, 22)]
+}
+test "a line of the notes that asks for the value after the last one of a fact is a reason" {
+    let d = bell()
+    d.notes.push(a_note(["LightShows"], "'response': {'Shows': {}}", "{'flashes': {'after': 'rung'}}", 22))
+    let r = explored([(.Bell, d)])?
+    assert not_only(r.told[0], [.StopsNote]) == ""
+    assert r.told[0].stops == [note_at(3, 22)]
+    // The fact has its last value, and the note can have any. So the reason doesn't say that the note is at its last one.
+    assert !line_with(r, "a note stays").contains("at its last value")
+}
+test "each step and each line of the notes that a type stops is named" {
+    let steps = tries_again()
+    steps.others = []
+    steps.flows.push(DraftFlow { criterion: "AC1", entries: [an_entry(1, "SomebodyRings", RINGS, bell_md("AC1", 14))] })
+    let stopped = told_of(.Bell, steps)?.stops
+    assert stopped.len() == 2 && stopped.contains("LightShows") && stopped.contains("SomebodyRings")
+    let lines = flashes_too_often()
+    lines.notes.push(a_note(["LightShows"], "'response': {'Shows': {}}", "{'flashes': {'after': 'flashes'}}", 23))
+    let stay = told_of(.Bell, lines)?.stops
+    assert stay.len() == 2 && stay.contains(note_at(3, 22)) && stay.contains(note_at(4, 23))
+}
+test "a type that stops a step of the product and a note is a reason for each of the two" {
+    let d = tries_again()
+    d.notes.push(a_note(["LightShows"], "", "{'flashes': {'after': 'flashes'}}", 22))
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.StopsStep, .StopsNote]) == ""
+    assert t.stops.len() == 2 && t.stops.contains("LightShows") && t.stops.contains(note_at(3, 22))
+}

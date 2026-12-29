@@ -1,0 +1,215 @@
+/// Tests of src/shape.blood: the types that the walk takes, and those that it refuses.
+/// Most twins here are the kettle with one thing changed in its types.
+namespace darq_twin
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct NumberFact { pub level: Level = .Empty, pub hot: bool = false, pub shown: Level = .Empty, pub degrees: u64 = 20 }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Water { Fresh, Old { level: Level } }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct FieldsFact { pub level: Level = .Empty, pub hot: bool = false, pub shown: Level = .Empty, pub water: Water = .Fresh }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct NumberNote { pub was_hot: bool = false, pub how_often: u64 = 0 }
+
+@derive(Eq, Hash, std.Json, std.JsonSchema)
+pub enum TextPart { Nothing, Heats { level: Level = .Empty }, Shows { level: Level = .Empty, hot: bool = false, words: str = "" } }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum LoudSilence { Nothing { beeps: bool = false }, Heats { level: Level = .Empty }, Shows { level: Level = .Empty, hot: bool = false } }
+
+/// Why the kettle with these types is not refused because of this one thing.
+priv fn not_refused_types(types: Types, word: str) -> str needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } { not_refused_for(explored([(types, kettle())])?, [[word.clone()]]) }
+
+test "a fact that is a number is refused" { assert not_refused_types(.NumberFact, "degrees")? == "" }
+test "a fact that is an enum with fields is refused" { assert not_refused_types(.FieldsFact, "water")? == "" }
+test "a note that is a number is refused" { assert not_refused_types(.NumberNote, "how_often")? == "" }
+test "a part of a response that is a text is refused" { assert not_refused_types(.TextPart, "words")? == "" }
+test "a first form of the response with a part is refused" { assert not_refused_types(.LoudSilence, "Nothing")? == "" }
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct StructSays { pub level: Level = .Empty }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct NoFacts {}
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Shown { Empty, Half, Full }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct SameValues { pub level: Level = .Empty, pub hot: bool = false, pub shown: Shown = .Empty }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Backwards { Full, Half, Empty }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct OtherOrder { pub level: Level = .Empty, pub hot: bool = false, pub shown: Backwards = .Empty }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct SharedName { pub was_hot: bool = false, pub hot: bool = false }
+
+test "facts that are no struct are refused, and everything else is still checked" {
+    let d = kettle()
+    d.flows[0].entries[1] = an_entry(3, "KettleHets", "'status': {'hto': true}, 'staus': {}", kettle_md("AC1", 11))
+    d.flows[2].entries[0] = an_entry(1, "KettleShows", "'response': {'Shwos': {}}", kettle_md("AC2", 13))
+    assert not_refused_for(explored([(.EnumFacts, d)])?, [["struct"], ["staus"], ["KettleHets"], ["\"n\"", "kettle.md:11"], ["Shwos"]]) == ""
+}
+test "notes that are no struct are refused, and everything else is still checked" {
+    let d = kettle()
+    d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'status': {'hto': true}", kettle_md("AC1", 11))
+    assert not_refused_for(explored([(.EnumNotes, d)])?, [["notes", "struct"], ["hto", "kettle.md:11"]]) == ""
+}
+test "a response that is no enum is refused, and everything else is still checked" {
+    let d = kettle()
+    d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'status': {'hto': true}, 'response': 'Hets'", kettle_md("AC1", 11))
+    assert not_refused_for(explored([(.StructSays, d)])?, [["enum"], ["hto", "kettle.md:11"]]) == ""
+}
+/// A response where no form has a part.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum PlainSays { Nothing, Heats, Shows }
+test "a response where no form has a part is taken, and its first form is silence" {
+    let d = kettle()
+    d.flows[0].entries[0] = an_entry(1, "KettleHeats", "'status': {'level': {'not': 'Empty'}, 'hot': false}, 'response': 'Heats', 'next': {'hot': true}", kettle_md("AC1", 10))
+    d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'level': 'Empty'}, 'response': 'Nothing'", kettle_md("AC1", 12))
+    d.flows[2].entries[0] = an_entry(1, "KettleShows", "'status': {'shown': {'not': {'as': 'level'}}}, 'response': 'Shows', 'next': {'shown': {'as': 'level'}}", kettle_md("AC2", 13))
+    d.flows[3].entries[0] = an_entry(1, "KettleShows", "'status': {'shown': {'not': {'as': 'level'}}, 'hot': true}, 'response': 'Shows'", kettle_md("AC3", 15))
+    let t = told_of(.PlainSays, d)?
+    assert t.word == "UNSURE"
+    assert counts(t) == [15, 6]
+    // The first form with nothing else says that nothing happens. That disagrees with every other form.
+    d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'response': 'Nothing'", kettle_md("AC1", 12))
+    assert shows(told_of(.PlainSays, d)?, "AC1, flow 1, entry 1 (kettle.md:10)", "AC1, flow 2, entry 1 (kettle.md:12)", "nothing happens")
+}
+test "a fact and a note with the same name are refused" { assert not_refused_types(.SharedName, "hot")? == "" }
+test "a fact of one island and a note of another one can have the same name" {
+    let r = explored([(.Kettle, kettle()), (.LampHotNote, lamp())])?
+    assert [t.word.clone() for t in r.told] == ["UNSURE", "UNSURE"]
+}
+test "an island without a fact is walked" {
+    let d = kettle()
+    d.others = [an_entry(1, "SomebodyFills", "", kettle_md("Use", 3)), an_entry(2, "SomebodyPours", "", kettle_md("Use", 4))]
+    d.flows = [DraftFlow { criterion: "AC1", entries: [an_entry(1, "KettleHeats", "'response': {'Heats': {'level': 'Half'}}", kettle_md("AC1", 10)), an_entry(2, "KettleShows", "", kettle_md("AC1", 11))] }]
+    let r = explored([(.NoFacts, d)])?
+    assert r.told.len() == 1
+    assert r.told[0].word == "UNSURE"
+    assert counts(r.told[0]) == [1, 0]
+}
+
+// ---------- Types that change the shape of their JSON
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(tag: "kind")
+pub enum TagLevel { Empty, Half, Full }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct TagFact { pub level: Level = .Empty, pub hot: bool = false, pub shown: TagLevel = .Empty }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(tag: "kind")
+pub enum TagSays { Nothing, Heats { level: Level = .Empty }, Shows { level: Level = .Empty, hot: bool = false } }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+@std.Json(tag: "kind")
+pub enum TagSteps { SomebodyFills, SomebodyPours, KettleHeats, KettleShows }
+/// Its schema lists three names, and its own code writes a bool.
+@derive(Copy, Eq, Hash, std.JsonSchema)
+pub enum OwnLevel { Empty, Half, Full }
+impl std.Json for OwnLevel {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x == .Full, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { if std.Json.from_json<bool>(bytes, mut at)? { .Full } else { .Empty } }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { if std.Json.from_json_at<bool>(bytes, mut at, depth)? { .Full } else { .Empty } }
+    fn absent() -> Self fails { std.json.Bad } { if std.Json.absent<bool>()? { .Full } else { .Empty } }
+}
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct OwnJson { pub level: Level = .Empty, pub hot: bool = false, pub shown: OwnLevel = .Empty }
+/// In its JSON, `shown` has the name `display`, and it starts full.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct OwnStart { pub level: Level = .Empty, pub hot: bool = false, @std.Json(rename: "display") pub shown: Level = .Full }
+
+/// Why the right kettle with these types isn't refused with this one reason: a type changes the shape of its JSON.
+priv fn not_another_shape(types: Types, word: str) -> str needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } { not_refused_for(explored([(types, kettle())])?, [[word.clone(), "the shape of its JSON"]]) }
+
+test "a fact whose enum has a tag is refused, and the reason is the shape of its JSON" { assert not_another_shape(.TagFact, "\"shown\"")? == "" }
+test "a response with a tag is refused, and the reason is the shape of its JSON" { assert not_another_shape(.TagSays, "response")? == "" }
+test "steps with a tag are refused, and no name in the data gets the blame" { assert not_another_shape(.TagSteps, "steps")? == "" }
+test "a fact whose type has JSON code of its own is refused, and the reason is the shape of its JSON" { assert not_another_shape(.OwnJson, "\"shown\"")? == "" }
+test "a fact with another name in its JSON is taken, and it starts with its own first value" {
+    let d = kettle()
+    // Somebody has to say what happens while the level isn't the one that the kettle showed last. At the start that is so.
+    d.flows = [d.flows[0].clone(), d.flows[1].clone(), DraftFlow { criterion: "AC2", entries: [an_entry(1, "KettleShows", "'status': {'display': {'as': 'level'}}", kettle_md("AC2", 14))] }]
+    let r = explored([(.OwnStart, d)])?
+    assert r.told.len() == 1
+    assert r.told[0].holes == [a_hole("KettleShows", [], 3)]
+    assert counts(r.told[0])[0] == 5
+}
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Mood { Fine, Bad }
+/// The notes of the bell, and one of them starts with the value that P3 forbids.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct MoodLog { pub wrong_number: bool = false, pub wrong_blink: Mood = .Bad, pub flashes: Times = .Never }
+/// Its schema lists the same two names, and its own code writes a bool.
+@derive(Copy, Eq, Hash, std.JsonSchema)
+pub enum OwnMood { Fine, Bad }
+impl std.Json for OwnMood {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x == .Bad, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { if std.Json.from_json<bool>(bytes, mut at)? { .Bad } else { .Fine } }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { if std.Json.from_json_at<bool>(bytes, mut at, depth)? { .Bad } else { .Fine } }
+    fn absent() -> Self fails { std.json.Bad } { if std.Json.absent<bool>()? { .Bad } else { .Fine } }
+}
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct OwnMoodLog { pub wrong_number: bool = false, pub wrong_blink: OwnMood = .Bad, pub flashes: Times = .Never }
+
+test "a note whose type has JSON code of its own and that starts with a value that its schema doesn't list is refused" {
+    let d = bell()
+    d.notes[1] = a_note(["LightBlinks"], "'response': {'Blinks': {'times': {'not': 'Once'}}}", "{'wrong_blink': 'Bad'}", 21)
+    d.promises[2] = never("P3", "{'wrong_blink': 'Bad'}", 32)
+    // With an ordinary type, P3 is broken at the start.
+    let plain = told_of(.MoodNote, d)?
+    assert plain.word == "BREAKS"
+    assert breaks_at(plain, promise_at("P3", 3, 32)) == "the start"
+    // Here nobody knows that. A tool that takes the first value of the type says that the bell is right.
+    assert not_refused_for(explored([(.OwnMoodNote, d)])?, [["the note \"wrong_blink\" starts with a value that its type doesn't list", "the shape of its JSON"]]) == ""
+}
+
+/// Names that JSON has to escape, for a fact, a step and a form.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct QuotedFacts { pub level: Level = .Empty, pub hot: bool = false, @std.Json(rename: "the \"shown\" level") pub shown: Level = .Empty }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum QuotedSteps { SomebodyFills, SomebodyPours, KettleHeats, @std.Json(rename: "the kettle \"shows\"") KettleShows }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum QuotedSays { Nothing, Heats { level: Level = .Empty }, @std.Json(rename: "it \"shows\"") Shows { level: Level = .Empty, hot: bool = false } }
+
+test "a name with quotes is the same name in the types and in the data" {
+    let file = file_of(kettle()).replace("\"shown\"", r#""the \"shown\" level""#).replace("\"KettleShows\"", r#""the kettle \"shows\"""#).replace("\"Shows\"", r#""it \"shows\"""#)
+    let r = ran([Sample { types: .Quoted, file: "/kettle.json" }], [("/kettle.json", file)], ["explore"], .None)?
+    assert r.told.len() == 1
+    assert r.told[0].word == "UNSURE"
+    assert counts(r.told[0]) == [15, 6]
+}
+
+/// Three other ways to write the facts of the kettle. Blood gives them the same JSON and the same schema, so nobody can tell them apart. That is a limit of the tool, and this test says so.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct UnitFact { pub level: Level = .Empty, pub hot: bool = false, pub shown: Level = .Empty, pub nothing: () = () }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(transparent)
+pub struct OneLevel { pub inner: Level = .Empty }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct OneLevelFact { pub level: Level = .Empty, pub hot: bool = false, pub shown: OneLevel = OneLevel {} }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct InnerFacts { pub hot: bool = false, pub shown: Level = .Empty }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct FlatFacts { pub level: Level = .Empty, @std.Json(flatten) pub inner: InnerFacts }
+
+test "a type is read as Blood's schema shows it, and the walk is the same" {
+    let right = explored([(.Kettle, kettle_with_a_hole())])?
+    for types in [Types.UnitFact, Types.OneLevelFact, Types.FlatFacts] { assert explored([(types, kettle_with_a_hole())])?.out == right.out }
+}
+
+/// The schema has the four names, and its own code writes a number.
+@derive(Copy, Eq, std.Variants, std.JsonSchema)
+pub enum OwnSteps { SomebodyFills, SomebodyPours, KettleHeats, KettleShows }
+impl std.Json for OwnSteps {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(std.Variants.values<OwnSteps>().find_index({ s => s == x }) ?? 0, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { let _ = std.Json.from_json<u64>(bytes, mut at)?; .SomebodyFills }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { let _ = std.Json.from_json_at<u64>(bytes, mut at, depth)?; .SomebodyFills }
+    fn absent() -> Self fails { std.json.Bad } { let _ = std.Json.absent<u64>()?; .SomebodyFills }
+}
+test "the names of the steps are those of their schema" {
+    let r = explored([(.OwnSteps, kettle_with_a_hole())])?
+    assert r.err == ""
+    assert [t.word.clone() for t in r.told] == ["HOLE"]
+    assert r.told[0].holes == [the_hole()]
+}

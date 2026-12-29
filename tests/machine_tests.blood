@@ -1,0 +1,183 @@
+/// Tests of src/machine.blood: what one step does in one situation, when all entries that fit are put together.
+/// Every entry here is about "kettle shows", and entry `i` belongs to criterion `ACi`, line `i`.
+namespace darq_twin
+
+/// What "kettle shows" does here, if these are its only entries. Each one is the status, the response and the next status of an entry.
+priv fn seen(entries: Vec<str>, now: Kettle) -> str {
+    let d = kettle()
+    d.steps[3] = a_step("KettleShows", "Product", ["Heats", "Shows"], kettle_md("Use", 6))
+    d.flows = []
+    for i in 0..entries.len() { d.flows.push(DraftFlow { criterion: "AC${i + 1}", entries: [an_entry(1, "KettleShows", entries[i], kettle_md("AC${i + 1}", i + 1))] }) }
+    match seam_place(file_of(d), now, "KettleShows") {
+        .NotBuilt => "not built",
+        .Hole => HOLE,
+        .Cut => NOT_POSSIBLE,
+        // Which of the two comes first says nothing.
+        .Disagree { one, other } => if one.starts_with("AC1,") { "$one disagrees with $other" } else { "$other disagrees with $one" },
+        .Goes { response, next } => "$response, then $next",
+    }
+}
+priv const HOLE: str = "no entry fits"
+priv const NOT_POSSIBLE: str = "not possible"
+priv const DISAGREE: str = "AC1, flow 1, entry 1 (kettle.md:1) disagrees with AC2, flow 1, entry 1 (kettle.md:2)"
+priv fn goes(response: KettleSays, next: Kettle) -> str { "${std.json.encode(response)}, then ${std.json.encode(next)}" }
+/// Every value of every fact, also what no way reaches.
+priv fn all_kettles() -> Vec<Kettle> {
+    let all: Vec<Kettle> = []
+    let levels: Vec<Level> = [.Empty, .Half, .Full]
+    for level in levels { for shown in levels { for hot in [false, true] { all.push(Kettle { level, hot, shown }) } } }
+    all
+}
+/// The first situation where an entry with this status is wrong about "does it fit?". Empty: it fits exactly where it should.
+priv fn misjudged(status: str, fits: fn(Kettle) -> bool) -> str {
+    for k in all_kettles() {
+        let here = seen([status.clone()], k)
+        if here != (if fits(k) { goes(.Nothing, k) } else { HOLE }) { return "$status in ${std.json.encode(k)}: $here" }
+    }
+    ""
+}
+
+priv const EMPTY: Kettle = Kettle { level: .Empty, hot: false, shown: .Empty }
+priv const HALF: Kettle = Kettle { level: .Half, hot: false, shown: .Empty }
+priv const FULL: Kettle = Kettle { level: .Full, hot: false, shown: .Half }
+
+// ---------- Which situations a status fits
+
+test "a condition is a value, one of a list, another fact, or a list with another fact" {
+    assert misjudged("'status': {'level': 'Half'}", { k => k.level == .Half }) == ""
+    assert misjudged("'status': {'hot': true}", { k => k.hot }) == ""
+    assert misjudged("'status': {'level': ['Empty', 'Full']}", { k => k.level != .Half }) == ""
+    assert misjudged("'status': {'shown': {'as': 'level'}}", { k => k.shown == k.level }) == ""
+    assert misjudged("'status': {'shown': ['Full', {'as': 'level'}]}", { k => k.shown == .Full || k.shown == k.level }) == ""
+}
+test "\"not\" turns each condition around" {
+    assert misjudged("'status': {'level': {'not': 'Half'}}", { k => k.level != .Half }) == ""
+    assert misjudged("'status': {'level': {'not': ['Empty', 'Full']}}", { k => k.level == .Half }) == ""
+    assert misjudged("'status': {'shown': {'not': {'as': 'level'}}}", { k => k.shown != k.level }) == ""
+    assert misjudged("'status': {'shown': {'not': ['Full', {'as': 'level'}]}}", { k => k.shown != .Full && k.shown != k.level }) == ""
+}
+test "all conditions of a status have to fit" {
+    assert misjudged("'status': {'level': 'Half', 'hot': true}", { k => k.level == .Half && k.hot }) == ""
+    assert misjudged("'status': {'level': {'not': 'Empty'}, 'shown': {'not': {'as': 'level'}}}", { k => k.level != .Empty && k.shown != k.level }) == ""
+}
+test "an entry without a status fits every situation" {
+    assert misjudged("", { _ => true }) == ""
+    assert misjudged("'status': {}", { _ => true }) == ""
+}
+
+// ---------- How entries join
+
+test "a new value is a value, the value of a fact, or the value after a fact" {
+    assert seen(["'next': {'shown': 'Full'}"], HALF) == goes(.Nothing, Kettle { shown: .Full, ..HALF })
+    assert seen(["'next': {'shown': {'as': 'level'}}"], HALF) == goes(.Nothing, Kettle { shown: .Half, ..HALF })
+    assert seen(["'next': {'shown': {'after': 'level'}}"], HALF) == goes(.Nothing, Kettle { shown: .Full, ..HALF })
+    assert seen(["'next': {'level': {'after': 'level'}}"], EMPTY) == goes(.Nothing, HALF)
+}
+test "two entries give two parts of one response, and one of them changes a fact" {
+    let first = "'response': {'Shows': {'level': {'as': 'level'}}}"
+    let second = "'response': {'Shows': {'hot': true}}, 'next': {'shown': 'Full'}"
+    assert seen([first.clone(), second.clone()], HALF) == goes(.Shows { level: .Half, hot: true }, Kettle { shown: .Full, ..HALF })
+    assert seen([second, first], HALF) == goes(.Shows { level: .Half, hot: true }, Kettle { shown: .Full, ..HALF })
+}
+test "every new value is read before the step" {
+    let changed = goes(.Nothing, Kettle { level: .Half, hot: false, shown: .Empty })
+    assert seen(["'next': {'level': {'as': 'shown'}}", "'next': {'shown': 'Empty'}"], FULL) == changed
+    assert seen(["'next': {'shown': 'Empty'}", "'next': {'level': {'as': 'shown'}}"], FULL) == changed
+    // Two facts change places.
+    assert seen(["'next': {'level': {'as': 'shown'}, 'shown': {'as': 'level'}}"], FULL) == goes(.Nothing, Kettle { level: .Half, hot: false, shown: .Full })
+}
+test "two entries that give the same value don't disagree" {
+    let same = "'response': {'Shows': {'level': 'Half'}}, 'next': {'shown': 'Half'}"
+    let read = "'response': {'Shows': {'level': {'as': 'level'}}}, 'next': {'shown': {'as': 'level'}}"
+    assert seen([same, read], HALF) == goes(.Shows { level: .Half, hot: false }, Kettle { shown: .Half, ..HALF })
+}
+test "what no entry says is silence, the first value of the part, and the fact as it was" {
+    let hot = Kettle { hot: true, ..FULL }
+    assert seen(["'next': {'level': 'Half'}"], hot) == goes(.Nothing, Kettle { level: .Half, ..hot })
+    assert seen(["'response': {'Shows': {}}"], hot) == goes(.Shows { level: .Empty, hot: false }, hot)
+    assert seen(["'response': {'Shows': {'hot': true}}"], hot) == goes(.Shows { level: .Empty, hot: true }, hot)
+}
+
+// ---------- Entries that disagree
+
+test "two values for one part of the response disagree" { assert seen(["'response': {'Shows': {'level': 'Half'}}", "'response': {'Shows': {'level': 'Full'}}"], HALF) == DISAGREE }
+test "two values for one fact disagree" { assert seen(["'next': {'shown': 'Half'}", "'next': {'shown': 'Full'}"], HALF) == DISAGREE }
+test "two forms disagree" { assert seen(["'response': {'Heats': {'level': 'Half'}}", "'response': {'Shows': {'level': 'Half'}}"], HALF) == DISAGREE }
+
+/// Every way to write "nothing happens".
+priv const QUIET: Vec<str> = ["", "'status': {}", "'next': {}", "'response': 'Nothing'", "'response': 'Nothing', 'next': {}"]
+test "\"nothing happens\" disagrees with an entry that gives a response" {
+    for quiet in QUIET {
+        let gives = "'response': {'Shows': {'level': 'Half'}}"
+        assert seen([quiet.clone(), gives.clone()], HALF) == DISAGREE
+        assert seen([gives, quiet.clone()], HALF) == DISAGREE
+    }
+}
+test "\"nothing happens\" disagrees with an entry that only gives a next status" {
+    for quiet in QUIET {
+        let gives = "'next': {'shown': 'Half'}"
+        assert seen([quiet.clone(), gives.clone()], HALF) == DISAGREE
+        assert seen([gives, quiet.clone()], HALF) == DISAGREE
+    }
+}
+test "\"nothing happens\" alone is an answer and no hole, also if two entries say it" {
+    for quiet in QUIET {
+        assert seen([quiet.clone()], HALF) == goes(.Nothing, HALF)
+        assert seen([quiet.clone(), ""], HALF) == goes(.Nothing, HALF)
+    }
+    assert seen(["'status': {'level': 'Half'}"], EMPTY) == HOLE
+}
+
+// ---------- The last value of a type
+
+test "a step that asks for the value after the last one isn't possible there" {
+    let after = "'next': {'level': {'after': 'level'}}"
+    assert seen([after.clone()], FULL) == NOT_POSSIBLE
+    assert seen([after], HALF) == goes(.Nothing, Kettle { level: .Full, ..HALF })
+}
+test "the value after the last one, next to \"nothing happens\", disagrees" { assert seen(["'next': {'level': {'after': 'level'}}", ""], FULL) == DISAGREE }
+test "the value after the last one, next to another value for the same fact, disagrees" {
+    let after = "'next': {'level': {'after': 'level'}}"
+    let empty = "'next': {'level': 'Empty'}"
+    assert seen([after.clone(), empty.clone()], FULL) == DISAGREE
+    assert seen([empty.clone(), after.clone()], FULL) == DISAGREE
+    // One value earlier both are possible, and they disagree too.
+    assert seen([after, empty], HALF) == DISAGREE
+}
+test "the value after the last one, next to a value for another fact, or next to the same entry again, isn't possible" {
+    let after = "'next': {'level': {'after': 'level'}}"
+    for other in ["'next': {'shown': 'Half'}", "'next': {'level': {'after': 'level'}}"] {
+        assert seen([after.clone(), other.clone()], FULL) == NOT_POSSIBLE
+        assert seen([other.clone(), after.clone()], FULL) == NOT_POSSIBLE
+    }
+}
+
+test "entries that disagree about one fact are shown, also where a type cuts another one" {
+    let after = "'next': {'level': {'after': 'level'}}"
+    let half = "'next': {'shown': 'Half'}"
+    let full = "'next': {'shown': 'Full'}"
+    let orders: Vec<Vec<str>> = [[half.clone(), full.clone(), after.clone()], [after, full, half]]
+    for entries in orders { assert seen(entries, FULL).contains(" disagrees with ") }
+}
+test "an entry that names silence, and changes a fact, disagrees with another form" {
+    let silent = "'response': 'Nothing', 'next': {'shown': 'Half'}"
+    let shows = "'response': {'Shows': {'level': 'Half'}}"
+    assert seen([silent.clone(), shows.clone()], HALF) == DISAGREE
+    assert seen([shows, silent], HALF) == DISAGREE
+}
+test "a part of a response can ask for the value after a fact, and behind the last one the step isn't possible" {
+    let after = "'response': {'Shows': {'level': {'after': 'level'}}}"
+    assert seen([after.clone()], HALF) == goes(.Shows { level: .Full, hot: false }, HALF)
+    assert seen([after], FULL) == NOT_POSSIBLE
+}
+test "a part of a response is read before the step" {
+    let changes = "'next': {'level': 'Full'}"
+    let says = "'response': {'Shows': {'level': {'as': 'level'}}}"
+    let right = goes(.Shows { level: .Half, hot: false }, Kettle { level: .Full, ..HALF })
+    assert seen([changes.clone(), says.clone()], HALF) == right
+    assert seen([says, changes], HALF) == right
+}
+test "the first and the last of three entries can disagree" {
+    let between_them = "'next': {'level': 'Full'}"
+    assert seen(["'next': {'shown': 'Half'}", between_them, "'next': {'shown': 'Full'}"], HALF) == "AC1, flow 1, entry 1 (kettle.md:1) disagrees with AC3, flow 1, entry 1 (kettle.md:3)"
+}

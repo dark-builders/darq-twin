@@ -1,0 +1,22 @@
+/// An example: a library that reminds a member about a late book. Everything that HOLDS needs is true here.
+/// The plan is `book.md`. Here are its types, and `book.json` has what each sentence says.
+/// P1: in the end, a late book has got its reminder. P2: a reminder always goes to the member.
+/// Run it in this folder: `blood run library_book.main -- explore`
+namespace library_book
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Book { Shelf, Out, Late }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Library { pub book: Book = .Shelf, pub reminded: bool = false }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct LibraryNotes { pub lost_reminder: bool = false }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum LibraryStep { MemberBorrows, DayPasses, MemberReturns, LibraryReminds }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum LibrarySays { Nothing, Reminder { to_member: bool = false } }
+
+pub fn islands() -> Vec<darq_twin.Island> { [darq_twin.island<Library, LibraryNotes, LibraryStep, LibrarySays>(Library {}, LibraryNotes {}, "book.json")] }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } { darq_twin.run(islands(), std.os.args()) }

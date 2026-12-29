@@ -1,0 +1,142 @@
+/// The commands, and their exit codes.
+namespace darq_twin
+
+priv const USAGE: str = """
+Commands:
+  explore           try every possible order of the steps, and each single case alone,
+                    and say which promises break and what the plan leaves open
+  explore --long    show also each wrong answer that people would hear and no promise forbids
+  schema            show how to write a data file, and the types of each island
+"""
+/// The most situations of one walk.
+priv const LIMIT: u64 = 200_000
+
+/// Why nothing was checked.
+pub enum Refused {
+    NoCommand,
+    NoSuchCommand { word: str },
+    NoIsland,
+    /// The islands that don't fit. The other ones aren't walked either.
+    Unfit { islands: Vec<Unfit> },
+}
+
+/// Runs one command for the islands of a twin, and gives back its exit code.
+/// 0: every island holds, or here is the schema. 1: something is wrong, or nobody knows. 2: nothing was checked.
+pub fn run(islands: Vec<Island>, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } { run_within(islands, args, LIMIT) }
+
+/// The same with another limit. Each walk has the whole limit for itself.
+priv fn run_within(islands: Vec<Island>, args: Vec<str>, limit: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    // Without an answer it stays 2.
+    let code: u8 = 2
+    // Every reason why nothing was checked ends here, with its line and its exit code. A new `Refused` doesn't compile until it has both.
+    // `NoProof` ends in `walked`, as the UNSURE of its island.
+    try {
+        // The whole answer is there before the first line is written, so nobody reads half a result.
+        let answers: Vec<Answer> = match command_of(args)? { .Explore { long } => walked(islands, limit, long)?, .Schema => [schema_answer(shapes(islands)?)] }
+        code = highest(answers)
+        say(answers)?
+        code
+    } catch {
+        // Only `say` writes, so the answer was there. Its reader closed the output before the end, such as `| head`.
+        std.sys.IoError { kind: .BrokenPipe, .. } => code,
+        Refused.NoCommand => refuse(["say what to do", USAGE]),
+        Refused.NoSuchCommand { word } => refuse(["there is no command \"$word\"", USAGE]),
+        Refused.NoIsland => refuse(["this twin has no island, so there is nothing to check"]),
+        Refused.Unfit { islands: unfit } => refuse(misfits_of(unfit)),
+        std.sys.IoError { kind, .. } => refuse(["can't write the result: ${kind.message()}"]),
+    }
+}
+
+@derive(Copy, Eq)
+priv enum Command { Explore { long: bool }, Schema }
+/// No command takes another word than these.
+priv fn command_of(args: Vec<str>) -> Command fails { Refused } {
+    if args.is_empty() { fail .NoCommand }
+    let word = std.text.join(args, " ")
+    match word { "explore" => .Explore { long: false }, "explore --long" => .Explore { long: true }, "schema" => .Schema, _ => fail .NoSuchCommand { word } }
+}
+
+/// What `explore` says about each island. `long`: with the long list.
+priv fn walked(islands: Vec<Island>, limit: u64, long: bool) -> Vec<Answer> needs { std.sys.Fs } fails { Refused } {
+    // No proof ends only its island, and the next one is still walked.
+    [match try m.explore(m, limit) { .Ok(verdict) => verdict.shown(m, long), .Err(no_proof) => no_proof.shown(m, long) } for m in machines(islands)?]
+}
+
+/// The types of each island, with the name of its data file. This has no `std.sys.Fs`, so `schema` can't read a data file.
+priv fn shapes(islands: Vec<Island>) -> Vec<(str, Shape)> fails { Refused } {
+    if islands.is_empty() { fail .NoIsland }
+    let ready: Vec<(str, Shape)> = []
+    let unfit: Vec<Unfit> = []
+    for i in islands {
+        let types: Vec<str> = []
+        ready.push((i.file.clone(), Shape.of(i, mut types)))
+        // Nobody looked at the data, so there is no misfit in it.
+        if !types.is_empty() { unfit.push(Unfit { file: i.file.clone(), types, data: .Places([]) }) }
+    }
+    if !unfit.is_empty() { fail .Unfit { islands: unfit } }
+    ready
+}
+
+/// Reads and checks every island, before the first walk.
+priv fn machines(islands: Vec<Island>) -> Vec<Machine> needs { std.sys.Fs } fails { Refused } {
+    if islands.is_empty() { fail .NoIsland }
+    let ready: Vec<Machine> = []
+    let unfit: Vec<Unfit> = []
+    let names: Vec<(str, str)> = []
+    for i in islands {
+        let text: Result<str, Unread> = try text_in(i.file)
+        // An island is ready, or a reason to refuse the twin. It is never left out.
+        match try Machine.read(i, text, mut names) { .Ok(m) => ready.push(m.clone()), .Err(u) => unfit.push(u.clone()) }
+    }
+    if !unfit.is_empty() { fail .Unfit { islands: unfit } }
+    ready
+}
+
+/// The text of a data file, or why nobody can read it.
+priv fn text_in(file: str) -> str needs { std.sys.Fs } fails { Unread } {
+    std.sys.Fs.read_text(file) catch {
+        std.sys.IoError { kind, .. } => fail Unread { why: kind.message() },
+        std.Malformed { .. } => fail Unread { why: "it is no UTF-8 text" },
+    }
+}
+
+/// Everything that doesn't fit, in one list: first the types of an island, and then its data file.
+priv fn misfits_of(unfit: Vec<Unfit>) -> Vec<str> {
+    let lines: Vec<str> = []
+    for u in unfit {
+        if !u.types.is_empty() { lines.push("the types of the island that reads ${u.file} are wrong:") }
+        for w in u.types { lines.push("  ${one_line(w)}") }
+        match u.data {
+            .Unread(why) => lines.push("can't read ${u.file}: $why"),
+            .Places(places) => {
+                if !places.is_empty() { lines.push("${u.file} doesn't fit:") }
+                for w in places { lines.push("  ${one_line(w)}") }
+            },
+        }
+    }
+    lines.push("Nothing was checked.")
+    lines
+}
+
+/// The highest exit code of all islands. Without an island nothing was checked.
+priv fn highest(answers: Vec<Answer>) -> u8 {
+    let code: u8 = if answers.is_empty() { 2 } else { 0 }
+    for a in answers { code = std.num.max(code, a.code) }
+    code
+}
+
+/// Says why nothing was checked.
+priv fn refuse(lines: Vec<str>) -> u8 needs { std.sys.Stdio } {
+    try {
+        std.sys.Stdio.write_err_bytes_no_sigpipe(std.bytes.of_str("${std.text.join(lines, "\n")}\n").view_of())?
+        2
+    } catch {
+        // Nobody can read the lines, and the exit code still says it.
+        std.sys.IoError { .. } => 2,
+    }
+}
+/// Writes the whole result at once. A reader who is gone is a failure here, and not the signal that ends a program.
+priv fn say(answers: Vec<Answer>) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let blocks: Vec<str> = [painted(a.text, std.sys.Stdio.is_tty(1)) for a in answers]
+    std.sys.Stdio.write_out_no_sigpipe(std.bytes.of_str("${std.text.join(blocks, "\n")}\n").view_of())?
+}

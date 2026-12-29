@@ -1,0 +1,220 @@
+/// The format of a data file, and the check that a file has it.
+/// `std.JsonSchema` reads the keys from these types, so a new key is a new field.
+/// The comments of the types and their fields are texts for people: `schema` prints them behind the keys.
+namespace darq_twin
+
+/// The sentence that says so: its document, its number and its line.
+@derive(Eq, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Source { pub doc: str, pub number: str, pub line: u64 }
+
+/// Who does it. The product can't stop what others do.
+@derive(Copy, Eq, std.Json, std.JsonSchema)
+pub enum By { Product, Others }
+
+/// One line for each step of the types.
+@derive(Eq, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct StepLine {
+    pub name: str
+    pub by: By
+    /// Every form that it can answer with, but silence. An entry or a case with another form doesn't fit.
+    pub answers: Vec<str> = []
+    pub source: Source
+}
+
+/// What a step does in the situations that fit its status. An entry without a next status, and without a response or with the first form, says: nothing happens.
+@derive(Eq, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Entry {
+    /// The place in its list, from 1 on.
+    pub n: u64
+    pub step: str
+    /// The facts that have to fit. Without it, every situation fits.
+    pub status: Option<std.json.Value> = .None
+    /// The form, and the parts that this entry speaks about. If no entry that fits has one, the step is silent. In "others" it has no place.
+    pub response: Option<std.json.Value> = .None
+    /// The facts that change. A fact that no entry that fits changes stays as it is.
+    pub next: Option<std.json.Value> = .None
+    pub source: Source
+}
+
+/// What one criterion says about the steps, in any order. A criterion can have several flows.
+@derive(Eq, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Flow {
+    /// Its number.
+    pub criterion: str
+    /// The names of the promises that it serves.
+    pub promises: Vec<str> = []
+    pub entries: Vec<Entry>
+}
+
+/// What the promises have to remember. A line writes its notes each time a step happens that fits.
+@derive(Eq, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct NoteLine {
+    /// The steps that it watches. Without it, every step.
+    pub steps: Vec<str> = []
+    /// The facts and the notes that have to fit, as they are before the step. Without it, every situation fits.
+    pub status: Option<std.json.Value> = .None
+    /// The form and the parts that have to fit. Without it, every response fits.
+    pub response: Option<std.json.Value> = .None
+    /// The notes that it writes.
+    pub next: std.json.Value
+    pub source: Source
+}
+
+/// Where it counts: in every situation and after each single case, or only in an end. There the product has no work left: each of its steps can happen, and none of them changes a fact. The step of a case doesn't count.
+@derive(Copy, Eq, std.Json, std.JsonSchema)
+pub enum When { Always, InTheEnd }
+
+/// What the promises forbid. A promise can have several lines.
+@derive(Eq, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct PromiseLine {
+    /// Its name.
+    pub promise: str
+    pub when: When
+    /// What the facts and the notes are never like, all of it at the same time.
+    pub never: std.json.Value
+    pub source: Source
+}
+
+/// Single cases: steps of the product where no order matters. Each one is tried alone, at the start.
+@derive(Eq, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Case {
+    /// Its number.
+    pub criterion: str
+    /// The names of the promises that it serves.
+    pub promises: Vec<str> = []
+    /// A step that stands in no flow.
+    pub step: str
+    /// The whole answer: the form and its parts.
+    pub response: std.json.Value
+    pub source: Source
+}
+
+/// The data file of one island.
+@derive(Eq, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Data {
+    /// Its name in the result.
+    pub island: str
+    pub steps: Vec<StepLine>
+    /// What the steps of others do by themselves. No criterion owns these entries, and none of them has a response.
+    pub others: Vec<Entry> = []
+    pub flows: Vec<Flow>
+    pub notes: Vec<NoteLine> = []
+    pub promises: Vec<PromiseLine> = []
+    pub cases: Vec<Case> = []
+}
+
+/// One object of the file, and the name that a misfit in it gets.
+pub struct Part { priv at: str, priv v: std.json.Value }
+
+/// The value of this key, or the first one if the key stands there twice.
+pub fn Part.value(p: Part, key: str) -> Option<std.json.Value> { p.v.get_first_view(key).map({ move v => v.to_owned() }) }
+pub fn Part.text(p: Part, key: str) -> Option<str> { p.value(key).and_then({ move v => v.as_str() }) }
+/// What a person meant with this key. If it isn't there, each text behind a key that the format doesn't have, because one of these can be this key with a mistake in its name.
+/// `schema` is the one of this object. Use it only to find more mistakes: `format_misfits` refuses such a file.
+pub fn Part.meant(p: Part, key: str, schema: std.json.Value) -> Vec<str> {
+    if p.value(key).is_some() { return if p.text(key) is .Some(text) { [text.clone()] } else { [] } }
+    let known = schema.get("properties") ?? .Null
+    [text.clone() for (name, v) in pairs(p.v) if known.get_view(name).is_none() && v.as_str() is .Some(text)]
+}
+/// The text is there, and it says nothing.
+pub fn Part.is_blank(p: Part, key: str) -> bool { p.text(key).map_or(false, { move text => text.trim().is_empty() }) }
+
+/// The parts of the list with this key, each with its name: a step by itself, a flow by its criterion and its number, and everything else by its place and its source.
+pub fn Part.list(p: Part, key: str) -> Vec<Part> {
+    let found: Vec<Part> = []
+    let criteria: Vec<str> = []
+    for v in items_of(p.value(key) ?? .Null) {
+        let part = Part { at: "", v: v.clone() }
+        let place = found.len() + 1
+        part.at = match key {
+            "steps" => "the step ${part.text("name") ?? "in line $place of steps"}",
+            "flows" => {
+                let criterion = if part.is_blank("criterion") { "a flow without a criterion" } else { part.text("criterion") ?? "a flow without a criterion" }
+                criteria.push(criterion.clone())
+                "$criterion, flow ${criteria.filter({ c => c == criterion }).len()}"
+            },
+            "others" => "others, entry $place${part.where_from()}",
+            "notes" | "cases" => "$key, line $place${part.where_from()}",
+            "promises" => "promises, line $place${part.text("promise").map_or("", { move name => ", $name" })}${part.where_from()}",
+            _ => "${p.at}, entry $place${part.where_from()}",
+        }
+        found.push(part)
+    }
+    found
+}
+/// The document and the line, as in ` (locker.md:13)`. Empty: the source doesn't have both.
+pub fn Part.where_from(p: Part) -> str {
+    let source = Part { at: "", v: p.value("source") ?? .Null }
+    match (source.text("doc"), source.value("line")) {
+        (.Some(doc), .Some(line)) if doc != "" => " ($doc:${line.encode()})",
+        _ => "",
+    }
+}
+
+/// Every place of the file with a key too much, too little or twice, with a value of the wrong kind, or with a name or a source that says nothing.
+priv fn format_misfits(file: Part) -> Vec<str> {
+    let wrong: Vec<str> = []
+    check_keys(file, std.JsonSchema.json_schema<Data>(), mut wrong)
+    wrong
+}
+
+/// Checks one object of the format, and everything in it. `schema` is what `std.JsonSchema` says about its type.
+priv fn check_keys(p: Part, schema: std.json.Value, mut wrong: Vec<str>) {
+    if !p.v.is_object() { wrong.push("${p.at}: it can't be ${p.v.encode()}"); return }
+    let known = schema.get("properties") ?? .Null
+    let seen: Vec<str> = []
+    for (key, v) in pairs(p.v) {
+        // Nobody knows which one of the two counts, so the file is refused, also if both say the same.
+        if seen.contains(key) { wrong.push("${p.at}: the key \"$key\" stands twice"); continue }
+        seen.push(key.clone())
+        let .Some(field) = known.get_view(key) else { wrong.push("${p.at}: the format has no key \"$key\""); continue }
+        if !is_kind(v, field) { wrong.push("${p.at}: \"$key\" can't be ${v.encode()}"); continue }
+        // A list brings the schema of its own lines. So a new list of the format is checked as soon as its type is there.
+        let line = field.get("items") ?? .Null
+        if kind(line) == "object" { for part in p.list(key) { check_keys(part, line, mut wrong) }; continue }
+        match key {
+            "island" | "criterion" => { if p.is_blank(key) { wrong.push("${p.at}: \"$key\" is empty") } },
+            "source" => check_source(Part { at: "${p.at}, source", v: v.clone() }, field, mut wrong),
+            // Only the types of the island know the names in these four.
+            "status" | "next" | "never" => check_names(p.at, key, v, mut wrong),
+            "response" => { for (form, parts) in pairs(v) { check_names(p.at, form, parts, mut wrong) } },
+            _ => {},
+        }
+    }
+    for key in items_of(schema.get("required") ?? .Null) { if !seen.contains(key.as_str() ?? "") { wrong.push("${p.at}: the key ${key.encode()} is missing") } }
+}
+priv fn check_source(source: Part, schema: std.json.Value, mut wrong: Vec<str>) {
+    check_keys(source, schema, mut wrong)
+    let no_line = source.value("line").and_then({ move line => line.as_u64() }) == .Some(0)
+    if source.is_blank("doc") || source.is_blank("number") || no_line { wrong.push("${source.at}: it needs a document, a number and a line") }
+}
+/// A name that stands twice in one status, one next status, one `never` or the parts of one form.
+priv fn check_names(at: str, what: str, v: std.json.Value, mut wrong: Vec<str>) {
+    let seen: Vec<str> = []
+    for (name, _) in pairs(v) {
+        if seen.contains(name) { wrong.push("$at: \"$name\" stands twice in \"$what\"") }
+        seen.push(name.clone())
+    }
+}
+
+/// Has this value the kind that the schema asks for?
+priv fn is_kind(v: std.json.Value, schema: std.json.Value) -> bool {
+    match kind(schema) {
+        "object" => v.is_object(),
+        // The objects of a list are checked one by one, each with its own name.
+        "array" => v.is_array() && (kind(schema.get("items") ?? .Null) == "object" || items_of(v).all({ x => is_kind(x, schema.get("items") ?? .Null) })),
+        "string" => v.is_str() && schema.get_view("enum").map_or(true, { move all => items_of(all).contains(v) }),
+        "integer" => v.as_u64().is_some(),
+        // The schema of a status, a response or a next status is empty: any value.
+        _ => true,
+    }
+}
+priv fn kind(schema: std.json.Value) -> str { schema.get_view("type").and_then({ move t => t.as_str() }) ?? "" }

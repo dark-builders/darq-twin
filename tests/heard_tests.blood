@@ -1,0 +1,215 @@
+/// Tests of what people can hear, of the two numbers in the last line, and of the word HOLDS with its exit code.
+namespace darq_twin
+
+// ---------- The way to hear a wrong answer. The right product and the wrong one do the same steps, side by side
+
+/// "Works" gives these facts a value once, and then it is quiet. `more`: what the other steps do.
+priv fn works_once(gives: str, more: Vec<(str, str)>) -> Draft {
+    let entries: Vec<(str, str)> = [("Works", "'status': {'done': false}, 'next': {'done': true, $gives}"), ("Works", "'status': {'done': true}")]
+    entries.append_cloned(more)
+    small(entries)
+}
+/// How people hear that "Works" gives the second value and not the first one. `.None`: nobody hears it.
+priv fn heard_when(right: str, wrong: str, more: Vec<(str, str)>) -> Option<Vec<str>> { seam_heard(.Small, works_once(right, more), works_once(wrong, more)) }
+/// "Moves" makes a sound and counts `b`. After "Often" a type stops it.
+priv const COUNTS_LOUDLY: str = "'response': 'Beeps', 'next': {'b': {'after': 'b'}}"
+
+test "a wrong answer in a fact that no response shows is heard by nobody" {
+    assert heard_when("'a': 'Once'", "'a': 'Often'", []) == .None
+    // Now a step shows this fact. The way is the shortest one.
+    let shows: Vec<(str, str)> = [("Shows", "'response': {'Says': {'shown': {'as': 'a'}}}")]
+    assert heard_when("'a': 'Once'", "'a': 'Often'", shows) == .Some(["Works", "Shows"])
+    // The same product.
+    assert heard_when("'a': 'Once'", "'a': 'Once'", shows) == .None
+}
+test "a step that can't happen in the wrong product is silent there, and people hear that" {
+    assert heard_when("'b': 'Once'", "'b': 'Often'", [("Moves", COUNTS_LOUDLY)]) == .Some(["Works", "Moves"])
+}
+test "nobody can go a way with a step that can't happen in the right product" {
+    // Only the wrong product makes a sound here, and in the right one this step is cut.
+    let starts_late = "'status': {'done': true}, $COUNTS_LOUDLY"
+    let before = "'status': {'done': false}"
+    assert heard_when("'b': 'Often'", "'b': 'Once'", [("Moves", starts_late), ("Moves", before)]) == .None
+}
+test "a silent step that can't happen in the wrong product changes nothing there, and the way goes on behind it" {
+    // "Moves" is silent in both products. Only in the right one it gives `a` a value, and "Shows" says it.
+    let more: Vec<(str, str)> = [("Moves", "'status': {'done': true}, 'next': {'a': 'Once', 'b': {'after': 'b'}}"), ("Moves", "'status': {'done': false}"), ("Shows", "'response': {'Says': {'shown': {'as': 'a'}}}")]
+    assert heard_when("'b': 'Once'", "'b': 'Often'", more) == .Some(["Works", "Moves", "Shows"])
+}
+test "people also hear it in a step of others, if a criterion says what it sounds like" {
+    let answers = DraftFlow { criterion: "AC2", entries: [an_entry(1, "SomebodyAsks", "'status': {'a': 'Once'}, 'response': 'Beeps'", small_md("AC2", 20)), an_entry(2, "SomebodyAsks", "'status': {'a': {'not': 'Once'}}", small_md("AC2", 21))] }
+    let right = works_once("'a': 'Once'", [])
+    let wrong = works_once("'a': 'Often'", [])
+    right.others = []
+    wrong.others = []
+    right.flows.push(answers.clone())
+    wrong.flows.push(answers)
+    assert seam_heard(.Small, right, wrong) == .Some(["Works", "SomebodyAsks"])
+}
+
+// ---------- HOLDS
+
+test "an island where every point is right holds, with exit code 0 and no reason" {
+    let r = explored([(.Bell, bell())])?
+    assert r.code == 0
+    assert [t.word.clone() for t in r.told] == ["HOLDS"]
+    assert r.told[0].island == "bell"
+    assert r.told[0].whys.is_empty()
+    // The last line shows the 3 places where a type cut a step of others, and both numbers, also if they are 0.
+    assert counts(r.told[0]) == [6, 3]
+    assert r.told[0].cases == 1
+    assert r.told[0].numbers == .Counted { heard: 0, other: 0 }
+    assert r.err == ""
+}
+test "an island that holds next to one that is unsure is no pass, in both orders" {
+    let unsure = bell()
+    unsure.name = "second bell"
+    unsure.promises.push(never("P4", CANT_BREAK, 33))
+    let orders: Vec<(Vec<Draft>, Vec<str>)> = [([bell(), unsure.clone()], ["HOLDS", "UNSURE"]), ([unsure, bell()], ["UNSURE", "HOLDS"])]
+    for (islands, words) in orders {
+        let r = explored([(Types.Bell, d.clone()) for d in islands])?
+        assert r.code == 1
+        assert [t.word.clone() for t in r.told] == words
+    }
+    let second = bell()
+    second.name = "second bell"
+    let both = explored([(.Bell, bell()), (.Bell, second)])?
+    assert both.code == 0
+    assert [t.word.clone() for t in both.told] == ["HOLDS", "HOLDS"]
+}
+test "a reader that closes the output changes nothing about HOLDS, and a full disk is no answer" {
+    assert ran_into(.Closed, bell(), "explore", .Bell)?.0 == 0
+    let (code, err) = ran_into(.Full, bell(), "explore", .Bell)?
+    assert code == 2
+    assert err.trim() != ""
+}
+
+// ---------- The two numbers
+
+test "the last line counts the wrong answers that people hear and no promise forbids, and next to them those where the walk finds something else" {
+    let r = explored([(.Bell, bell_with_gaps())])?
+    assert r.code == 0
+    assert r.told[0].word == "HOLDS"
+    assert r.told[0].numbers == .Counted { heard: 3, other: 1 }
+}
+test "a wrong answer that nobody hears, and one that changes nothing, are in no number" {
+    // The light remembers its first try, and no response shows that. With "the same as power", a loud number is still loud.
+    let d = bell_then(TRIES_ONCE)
+    d.flows[0] = shows_for("AC1", ["P1"], [SHOWS.replace("{'count': {'as': 'rung'}}", "{'count': {'as': 'rung'}, 'loud': true}")], 10)
+    let t = told_of(.Bell, d)?
+    assert t.word == "HOLDS"
+    assert t.numbers == .Counted { heard: 1, other: 0 }
+}
+test "a wrong answer that people hear and where the walk finds something else is only in the second number" {
+    // The light gets dim, and then it rings with each new look. If it stays bright, it never rings: that is "Bright", and "the same as glow".
+    // If it goes off, nobody says what it does. People hear that too, but it is a hole.
+    let d = bell_then([("'glow': 'Bright'", "'next': {'glow': 'Dim'}"), ("'glow': 'Dim'", "'response': 'Rings'")])
+    let t = told_of(.Bell, d)?
+    assert t.word == "HOLDS"
+    assert t.numbers == .Counted { heard: 2, other: 1 }
+}
+test "without a wrong answer to try, the last line says so and shows no number" {
+    let r = explored([(.Bell, bell_with_a_sound())])?
+    assert r.code == 0
+    assert r.told[0].word == "HOLDS"
+    assert r.told[0].numbers == .NoneTried
+}
+test "a line of the notes that writes only for the right product is used" {
+    // AC1 is the only criterion here. Without it no ring has a sound, and there is no wrong answer to try. So only the walk of the data writes with the new line.
+    let d = bell_with_a_sound()
+    d.flows[1].criterion = "AC1"
+    d.flows[0].promises = []
+    d.notes.push(a_note(["SomebodyRings"], "'response': 'Rings'", "{'flashes': 'Once'}", 21))
+    let t = told_of(.Bell, d)?
+    assert not_right(t) == ""
+    assert t.numbers == .NoneTried
+}
+test "a wrong answer of a case where two lines of the notes disagree is counted as something else" {
+    // For "Often", the old line writes that the blink is wrong, and the new one that it isn't. Every other wrong answer is "Never" at the start, and there only the old line writes. The new line also counts a flash, so the right answer uses it.
+    let d = bell()
+    d.notes.push(a_note(["LightBlinks"], "'response': {'Blinks': {'times': {'not': 'Never'}}}", "{'wrong_blink': false, 'flashes': 'Once'}", 22))
+    let t = told_of(.Bell, d)?
+    assert not_right(t) == ""
+    assert t.numbers == .Counted { heard: 0, other: 1 }
+}
+test "without a try, the last line says that no wrong answer was tried: for an island with a reason that comes before, and for one with a finding" {
+    let hole = bell()
+    hole.flows[0] = shows_for("AC1", ["P1"], [SHOWS], 10)
+    let unused = bell()
+    unused.flows[0] = shows_for("AC1", ["P1"], [SHOWS, SHOWN, "'status': {'rung': 'Never', 'shown': 'Often'}"], 10)
+    let islands: Vec<(Draft, str)> = [(hole, "HOLE"), (unused, "UNSURE"), (tries_again(), "UNSURE"), (flashes_too_often(), "UNSURE")]
+    for (d, word) in islands {
+        let t = told_of(.Bell, d)?
+        assert t.word == word
+        assert t.numbers == .NoneTried
+    }
+}
+test "an island that is unsure because of a wrong answer still shows both numbers" {
+    let d = bell_with_gaps()
+    d.promises.push(never("P4", CANT_BREAK, 33))
+    let t = told_of(.Bell, d)?
+    assert not_only(t, [.NeverBreaks]) == ""
+    assert t.numbers == .Counted { heard: 3, other: 1 }
+}
+test "if walks for wrong answers stopped, the two numbers count the others, and the last line says that some stopped" {
+    let r = explored_within([(.Bell, switches_off())], .Some(6))?
+    assert not_only(r.told[0], [.StoppedWrong]) == ""
+    assert r.told[0].some_stopped
+    // The two that stopped keep the bell on. People hear two others: a light that stays bright, and that shows its number again.
+    assert r.told[0].numbers == .Counted { heard: 2, other: 0 }
+    // With a limit that is big enough, none stops.
+    assert !told_of(.Bell, switches_off())?.some_stopped
+}
+
+// ---------- A doubt about what people hear
+
+/// When the light has nothing new to show, it remembers the number of rings, and no response shows this fact. 10 situations.
+/// With "Once" in place of that number the walk has 12, and no walk for a wrong answer has more. Both products side by side have 16.
+priv fn remembers_quietly() -> Draft { bell_then([("'power': true", "'next': {'tries': {'as': 'rung'}}")]) }
+/// Every walk of this island comes to its end with this limit, and the search for what people can hear doesn't.
+priv const ONLY_HEARING_STOPS: u64 = 12
+
+test "a search for what people can hear that stops at its limit is the reason" {
+    // Nobody hears a wrong number here. A tool that takes the stop as an answer says the same, and nobody knows it.
+    let whole = told_of(.Bell, remembers_quietly())?
+    assert not_right(whole) == ""
+    assert counts(whole)[0] == 10
+    let r = explored_within([(.Bell, remembers_quietly())], .Some(ONLY_HEARING_STOPS))?
+    assert r.code == 1
+    assert not_only(r.told[0], [.StoppedHearing]) == ""
+    assert line_with(r, STOPPED_HEARING).contains("$ONLY_HEARING_STOPS")
+    // The two numbers leave these out, and the last line says so.
+    assert r.told[0].some_stopped
+    assert !r.told[0].stopped
+}
+test "a line that never breaks is a reason also if the search for what people can hear stopped" {
+    // Every walk came to its end, so each break is known.
+    let d = remembers_quietly()
+    d.promises.push(never("P4", "{'glow': 'Off'}", 33))
+    let r = explored_within([(.Bell, d)], .Some(ONLY_HEARING_STOPS))?
+    assert r.code == 1
+    assert not_only(r.told[0], [.StoppedHearing, .NeverBreaks]) == ""
+}
+/// How loud the light is, as this data says it.
+priv fn as_loud(loud: str) -> Draft {
+    let d = bell()
+    d.flows[0] = shows_for("AC1", ["P1"], [SHOWS.replace("{'count': {'as': 'rung'}}", "{'count': {'as': 'rung'}, 'loud': $loud}"), SHOWN], 10)
+    d
+}
+/// How loud the case blinks, as this data says it.
+priv fn as_loud_a_case(loud: str) -> Draft {
+    let d = bell()
+    d.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Once', 'loud': $loud}}", 40, ["P3"])]
+    d
+}
+test "a way to hear a wrong answer that gives another result when it is played again is a reason, with the long list and without" {
+    // The wrong answer is "not loud". In the second machine that is the right one, so nobody hears a difference there.
+    for (d, again) in [(as_loud("true"), as_loud("false")), (as_loud_a_case("true"), as_loud_a_case("false"))] {
+        for long in [false, true] {
+            let first = file_of(d)
+            assert not_right(seam_judged(first, first, 1_000, .Bell, long)) == ""
+            let t = seam_judged(first, file_of(again), 1_000, .Bell, long)
+            assert not_only(t, [.WrongDiffers]) == ""
+        }
+    }
+}

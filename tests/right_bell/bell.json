@@ -1,0 +1,32 @@
+{
+  "island": "right bell",
+  "steps": [
+    {"name": "SomebodyRings", "by": "Others", "source": {"doc": "bell.md", "number": "Use", "line": 3}},
+    {"name": "LightShows", "by": "Product", "answers": ["Shows"], "source": {"doc": "bell.md", "number": "Use", "line": 4}},
+    {"name": "LightBlinksAtNight", "by": "Product", "answers": ["Blinks"], "source": {"doc": "bell.md", "number": "Use", "line": 5}}
+  ],
+  "others": [
+    {"n": 1, "step": "SomebodyRings", "next": {"rung": {"after": "rung"}}, "source": {"doc": "bell.md", "number": "Use", "line": 3}}
+  ],
+  "flows": [
+    {"criterion": "AC1", "promises": ["P1"], "entries": [
+      {"n": 1, "step": "LightShows", "status": {"shown": {"not": {"as": "rung"}}}, "response": {"Shows": {"count": {"as": "rung"}}}, "source": {"doc": "bell.md", "number": "AC1", "line": 10}},
+      {"n": 2, "step": "LightShows", "status": {"shown": {"as": "rung"}}, "source": {"doc": "bell.md", "number": "AC1", "line": 11}}
+    ]},
+    {"criterion": "AC1", "promises": ["P2"], "entries": [
+      {"n": 1, "step": "LightShows", "status": {"shown": {"not": {"as": "rung"}}}, "next": {"shown": {"as": "rung"}}, "source": {"doc": "bell.md", "number": "AC1", "line": 12}}
+    ]}
+  ],
+  "notes": [
+    {"steps": ["LightShows"], "response": {"Shows": {"count": {"not": {"as": "rung"}}}}, "next": {"wrong_number": true}, "source": {"doc": "bell.md", "number": "P1", "line": 20}},
+    {"steps": ["LightBlinksAtNight"], "response": {"Blinks": {"times": {"not": "Once"}}}, "next": {"wrong_blink": true}, "source": {"doc": "bell.md", "number": "P3", "line": 22}}
+  ],
+  "promises": [
+    {"promise": "P1", "when": "Always", "never": {"wrong_number": true}, "source": {"doc": "bell.md", "number": "P1", "line": 20}},
+    {"promise": "P2", "when": "InTheEnd", "never": {"shown": {"not": {"as": "rung"}}}, "source": {"doc": "bell.md", "number": "P2", "line": 21}},
+    {"promise": "P3", "when": "Always", "never": {"wrong_blink": true}, "source": {"doc": "bell.md", "number": "P3", "line": 22}}
+  ],
+  "cases": [
+    {"criterion": "AC2", "promises": ["P3"], "step": "LightBlinksAtNight", "response": {"Blinks": {"times": "Once"}}, "source": {"doc": "bell.md", "number": "AC2", "line": 14}}
+  ]
+}

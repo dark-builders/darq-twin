@@ -1,0 +1,106 @@
+/// darq-twin's own spec as a twin: what the tool answers when somebody explores a plan.
+/// The types stand here. Every rule stands in `plan.json`, with its line in the spec: `spec.md` in this folder.
+/// Run it in this folder: `blood run twin_tests.main -- explore`. With `schema` in place of `explore` it shows how `plan.json` is written.
+/// The tool changes nothing in a plan, so its entries have no `next`. The twins in `examples/` show a product that does something.
+namespace twin_tests
+
+/// The promises of the plan.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Promises { Kept, Broken, Missing }
+/// The work of the product in the plan. It ends, or it goes round in a circle for ever, or it is missing: the product does no step and answers no step of others.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Work { Ends, GoesRound, Missing }
+/// One more reason why the plan proves nothing. One at a time is enough, because the tool gives the same answer for each.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Doubt { Nothing, SomethingUnused, PromiseCantBreak, LineNotChecked, LimitReached }
+
+/// The facts: what is true about the plan. At the start it holds, and each fact is one thing that can keep it from that.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Plan {
+    pub promises: Promises = .Kept
+    /// A step comes to a place where no entry says what it does.
+    pub hole: bool = false
+    /// Two entries say different things about the same place.
+    pub disagrees: bool = false
+    pub work: Work = .Ends
+    pub doubt: Doubt = .Nothing
+    /// The walk without one of the criteria finds nothing, so this criterion doesn't count.
+    pub idle_criterion: bool = false
+}
+
+/// The notes: what the tool did wrong. Each promise forbids one of them, so in a right twin all of them stay false.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Mistakes {
+    /// P1: something wasn't checked or isn't right, and the answer looks good.
+    pub false_pass: bool = false
+    /// P4: it said that something breaks, and showed no proof.
+    pub no_proof: bool = false
+    /// P5: the exit code and the text say different things.
+    pub wrong_exit_code: bool = false
+}
+
+/// The steps. The first group is what others do, in any order: each step spoils one thing in the plan. Between any two of them the tool can explore the plan.
+/// The steps below `ToolExplores` are single cases: each one is about a plan or a command of its own, so no order matters.
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum Step {
+    AuthorWritesAPromiseThatBreaks, AuthorDropsThePromises,
+    AuthorLeavesAHole, AuthorLetsEntriesDisagree,
+    AuthorWritesACircle, AuthorGivesTheProductNoStep,
+    AuthorWritesSomethingUnused, AuthorWritesAPromiseThatCantBreak, AuthorWritesALineThatIsNeverChecked, PlanGetsTooBig,
+    AuthorWritesAnIdleCriterion,
+
+    ToolExplores,
+
+    ToolExploresIslandsThatHold, ToolExploresIslandsAndOneBreaks, ToolExploresIslandsAndOneIsUnsure,
+    ToolExploresAnotherOrder, ToolExploresABrokenStart, ToolExploresNotesThatDisagree,
+    ToolExploresACaseThatBreaks, ToolExploresCasesThatDisagree, ToolExploresATypeThatCuts,
+    ToolExploresABrokenEnd, ToolExploresAHoleThatLooksLikeAnEnd,
+    ToolExploresAValueNextToTheOneAfterTheLast, ToolExploresATypeThatStopsAnEntry,
+    ToolExploresALineThatNeverBreaks, ToolExploresAPromiseThatBreaksForAnotherCriterion,
+    ToolCountsTheWrongAnswers, ToolTriesNoWrongAnswer, ToolShowsTheLongList,
+    ToolShowsTheSchema,
+    ToolGetsAWrongCommand, ToolGetsAnUnreadableFile, ToolGetsNoIsland,
+    ToolGetsUnfitData, ToolGetsAWrongName, ToolGetsAWrongType,
+    ToolGetsAnUnknownPromise, ToolGetsAFlowThatNamesANote, ToolGetsACaseWithAStatus, ToolGetsAPartWithoutASource,
+    ToolCantWriteTheResult,
+}
+
+/// The word for an island. A part that the data doesn't name gets the first value of its type. With `NoWord` there, a word that somebody forgot never reads as HOLDS.
+/// `Wrong` is about saved paths. P4 names it, and no criterion has it yet.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Word { NoWord, Holds, Breaks, Hole, Disagree, Wrong, NeverEnds, Unsure }
+/// What proves the word. HOLDS and UNSURE have no proof, and `TheWrongLine` is one for `Wrong`.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Proof { Nothing, ShortestWay, TheCase, BothSources, TheCircle, TheWrongLine }
+/// What stands on stderr when nothing was checked: why, or every place that doesn't fit, or the part without a source.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Reason { Nothing, Why, EveryPlace, ThePart }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum ExitCode { NoCode, Zero, One, Two }
+
+/// What the last line says about the wrong answers: both numbers, or that none was tried.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum WrongAnswers { Unsaid, BothNumbers, NoneTried }
+
+/// The response: what the tool answers.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Answer {
+    Nothing,
+    /// What `explore` says about an island.
+    Verdict { word: Word = .NoWord, proof: Proof = .Nothing, exit_code: ExitCode = .NoCode },
+    /// The last line of an island. True: it counts the situations, and those where a type cut the walk.
+    LastLine { situations: bool = false, cut_by_a_type: bool = false, wrong_answers: WrongAnswers = .Unsaid },
+    /// What `explore --long` adds to it: each wrong answer that people can hear, and the shortest way to it.
+    LongList { each_wrong_answer: bool = false, shortest_way: bool = false },
+    /// What `schema` shows.
+    Schema { exit_code: ExitCode = .NoCode },
+    /// Nothing was checked.
+    Refusal { reason: Reason = .Nothing, exit_code: ExitCode = .NoCode },
+}
+
+/// The islands of this twin, for `main` and for a test. It starts with a plan that holds, and with no mistake.
+pub fn islands() -> Vec<darq_twin.Island> { [darq_twin.island<Plan, Mistakes, Step, Answer>(Plan {}, Mistakes {}, "plan.json")] }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } { darq_twin.run(islands(), std.os.args()) }

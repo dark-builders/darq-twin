@@ -1,0 +1,29 @@
+{
+  "island": "lamp",
+  "steps": [
+    {"name": "SomebodyPresses", "by": "Others", "answers": [], "source": {"doc": "lamp.md", "number": "Use", "line": 3}},
+    {"name": "SomebodyTurns", "by": "Others", "answers": [], "source": {"doc": "lamp.md", "number": "Use", "line": 4}},
+    {"name": "LampLights", "by": "Product", "answers": ["Lights"], "source": {"doc": "lamp.md", "number": "Use", "line": 5}},
+    {"name": "LampGoesDark", "by": "Product", "answers": ["Dark"], "source": {"doc": "lamp.md", "number": "Use", "line": 6}}
+  ],
+  "others": [
+    {"n": 1, "step": "SomebodyPresses", "status": {"on": false}, "next": {"on": true}, "source": {"doc": "lamp.md", "number": "Use", "line": 3}},
+    {"n": 2, "step": "SomebodyPresses", "status": {"on": true}, "next": {"on": false}, "source": {"doc": "lamp.md", "number": "Use", "line": 3}},
+    {"n": 3, "step": "SomebodyTurns", "next": {"color": {"after": "color"}}, "source": {"doc": "lamp.md", "number": "Use", "line": 4}}
+  ],
+  "flows": [
+    {"criterion": "AC1", "entries": [
+      {"n": 1, "step": "LampLights", "status": {"on": true, "lit": false}, "response": {"Lights": {"color": {"as": "color"}}}, "next": {"lit": true}, "source": {"doc": "lamp.md", "number": "AC1", "line": 10}},
+      {"n": 2, "step": "LampLights", "status": {"on": false}, "source": {"doc": "lamp.md", "number": "AC1", "line": 11}},
+      {"n": 3, "step": "LampLights", "status": {"lit": true}, "source": {"doc": "lamp.md", "number": "AC1", "line": 12}}
+    ]},
+    {"criterion": "AC2", "entries": [
+      {"n": 1, "step": "LampGoesDark", "status": {"on": false, "lit": true}, "response": "Dark", "next": {"lit": false}, "source": {"doc": "lamp.md", "number": "AC2", "line": 13}},
+      {"n": 2, "step": "LampGoesDark", "status": {"on": true}, "source": {"doc": "lamp.md", "number": "AC2", "line": 14}},
+      {"n": 3, "step": "LampGoesDark", "status": {"lit": false}, "source": {"doc": "lamp.md", "number": "AC2", "line": 15}}
+    ]},
+    {"criterion": "AC3", "entries": [
+      {"n": 1, "step": "LampLights", "status": {"on": true, "lit": false, "color": "Red"}, "response": {"Lights": {"color": "White"}}, "source": {"doc": "lamp.md", "number": "AC3", "line": 16}}
+    ]}
+  ]
+}

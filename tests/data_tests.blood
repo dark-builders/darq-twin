@@ -1,0 +1,669 @@
+/// Tests of src/data.blood: a data file that doesn't fit is refused before any walk, and every misfit is named.
+/// Each test takes the right kettle and changes one thing.
+namespace darq_twin
+
+// ---------- What is right
+
+test "the kettle and the lamp are right, so nothing is refused" {
+    for (types, d) in [(Types.Kettle, kettle()), (Types.Lamp, lamp())] {
+        let r = explored([(types, d.clone())])?
+        assert r.code == 1
+        assert r.told.len() == 1
+        assert r.told[0].word == "UNSURE"
+    }
+}
+test "a condition can read a fact that has its own condition in the same status" {
+    let d = kettle()
+    d.flows[3].entries[0] = an_entry(1, "KettleShows", "'status': {'level': {'not': 'Empty'}, 'shown': {'not': {'as': 'level'}}, 'hot': true}, 'response': {'Shows': {'hot': true}}", kettle_md("AC3", 15))
+    let r = explored([(.Kettle, d)])?
+    assert r.code == 1
+    assert r.told[0].word == "UNSURE"
+}
+test "an empty next status fits, and says that nothing changes" {
+    let d = kettle()
+    d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'status': {'hot': true}, 'next': {}", kettle_md("AC1", 11))
+    let r = explored([(.Kettle, d)])?
+    assert r.code == 1
+    assert r.told[0].word == "UNSURE"
+}
+
+// ---------- Keys
+
+test "a key that the format doesn't have is refused" {
+    let d = kettle()
+    d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'staus': {'hot': true}", kettle_md("AC1", 11))
+    assert not_refused(d, ["staus", "AC1", "entry 2"])? == ""
+}
+test "a key too much in the line of a step, or in a source, is refused" {
+    let d = kettle()
+    d.steps[0] = d.steps[0].replace("\"by\":\"Others\",", "\"by\":\"Others\",\"speed\":2,")
+    assert not_refused(d, ["speed", "SomebodyFills"])? == ""
+    d = kettle()
+    d.flows[0].entries[1] = d.flows[0].entries[1].replace("\"line\":11", "\"line\":11,\"page\":2")
+    assert not_refused(d, ["page", "AC1", "entry 2"])? == ""
+}
+test "an entry without its step, or without its place in the flow, is refused" {
+    let d = kettle()
+    let right = d.flows[0].entries[1].clone()
+    d.flows[0].entries[1] = right.replace("\"step\":\"KettleHeats\",", "")
+    assert not_refused(d, ["step", "AC1", "kettle.md:11"])? == ""
+    d.flows[0].entries[1] = right.replace("\"n\":2,", "")
+    assert not_refused(d, ["AC1", "kettle.md:11"])? == ""
+}
+test "an empty list of notes, promises or cases fits" {
+    for key in ["notes", "promises", "cases"] {
+        let d = kettle()
+        d.more = "'$key':[],"
+        let t = told_of(.Kettle, d)?
+        assert t.word == "UNSURE"
+        assert counts(t) == [15, 6]
+    }
+}
+test "a flow can name a promise of its island, and then the walk is the same as before" {
+    let d = kettle_with([], [never("P1", "{'level': 'Empty', 'hot': true}", 30)])
+    d.flows[2].promises = ["P1"]
+    let t = told_of(.Logged, d)?
+    assert t.word == "UNSURE"
+    assert counts(t) == [15, 6]
+}
+test "a name that stands twice in one status is refused" {
+    let d = kettle()
+    d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'level': 'Half', 'level': 'Empty'}", kettle_md("AC1", 12))
+    assert not_refused(d, ["level", "AC1", "kettle.md:12"])? == ""
+}
+test "a name that stands twice in one response is refused" {
+    let d = kettle()
+    d.flows[3].entries[0] = an_entry(1, "KettleShows", "'status': {'shown': {'not': {'as': 'level'}}, 'hot': true}, 'response': {'Shows': {'hot': false, 'hot': true}}", kettle_md("AC3", 15))
+    assert not_refused(d, ["hot", "AC3", "entry 1"])? == ""
+}
+test "a name that stands twice in one next status is refused" {
+    let d = kettle()
+    d.others[1] = an_entry(2, "SomebodyPours", "'next': {'level': 'Half', 'level': 'Empty', 'hot': false}", kettle_md("Use", 4))
+    assert not_refused(d, ["level", "others", "entry 2"])? == ""
+}
+
+// ---------- Names and values
+
+test "a fact that the types don't have is refused, in a status and in a next status" {
+    let d = kettle()
+    d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'levle': 'Empty'}", kettle_md("AC1", 12))
+    assert not_refused(d, ["levle", "AC1", "kettle.md:12"])? == ""
+    let e = kettle()
+    e.others[1] = an_entry(2, "SomebodyPours", "'next': {'levle': 'Empty', 'hot': false}", kettle_md("Use", 4))
+    assert not_refused(e, ["levle", "others", "entry 2"])? == ""
+}
+test "a value that its type doesn't have is refused, in a status, a response and a next status" {
+    for what in ["'status': {'level': 'Emty'}", "'status': {'level': 'Empty'}, 'response': {'Heats': {'level': 'Emty'}}", "'status': {'level': 'Empty'}, 'next': {'shown': 'Emty'}"] {
+        let d = kettle()
+        d.flows[1].entries[0] = an_entry(1, "KettleHeats", what, kettle_md("AC1", 12))
+        assert not_refused(d, ["Emty", "AC1", "kettle.md:12"])? == ""
+    }
+}
+test "a value from a fact of another type is refused, in a status, a response and a next status" {
+    for what in ["'status': {'level': {'as': 'hot'}}", "'status': {'level': 'Empty'}, 'response': {'Heats': {'level': {'as': 'hot'}}}", "'status': {'level': 'Empty'}, 'next': {'shown': {'as': 'hot'}}", "'status': {'level': 'Empty'}, 'next': {'shown': {'after': 'hot'}}"] {
+        let d = kettle()
+        d.flows[1].entries[0] = an_entry(1, "KettleHeats", what, kettle_md("AC1", 12))
+        assert not_refused(d, ["hot", "AC1", "kettle.md:12"])? == ""
+    }
+}
+test "a step, a form or a part that the types don't have is refused" {
+    let d = kettle()
+    d.steps.push(a_step("KettleBoils", "Product", [], kettle_md("Use", 7)))
+    assert not_refused(d, ["KettleBoils"])? == ""
+    d = kettle()
+    d.steps[2] = a_step("KettleHeats", "Product", ["Heats", "Boils"], kettle_md("Use", 5))
+    assert not_refused(d, ["KettleHeats", "Boils"])? == ""
+    d = kettle()
+    d.flows[1].entries[0] = an_entry(1, "KettleBoils", "'status': {'level': 'Empty'}", kettle_md("AC1", 12))
+    assert not_refused(d, ["KettleBoils", "AC1", "kettle.md:12"])? == ""
+    for what in ["'status': {'level': 'Empty'}, 'response': {'Boils': {}}", "'status': {'level': 'Empty'}, 'response': {'Heats': {'Boils': true}}"] {
+        d = kettle()
+        d.flows[1].entries[0] = an_entry(1, "KettleHeats", what, kettle_md("AC1", 12))
+        assert not_refused(d, ["Boils", "AC1", "kettle.md:12"])? == ""
+    }
+}
+test "an answer to a step of others needs a form that the line of this step names" {
+    let d = kettle()
+    d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "SomebodyPours", "'response': {'Heats': {}}", kettle_md("AC4", 16))] })
+    assert not_refused(d, ["AC4", "kettle.md:16", "SomebodyPours", "\"Heats\""])? == ""
+    // With the form in its line, it is taken.
+    d.steps[1] = a_step("SomebodyPours", "Others", ["Heats"], kettle_md("Use", 4))
+    assert explored([(.Kettle, d)])?.code == 1
+}
+test "a form that the line of the step doesn't name is refused" {
+    let d = kettle()
+    d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'level': 'Empty'}, 'response': {'Shows': {'hot': true}}", kettle_md("AC1", 12))
+    assert not_refused(d, ["Shows", "AC1", "kettle.md:12"])? == ""
+}
+test "an entry that doesn't count its place in the flow is refused" {
+    let d = kettle()
+    d.flows[0].entries[1] = an_entry(3, "KettleHeats", "'status': {'hot': true}", kettle_md("AC1", 11))
+    assert not_refused(d, ["AC1", "kettle.md:11"])? == ""
+}
+
+// ---------- Conditions and new values
+
+test "an empty list as a condition is refused" {
+    for condition in ["[]", "{'not': []}"] {
+        let d = kettle()
+        d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'level': $condition}", kettle_md("AC1", 12))
+        assert not_refused(d, ["level", "AC1", "kettle.md:12"])? == ""
+    }
+}
+test "a condition that is no value, no list, no other fact and no \"not\" around one of them is refused" {
+    for condition in ["{'as': 'shown', 'not': 'Empty'}", "{'not': {'not': 'Empty'}}", "{'after': 'shown'}", "{}", "{'or': 'Empty'}"] {
+        let d = kettle()
+        d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'level': $condition}", kettle_md("AC1", 12))
+        assert not_refused(d, ["level", "AC1", "kettle.md:12"])? == ""
+    }
+}
+test "a new value that is no value, no other fact and nothing after a fact is refused" {
+    for value in ["['Half']", "{'not': 'Half'}", "{'as': 'shown', 'after': 'shown'}", "{}"] {
+        let d = kettle()
+        d.others[1] = an_entry(2, "SomebodyPours", "'next': {'level': $value, 'hot': false}", kettle_md("Use", 4))
+        assert not_refused(d, ["level", "others", "entry 2"])? == ""
+    }
+}
+test "a status, a response or a next status of another shape is refused" {
+    for what in ["'status': 'Empty'", "'status': {'level': 'Empty'}, 'response': {'Heats': {}, 'Shows': {}}", "'status': {'level': 'Empty'}, 'response': {'Heats': 'Half'}", "'status': {'level': 'Empty'}, 'next': ['level']"] {
+        let d = kettle()
+        d.flows[1].entries[0] = an_entry(1, "KettleHeats", what, kettle_md("AC1", 12))
+        d.steps[2] = a_step("KettleHeats", "Product", ["Heats", "Shows"], kettle_md("Use", 5))
+        assert not_refused(d, ["AC1", "kettle.md:12"])? == ""
+    }
+}
+
+// ---------- The lines of the steps, and the list `others`
+
+test "a step without a line is refused" {
+    let d = kettle()
+    d.steps = [d.steps[0].clone(), d.steps[1].clone(), d.steps[2].clone()]
+    d.flows = [d.flows[0].clone(), d.flows[1].clone()]
+    assert not_refused(d, ["KettleShows"])? == ""
+}
+test "a step with two lines is refused" {
+    let d = kettle()
+    d.steps.push(a_step("KettleShows", "Product", ["Shows"], kettle_md("Use", 7)))
+    assert not_refused(d, ["KettleShows"])? == ""
+}
+test "an entry of others for a step of the product is refused" {
+    let d = kettle()
+    d.others.push(an_entry(3, "KettleHeats", "'status': {'level': 'Empty'}", kettle_md("Use", 5)))
+    assert not_refused(d, ["KettleHeats", "others", "entry 3"])? == ""
+}
+test "an entry of others that gives a response is refused" {
+    let d = kettle()
+    d.steps[1] = a_step("SomebodyPours", "Others", ["Shows"], kettle_md("Use", 4))
+    d.others[1] = an_entry(2, "SomebodyPours", "'response': {'Shows': {}}, 'next': {'level': 'Empty', 'hot': false}", kettle_md("Use", 4))
+    assert not_refused(d, ["others", "entry 2"])? == ""
+}
+
+// ---------- Sources
+
+priv fn step_from(source: str) -> Draft {
+    let d = kettle()
+    d.steps[2] = a_step("KettleHeats", "Product", ["Heats"], source)
+    d
+}
+priv fn others_from(source: str) -> Draft {
+    let d = kettle()
+    d.others[1] = an_entry(2, "SomebodyPours", "'next': {'level': 'Empty', 'hot': false}", source)
+    d
+}
+priv fn flow_from(source: str) -> Draft {
+    let d = kettle()
+    d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'status': {'hot': true}", source)
+    d
+}
+test "a line of a step without a document is refused" { assert not_refused(step_from(a_source("", "Use", 5)), ["KettleHeats"])? == "" }
+test "a line of a step without a number is refused" { assert not_refused(step_from(a_source("kettle.md", "", 5)), ["KettleHeats"])? == "" }
+test "a line of a step without a line in the document is refused" { assert not_refused(step_from(a_source("kettle.md", "Use", 0)), ["KettleHeats"])? == "" }
+test "an entry of others without a document is refused" { assert not_refused(others_from(a_source("", "Use", 4)), ["others", "entry 2"])? == "" }
+test "an entry of others without a number is refused" { assert not_refused(others_from(a_source("kettle.md", "", 4)), ["others", "entry 2"])? == "" }
+test "an entry of others without a line in the document is refused" { assert not_refused(others_from(a_source("kettle.md", "Use", 0)), ["others", "entry 2"])? == "" }
+test "an entry of a flow without a document is refused" { assert not_refused(flow_from(a_source("", "AC1", 11)), ["AC1", "entry 2"])? == "" }
+test "an entry of a flow without a number is refused" { assert not_refused(flow_from(a_source("kettle.md", "", 11)), ["AC1", "entry 2"])? == "" }
+test "an entry of a flow without a line in the document is refused" { assert not_refused(flow_from(a_source("kettle.md", "AC1", 0)), ["AC1", "entry 2"])? == "" }
+test "a part that has no source at all is refused, in a step, in others and in a flow" {
+    let d = kettle()
+    d.steps[2] = d.steps[2].replace(",\"source\":${kettle_md("Use", 5)}", "")
+    assert not_refused(d, ["KettleHeats"])? == ""
+    d = kettle()
+    d.others[1] = d.others[1].replace(",\"source\":${kettle_md("Use", 4)}", "")
+    assert not_refused(d, ["others", "entry 2"])? == ""
+    d = kettle()
+    d.flows[0].entries[1] = d.flows[0].entries[1].replace(",\"source\":${kettle_md("AC1", 11)}", "")
+    assert not_refused(d, ["AC1", "entry 2"])? == ""
+}
+test "a source without one of its three keys is refused" {
+    for key in ["\"doc\":\"kettle.md\",", "\"number\":\"AC1\",", ",\"line\":11"] {
+        let d = kettle()
+        d.flows[0].entries[1] = d.flows[0].entries[1].replace(key, "")
+        assert not_refused(d, ["AC1", "entry 2"])? == ""
+    }
+}
+
+// ---------- Every misfit at once
+
+test "every misfit of a file stands in one list" {
+    let d = kettle()
+    // A key that isn't there, a key too much, a wrong name and a wrong value, in four entries.
+    d.others[0] = d.others[0].replace("\"n\":1,", "")
+    d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'staus': {'hot': true}", kettle_md("AC1", 11))
+    d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'levle': 'Empty'}", kettle_md("AC1", 12))
+    d.flows[3].entries[0] = an_entry(1, "KettleShows", "'status': {'hot': 'yes'}, 'response': {'Shows': {'hot': true}}", kettle_md("AC3", 15))
+    let r = explored([(.Kettle, d)])?
+    assert not_refused_for(r, [["others", "kettle.md:3"], ["staus", "kettle.md:11"], ["levle", "kettle.md:12"], ["yes", "kettle.md:15"]]) == ""
+}
+test "the misfits of two islands stand in one list" {
+    let k = kettle()
+    k.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'levle': 'Empty'}", kettle_md("AC1", 12))
+    let l = lamp()
+    l.flows[0].entries[1] = an_entry(2, "LampLights", "'status': {'on': 'maybe'}", lamp_md("AC1", 11))
+    assert not_refused_for(explored([(.Kettle, k), (.Lamp, l)])?, [["levle", "kettle.md:12"], ["maybe", "lamp.md:11"]]) == ""
+}
+test "a fact of the first island doesn't fit the second one, and then no island is walked" {
+    let l = lamp()
+    l.flows[0].entries[1] = an_entry(2, "LampLights", "'status': {'level': 'Empty'}", lamp_md("AC1", 11))
+    let r = explored([(.Kettle, kettle_with_a_hole()), (.Lamp, l)])?
+    assert not_refused_for(r, [["level", "lamp.md:11"]]) == ""
+    assert !r.out.contains("KettleHeats")
+}
+
+test "an entry with two statuses is refused" {
+    // Alone, each of the two would fit. The second time both say the same.
+    for second in ["'level': 'Half'", "'level': 'Empty'"] {
+        let d = kettle()
+        d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'level': 'Empty'}, 'status': {$second}", kettle_md("AC1", 12))
+        assert not_refused(d, ["\"status\"", "twice", "AC1", "kettle.md:12"])? == ""
+    }
+}
+test "an entry with two next statuses is refused" {
+    let d = kettle()
+    d.others[1] = an_entry(2, "SomebodyPours", "'next': {'level': 'Empty'}, 'next': {'hot': false}", kettle_md("Use", 4))
+    assert not_refused(d, ["\"next\"", "twice", "others", "kettle.md:4"])? == ""
+}
+test "a line of a step with a key twice is refused" {
+    let d = kettle()
+    d.steps[2] = d.steps[2].replace("\"by\":", "\"by\":\"Others\",\"by\":")
+    assert not_refused(d, ["\"by\"", "twice", "KettleHeats"])? == ""
+}
+test "a key that stands twice in the file, in a flow or in a source is refused" {
+    let d = kettle()
+    d.more = "'flows':[],"
+    assert not_refused(d, ["\"flows\"", "twice"])? == ""
+    d = kettle()
+    d.flows[0].more = "'criterion':'AC2',"
+    assert not_refused(d, ["\"criterion\"", "twice", "flow 1"])? == ""
+    d = kettle()
+    d.flows[1].entries[0] = d.flows[1].entries[0].replace("\"line\":12", "\"line\":12,\"line\":13")
+    assert not_refused(d, ["\"line\"", "twice", "AC1", "flow 2", "entry 1"])? == ""
+}
+test "a key that stands twice in a condition, in a new value or in a response is one misfit" {
+    for what in ["'status': {'level': {'as': 'shown', 'as': 'shown'}}", "'status': {'level': {'not': 'Half', 'not': 'Full'}}", "'next': {'shown': {'after': 'level', 'after': 'level'}}", "'response': {'Heats': {}, 'Heats': {}}"] {
+        let d = kettle()
+        d.flows[1].entries[0] = an_entry(1, "KettleHeats", what, kettle_md("AC1", 12))
+        assert not_refused(d, ["AC1", "kettle.md:12"])? == ""
+    }
+}
+test "what stands behind \"as\" or \"after\" has to be the name of a fact" {
+    for what in ["'status': {'level': {'as': 5}}", "'status': {'level': {'as': ['shown']}}", "'next': {'shown': {'after': {'as': 'level'}}}"] {
+        let d = kettle()
+        d.flows[1].entries[0] = an_entry(1, "KettleHeats", what, kettle_md("AC1", 12))
+        assert not_refused(d, ["AC1", "kettle.md:12", "name of a fact"])? == ""
+    }
+}
+test "a value of another kind is refused" {
+    let right = kettle().flows[0].entries[1].clone()
+    let kinds: Vec<(str, str, str)> = [("\"n\":2", "\"n\":\"2\"", "n"), ("\"line\":11", "\"line\":11.5", "line"), ("\"step\":\"KettleHeats\"", "\"step\":true", "step"), (right.clone(), "7", "7")]
+    for (from, to, word) in kinds {
+        let d = kettle()
+        d.flows[0].entries[1] = right.replace(from, to)
+        assert not_refused(d, [word.clone(), "AC1", "entry 2"])? == ""
+    }
+    let d = kettle()
+    d.steps[0] = d.steps[0].replace("\"Others\"", "\"Nobody\"")
+    assert not_refused(d, ["Nobody", "SomebodyFills"])? == ""
+}
+test "what has to be a list, and isn't one, is refused" {
+    let right = file_of(kettle())
+    let entry = kettle().flows[3].entries[0].clone()
+    let answers = "\"name\":\"KettleShows\",\"by\":\"Product\",\"answers\":"
+    // One entry in place of a list of entries. Without this line, the whole criterion would be gone, and nobody would see it.
+    let changes: Vec<(str, str, Vec<str>)> = [
+        ("\"entries\":[$entry]", "\"entries\":$entry", ["\"entries\"", "AC3"]),
+        ("$answers[\"Shows\"]", "$answers\"Shows\"", ["\"answers\"", "KettleShows"]),
+        ("$answers[\"Shows\"]", "$answers[\"Shows\",5]", ["\"answers\"", "KettleShows", "5"]),
+    ]
+    for (from, to, words) in changes {
+        assert right.split(from).len() == 2
+        assert not_refused_for(ran([Sample { types: .Kettle, file: "/kettle.json" }], [("/kettle.json", right.replace(from, to))], ["explore"], .None)?, [words.clone()]) == ""
+    }
+}
+test "a list that is missing is one misfit, and not one more for each of its lines" {
+    let file = file_of(kettle())
+    let steps = "\"steps\":[${std.text.join(kettle().steps, ",\n")}],\n"
+    assert file.split(steps).len() == 2
+    let cases: Vec<(str, Vec<str>)> = [(file.replace(steps, ""), ["steps"]), ("{}", ["island", "steps", "flows"])]
+    for (text, keys) in cases {
+        let r = ran([Sample { types: .Kettle, file: "/kettle.json" }], [("/kettle.json", text.clone())], ["explore"], .None)?
+        assert not_refused_for(r, [["\"$key\"", "missing"] for key in keys]) == ""
+    }
+}
+test "an entry of others that doesn't count its place in the list is refused" {
+    let d = kettle()
+    d.others[1] = an_entry(7, "SomebodyPours", "'next': {'level': 'Empty', 'hot': false}", kettle_md("Use", 4))
+    assert not_refused(d, ["others", "kettle.md:4"])? == ""
+}
+test "every misfit of one entry is listed" {
+    let d = kettle()
+    d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'levle': 'Empty'}, 'response': {'Heats': {'level': 'Emty'}}, 'next': {'hto': true}", kettle_md("AC1", 12))
+    assert not_refused_for(explored([(.Kettle, d)])?, [["levle", "kettle.md:12"], ["Emty", "kettle.md:12"], ["hto", "kettle.md:12"]]) == ""
+}
+test "what may be left out may be left out" {
+    let d = kettle()
+    let right = file_of(d)
+    let files: Vec<(str, str)> = [("/kettle.json", right.replace("\"answers\":[],", ""))]
+    assert [t.word.clone() for t in ran([Sample { types: .Kettle, file: "/kettle.json" }], files, ["explore"], .None)?.told] == ["UNSURE"]
+    d.others = []
+    let without = file_of(d).replace("\"others\":[],\n", "")
+    assert !without.contains("\"others\"")
+    // Nobody says what the others do, so both of their steps have a hole at the start.
+    assert ran([Sample { types: .Kettle, file: "/kettle.json" }], [("/kettle.json", without)], ["explore"], .None)?.told[0].holes.len() == 2
+}
+test "a type that doesn't fit hides no misfit of the data" {
+    let d = kettle()
+    d.steps = [d.steps[0].clone(), d.steps[1].clone(), d.steps[2].clone()]
+    d.flows = [d.flows[0].clone(), d.flows[1].clone()]
+    d.others[1] = an_entry(2, "SomebodyPoors", "'next': {'level': 'Empty', 'hot': false}", kettle_md("Use", 4))
+    d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'staus': {'hot': true}", kettle_md("AC1", 11))
+    d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'levle': 'Empty'}, 'next': {'shown': 'Ful'}", kettle_md("AC1", 12))
+    assert not_refused_for(explored([(.NumberFact, d)])?, [["degrees"], ["KettleShows"], ["SomebodyPoors", "entry 2"], ["staus", "kettle.md:11"], ["levle", "kettle.md:12"], ["Ful", "kettle.md:12"]]) == ""
+}
+test "a wrong name of a step hides no wrong form in the same line" {
+    let d = kettle()
+    d.steps.push(a_step("KettleBoils", "Product", ["Shows", "Shwos"], kettle_md("Use", 7)))
+    assert not_refused_for(explored([(.Kettle, d)])?, [["KettleBoils"], ["KettleBoils", "Shwos"]]) == ""
+    // A line without a name has its place in the list as its name.
+    let e = kettle()
+    e.steps.push(a_step("KettleBoils", "Product", ["Shwos"], kettle_md("Use", 7)).replace("\"name\":\"KettleBoils\",", ""))
+    assert not_refused_for(explored([(.Kettle, e)])?, [["line 5 of steps", "\"name\""], ["line 5 of steps", "Shwos"]]) == ""
+}
+test "steps with a wrong type hide no wrong form in their lines" {
+    let d = kettle()
+    d.steps[3] = a_step("KettleShows", "Product", ["Shows", "Shwos"], kettle_md("Use", 6))
+    assert not_refused_for(explored([(.TagSteps, d)])?, [["steps", "the shape of its JSON"], ["KettleShows", "Shwos"]]) == ""
+}
+test "a fact with a wrong type hides no wrong name and no empty list behind it" {
+    let d = kettle()
+    d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'degrees': [20, {'as': 'levle'}]}, 'next': {'degrees': {'after': 'hto'}}", kettle_md("AC1", 12))
+    d.flows[2].entries[1] = an_entry(2, "KettleShows", "'status': {'shown': {'as': 'level'}, 'degrees': []}", kettle_md("AC2", 14))
+    assert not_refused_for(explored([(.NumberFact, d)])?, [["degrees", "has to be a bool"], ["levle", "kettle.md:12"], ["hto", "kettle.md:12"], ["\"degrees\"", "empty list", "kettle.md:14"]]) == ""
+}
+test "a type that doesn't fit is no misfit of the file, and its values are none either" {
+    let d = kettle()
+    d.flows[1].entries[0] = an_entry(1, "KettleHeats", "'status': {'degrees': 100, 'level': {'as': 'degrees'}}, 'next': {'degrees': {'after': 'level'}}", kettle_md("AC1", 12))
+    let r = explored([(.NumberFact, d)])?
+    assert not_refused_for(r, [["degrees"]]) == ""
+    assert r.err.contains("types") && !r.err.contains("/kettle.json doesn't fit")
+}
+test "an island without a name is refused" {
+    for name in ["", " "] {
+        let d = kettle()
+        let file = file_of(d).replace("\"island\":\"kettle\"", "\"island\":\"$name\"")
+        assert not_refused_for(ran([Sample { types: .Kettle, file: "/kettle.json" }], [("/kettle.json", file)], ["explore"], .None)?, [["island"]]) == ""
+    }
+}
+test "a criterion without a name is refused" {
+    for name in ["", " "] {
+        let d = kettle()
+        d.flows[1].criterion = name.clone()
+        assert not_refused(d, ["criterion", "flow 1"])? == ""
+    }
+}
+test "a fact can stand for another one if both types have the same values in the same order" {
+    // Nobody can tell the two types apart. That is a limit of the tool, and this test says so.
+    let r = explored([(.SameValues, kettle())])?
+    assert r.told.len() == 1
+    assert r.told[0].word == "UNSURE"
+    assert counts(r.told[0]) == [15, 6]
+}
+test "a fact can't stand for another one if the same values have another order" {
+    let place = ["\"shown\"", "\"level\""]
+    assert not_refused_for(explored([(.OtherOrder, kettle())])?, [[place[0].clone(), place[1].clone(), w.clone()] for w in ["kettle.md:13", "kettle.md:13", "kettle.md:14", "kettle.md:15"]]) == ""
+}
+test "a file that is no JSON is refused, with the line where the reading stops" {
+    let text = "{\n  \"island\": \"kettle\",\n  \"steps\": oops\n}\n"
+    assert not_refused_for(ran([Sample { types: .Kettle, file: "/kettle.json" }], [("/kettle.json", text)], ["explore"], .None)?, [["JSON", "line 3"]]) == ""
+}
+test "a file that is no JSON says in plain words what its line needs" {
+    let island = "{\n  \"island\": \"kettle\""
+    // A comma behind the last key, a key without quotes, and a path of Windows as a value.
+    let broken: Vec<(str, Vec<str>)> = [("$island,\n}\n", ["line 3", "key", "comma"]), ("$island,\n  steps: []\n}\n", ["line 3", "key", "quotes"]), ("$island,\n  \"steps\": \"C:\\kettle\"\n}\n", ["line 3", "\\\\"])]
+    for (text, words) in broken {
+        let r = ran([Sample { types: .Kettle, file: "/kettle.json" }], [("/kettle.json", text.clone())], ["explore"], .None)?
+        assert not_refused_for(r, [words.clone()]) == ""
+        // Blood calls a text "str", and nobody else knows this word.
+        assert !r.err.replace("\n", " ").split(" ").contains("str")
+    }
+}
+
+// ---------- Lines of the notes, lines of promises, and cases
+
+/// The right kettle with cases, and one other line of the notes, one other line of a promise, or one other case.
+priv fn other_note(fits: str, next: str) -> Draft {
+    let d = kettle_with_cases()
+    d.notes[0] = a_note(["KettleBeeps"], fits, next, 20)
+    d
+}
+priv fn other_never(what: str) -> Draft {
+    let d = kettle_with_cases()
+    d.promises[0] = never("P1", what, 30)
+    d
+}
+priv fn other_case(step: str, response: str) -> Draft {
+    let d = kettle_with_cases()
+    d.cases[0] = a_case(step, response, 40)
+    d
+}
+test "a key that the format doesn't have is refused, in a line of the notes, in a line of a promise and in a case" {
+    let d = kettle_with_cases()
+    d.notes[0] = d.notes[0].replace("\"steps\":", "\"step\":")
+    assert not_refused_new(d, [note_at(1, 20), "\"step\""])? == ""
+    d = kettle_with_cases()
+    d.promises[1] = d.promises[1].replace("\"never\":", "\"why\":1,\"never\":")
+    assert not_refused_new(d, [promise_at("P2", 2, 31), "\"why\""])? == ""
+    d = kettle_with_cases()
+    d.cases[1] = d.cases[1].replace("\"step\":", "\"n\":2,\"step\":")
+    assert not_refused_new(d, [case_at(2, 41), "\"n\""])? == ""
+}
+test "a name that the types don't have is refused in every new part" {
+    let d = kettle_with_cases()
+    d.notes[0] = a_note(["KettleBeeps", "KettleBeps"], "", "{'noted': true}", 20)
+    assert not_refused_new(d, [note_at(1, 20), "KettleBeps"])? == ""
+    let changes: Vec<(Draft, str, str)> = [
+        (other_note("'status': {'levle': 'Half'}", "{'noted': true}"), note_at(1, 20), "levle"),
+        (other_note("'response': {'Shwos': {}}", "{'noted': true}"), note_at(1, 20), "Shwos"),
+        (other_note("'response': {'Shows': {'levle': 'Half'}}", "{'noted': true}"), note_at(1, 20), "levle"),
+        (other_note("", "{'notde': true}"), note_at(1, 20), "notde"),
+        (other_note("'response': {'Shows': {}}", "{'told': {'said': 'levle'}}"), note_at(1, 20), "levle"),
+        (other_never("{'notde': true}"), promise_at("P1", 1, 30), "notde"),
+        (other_case("KettleBeps", "{'Shows': {}}"), case_at(1, 40), "KettleBeps"),
+        (other_case("KettleBeeps", "{'Shows': {'levle': 'Half'}}"), case_at(1, 40), "levle"),
+    ]
+    for (wrong, at, word) in changes { assert not_refused_new(wrong, [at.clone(), word.clone()])? == "" }
+}
+test "a value that its type doesn't have is refused in every new part" {
+    let shows = "'response': {'Shows': {}}"
+    let changes: Vec<(Draft, str, str)> = [
+        (other_note("", "{'told': 'Ful'}"), note_at(1, 20), "Ful"),
+        (other_note("'status': {'times': 'Twice'}", "{'noted': true}"), note_at(1, 20), "Twice"),
+        // The level of the response has other values than a yes or no.
+        (other_note(shows, "{'noted': {'said': 'level'}}"), note_at(1, 20), "noted"),
+        (other_note(shows, "{'told': {'as': 'hot'}}"), note_at(1, 20), "told"),
+        (other_never("{'told': 'Ful'}"), promise_at("P1", 1, 30), "Ful"),
+        (other_case("KettleBeeps", "{'Shows': {'level': 'Haf'}}"), case_at(1, 40), "Haf"),
+    ]
+    for (wrong, at, word) in changes { assert not_refused_new(wrong, [at.clone(), word.clone()])? == "" }
+    let d = kettle_with_cases()
+    d.promises[1] = d.promises[1].replace("InTheEnd", "AtTheEnd")
+    assert not_refused_new(d, [promise_at("P2", 2, 31), "AtTheEnd"])? == ""
+}
+test "a line of the notes that writes a part of the response, and names no form, is refused" {
+    // Nobody knows which form has this part.
+    assert not_refused_new(other_note("", "{'told': {'said': 'level'}}"), [note_at(1, 20), "said"])? == ""
+}
+test "a line of the notes with an empty list of steps is refused, and without this key it watches every step" {
+    let d = kettle_with_cases()
+    d.notes[0] = d.notes[0].replace("\"steps\":[\"KettleBeeps\"]", "\"steps\":[]")
+    assert not_refused_new(d, [note_at(1, 20), "\"steps\"", "empty list"])? == ""
+    d.notes[0] = a_note([], "'response': {'Shows': {'hot': true}}", "{'noted': true}", 20)
+    assert breaks_at(told_of(.Cased, d)?, promise_at("P1", 1, 30)) == "SomebodyFills · KettleHeats · KettleShows"
+}
+test "a name that stands twice in what a promise forbids, or in the notes that a line writes, is refused" {
+    assert not_refused_new(other_never("{'noted': true, 'noted': false}"), [promise_at("P1", 1, 30), "noted"])? == ""
+    assert not_refused_new(other_note("", "{'told': 'Half', 'told': 'Full'}"), [note_at(1, 20), "told"])? == ""
+}
+test "a case without its criterion is refused" {
+    for criterion in ["", "\"criterion\":\"\","] {
+        let d = kettle_with_cases()
+        d.cases[0] = d.cases[0].replace("\"criterion\":\"AC9\",", criterion)
+        assert not_refused_new(d, [case_at(1, 40), "criterion"])? == ""
+    }
+}
+test "a line of the notes, a line of a promise and a case without a source are refused" {
+    let d = kettle_with_cases()
+    d.notes[0] = d.notes[0].replace(",\"source\":${kettle_md("Notes", 20)}", "")
+    assert not_refused_new(d, [note_at(1, 0), "source"])? == ""
+    d = kettle_with_cases()
+    d.promises[1] = d.promises[1].replace(",\"source\":${kettle_md("P2", 31)}", "")
+    assert not_refused_new(d, [promise_at("P2", 2, 0), "source"])? == ""
+    d = kettle_with_cases()
+    d.cases[1] = d.cases[1].replace(",\"source\":${kettle_md("AC9", 41)}", "")
+    assert not_refused_new(d, [case_at(2, 0), "source"])? == ""
+}
+test "a next status that sets a fact to itself is refused, in a flow and in others" {
+    let d = kettle()
+    d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'status': {'hot': true}, 'next': {'hot': {'as': 'hot'}}", kettle_md("AC1", 11))
+    assert not_refused(d, ["hot", "AC1", "kettle.md:11"])? == ""
+    d = kettle()
+    d.others[1] = an_entry(2, "SomebodyPours", "'next': {'level': {'as': 'level'}, 'hot': false}", kettle_md("Use", 4))
+    assert not_refused(d, ["level", "others", "kettle.md:4"])? == ""
+    // The value of another fact is no such thing. The right kettle has one in AC2, and here is one more.
+    d = kettle()
+    d.others[1] = an_entry(2, "SomebodyPours", "'next': {'level': {'as': 'shown'}, 'hot': false}", kettle_md("Use", 4))
+    assert explored([(.Kettle, d)])?.code == 1
+}
+test "a promise that the island doesn't have is refused, in a flow and in a case" {
+    let d = kettle_with_cases()
+    d.flows[2].promises = ["P1", "P9"]
+    assert not_refused_new(d, ["AC2, flow 1", "\"P9\""])? == ""
+    d = kettle_with_cases()
+    d.cases[1] = a_case("KettleBlinks", "{'Heats': {}}", 41, ["P9"])
+    assert not_refused_new(d, [case_at(2, 41), "\"P9\""])? == ""
+    // Only the kettle has P1.
+    let l = lamp()
+    l.flows[1].promises = ["P1"]
+    assert not_refused_for(explored([(.Cased, kettle_with_cases()), (.Lamp, l)])?, [["AC2, flow 1", "\"P1\""]]) == ""
+}
+test "an entry that names a note is refused, and the reason says that it is a note" {
+    for what in ["'status': {'told': 'Half'}", "'status': {'level': {'as': 'told'}}", "'response': {'Heats': {'level': {'as': 'told'}}}", "'next': {'told': 'Half'}", "'next': {'shown': {'as': 'told'}}"] {
+        let d = kettle_with_cases()
+        d.flows[0].entries[1] = an_entry(2, "KettleHeats", what, kettle_md("AC1", 11))
+        assert not_refused_new(d, ["AC1", "kettle.md:11", "\"told\"", "a note"])? == ""
+    }
+    let d = kettle_with_cases()
+    d.others[1] = an_entry(2, "SomebodyPours", "'next': {'told': 'Half'}", kettle_md("Use", 4))
+    assert not_refused_new(d, ["others", "kettle.md:4", "\"told\"", "a note"])? == ""
+}
+test "a case that reads a note is refused, and so is a line of the notes that writes a fact" {
+    assert not_refused_new(other_case("KettleBeeps", "{'Shows': {'level': {'as': 'told'}}}"), [case_at(1, 40), "\"told\"", "a note"])? == ""
+    assert not_refused_new(other_note("", "{'hot': true}"), [note_at(1, 20), "\"hot\"", "a fact"])? == ""
+}
+test "a case is refused if others do its step, or if its step also stands in a flow" {
+    assert not_refused_new(other_case("SomebodyPours", "'Nothing'"), [case_at(1, 40), "SomebodyPours"])? == ""
+    let d = kettle_with_cases()
+    d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "KettleBeeps", "", kettle_md("AC4", 16))] })
+    assert not_refused_new(d, [case_at(1, 40), "KettleBeeps"])? == ""
+}
+test "a case for a step of others is refused, also if no entry has this step" {
+    // Without this, the walk leaves the step out, and nobody hears that others do it.
+    let d = kettle_with_cases()
+    d.steps[5] = a_step("KettleBlinks", "Others", ["Heats"], kettle_md("Use", 8))
+    assert not_refused_new(d, [case_at(2, 41), "KettleBlinks"])? == ""
+}
+/// The kettle whose step with the second case has this in place of who does it.
+priv fn blinks_by(who: str) -> Draft {
+    let d = kettle_with_cases()
+    d.steps[5] = d.steps[5].replace("\"by\":\"Product\"", json(who))
+    d
+}
+test "a wrong word for who does a step says nothing about its case" {
+    for who in ["product", "Prodcut"] { assert not_refused_new(blinks_by("'by':'$who'"), ["KettleBlinks", "\"by\"", who.clone()])? == "" }
+    assert not_refused_for(explored([(.Cased, blinks_by("'bye':'Product'"))])?, [["KettleBlinks", "\"bye\""], ["KettleBlinks", "\"by\"", "missing"]]) == ""
+}
+test "a wrong word for who does a step hides no other mistake" {
+    // The case is wrong too, because others do its step.
+    assert not_refused_for(explored([(.Cased, blinks_by("'by':'others'"))])?, [["KettleBlinks", "\"by\"", "others"], [case_at(2, 41), "others do KettleBlinks"]]) == ""
+    // The case has a form that the types don't have.
+    let d = blinks_by("'by':'product'")
+    d.cases[1] = a_case("KettleBlinks", "{'Haets': {}}", 41)
+    assert not_refused_for(explored([(.Cased, d)])?, [["KettleBlinks", "\"by\"", "product"], [case_at(2, 41), "Haets"]]) == ""
+    // The list of what others do has an entry for this step.
+    let e = blinks_by("'by':'product'")
+    e.cases = [e.cases[0].clone()]
+    e.others.push(an_entry(3, "KettleBlinks", "", kettle_md("Use", 9)))
+    assert not_refused_for(explored([(.Cased, e)])?, [["KettleBlinks", "\"by\"", "product"], ["others, entry 3 (kettle.md:9)", "KettleBlinks"]]) == ""
+}
+test "a misspelled key for the name of a promise says nothing about the flows and the cases that name it" {
+    // A flow and a case name P1.
+    let d = kettle_with_cases()
+    d.promises[0] = d.promises[0].replace("\"promise\":", "\"promis\":")
+    assert not_refused_for(explored([(.Cased, d.clone())])?, [["promises, line 1", "\"promis\""], ["promises, line 1", "\"promise\"", "missing"]]) == ""
+    // It hides no name that the island really doesn't have.
+    d.flows[2].promises = ["P1", "P9"]
+    d.cases[1] = a_case("KettleBlinks", "{'Heats': {}}", 41, ["P8"])
+    assert not_refused_for(explored([(.Cased, d)])?, [["promises, line 1", "\"promis\""], ["promises, line 1", "\"promise\"", "missing"], ["AC2, flow 1", "\"P9\""], [case_at(2, 41), "\"P8\""]]) == ""
+}
+test "a case with a status or a next status is refused" {
+    for key in ["status", "next"] {
+        let d = kettle_with_cases()
+        d.cases[0] = d.cases[0].replace("\"step\":", "\"$key\":{\"hot\":true},\"step\":")
+        assert not_refused_new(d, [case_at(1, 40), "\"$key\""])? == ""
+    }
+}
+test "a case with a form that the line of its step doesn't name is refused" {
+    let d = other_case("KettleBeeps", "{'Heats': {}}")
+    d.steps[4] = a_step("KettleBeeps", "Product", ["Shows"], kettle_md("Use", 7))
+    assert not_refused_new(d, [case_at(1, 40), "Heats"])? == ""
+}
+test "every misfit of the new parts stands in the same list as the other ones" {
+    let d = kettle_with_cases()
+    d.flows[0].entries[1] = an_entry(2, "KettleHeats", "'status': {'levle': 'Half'}", kettle_md("AC1", 11))
+    d.notes[0] = a_note(["KettleBeeps"], "", "{'told': 'Ful'}", 20)
+    d.promises[0] = never("P1", "{'notde': true}", 30)
+    d.cases[0] = a_case("KettleBeeps", "{'Shows': {'hot': 'yes'}}", 40)
+    assert not_refused_for(explored([(.Cased, d)])?, [["levle", "kettle.md:11"], [note_at(1, 20), "Ful"], [promise_at("P1", 1, 30), "notde"], [case_at(1, 40), "yes"]]) == ""
+}
+test "a key that has to be there is missed in each new part" {
+    // Each one: the part, and the text of the key with its value.
+    for (at, key, text) in [(promise_at("P1", 1, 30), "when", "\"when\":\"Always\","), (promise_at("P1", 1, 30), "never", "\"never\":{\"noted\": true},")] {
+        let d = kettle_with_cases()
+        d.promises[0] = d.promises[0].replace(text, "")
+        assert not_refused_new(d, [at.clone(), "\"$key\""])? == ""
+    }
+    for (key, text) in [("step", "\"step\":\"KettleBeeps\","), ("response", "\"response\":{\"Shows\": {\"level\": \"Half\"}},")] {
+        let d = kettle_with_cases()
+        d.cases[0] = d.cases[0].replace(text, "")
+        assert not_refused_new(d, [case_at(1, 40), "\"$key\""])? == ""
+    }
+    let d = kettle_with_cases()
+    d.notes[0] = d.notes[0].replace("\"next\":{\"noted\": true},", "")
+    assert not_refused_new(d, [note_at(1, 20), "\"next\""])? == ""
+}
+test "a name that stands twice in a status or a response of the new parts is refused" {
+    let twice = "{'level': 'Half', 'level': 'Full'}"
+    assert not_refused_new(other_note("'status': $twice", "{'noted': true}"), [note_at(1, 20), "level"])? == ""
+    assert not_refused_new(other_note("'response': {'Shows': $twice}", "{'noted': true}"), [note_at(1, 20), "level"])? == ""
+    assert not_refused_new(other_case("KettleBeeps", "{'Shows': $twice}"), [case_at(1, 40), "level"])? == ""
+}

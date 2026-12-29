@@ -1,0 +1,324 @@
+/// The walk of one island, and what it gives: a proof of something wrong, or why nobody knows.
+namespace darq_twin
+
+/// A step without an entry. `way`: the shortest way to the nearest such place. `places`: in how many situations.
+@derive(Eq)
+pub struct Hole { pub step: u64, pub way: Vec<u64>, pub places: u64 }
+/// Two parts of the data that disagree, and the step that both are about.
+@derive(Copy, Eq)
+pub struct Dispute { pub step: u64, pub clash: Clash }
+
+/// A line of a promise that breaks, and what proves it.
+@derive(Eq)
+pub struct Break { pub line: u64, pub proof: Proof }
+@derive(Eq)
+pub enum Proof {
+    /// The shortest way that the walk found to a situation where the line breaks.
+    Way(Vec<u64>),
+    /// This single case, alone at the start.
+    Case(u64),
+}
+
+/// Work that never ends: steps of the product that go round, and the way to the place where the first one begins.
+@derive(Eq)
+pub struct Circle { pub way: Vec<u64>, pub steps: Vec<u64> }
+
+/// The last line of an island. `cut`: the situations where a type cut the walk. `cases`: the single cases, which are no situations. `limit`: the walk stopped there.
+@derive(Copy, Eq)
+pub struct Counts { pub situations: u64, pub cut: u64, pub cases: u64, pub limit: Option<u64> }
+
+/// What the walk and the cases found. Each one is a proof, and none of them is a pass.
+pub enum Found { Breaks(Vec<Break>), Holes(Vec<Hole>), Disputes(Vec<Dispute>), NeverEnds(Circle) }
+/// `left_out`: the steps to the nearest situation where the walk left out a step, because a promise breaks there, or because the data disagrees.
+pub struct Finding { pub found: Found, pub counts: Counts, pub left_out: Option<u64> }
+/// What `explore` says about an island if it knows: something is wrong, or the island holds.
+pub enum Verdict { Finds(Finding), Holds(darq_twin.holds.Holds) }
+
+/// Why nobody knows. A new reason is a new variant.
+@derive(Copy, Eq)
+pub enum Doubt {
+    /// The way to a hole of this step gave another result when it was played again.
+    HoleDiffers { step: u64 },
+    /// The same for the way to a break of this line of a promise.
+    BreakDiffers { line: u64 },
+    /// This case gave another result when it was tried again.
+    CaseDiffers { case: u64 },
+    /// The circle, or the way to it, gave another result when it was played again.
+    CircleDiffers,
+    /// This case can't happen at the start, so nobody tried it.
+    NotTried { case: u64 },
+    Stopped { limit: u64 },
+    /// The walk reached no end, so nobody checked this line about it.
+    NoEnd { line: u64 },
+    /// The island has no promise.
+    NoPromise,
+    /// The product does no step, in no place of the walk and in no case, and it answers no step of others.
+    NoProductStep,
+    /// The step of this entry happens in no place that it covers.
+    Unused { entry: u64 },
+    /// The walk without this criterion proves nothing wrong, so nobody would notice that it is gone.
+    NotNoticed { criterion: u64 },
+    /// The walk without this criterion stopped, so nobody knows about the rest of it.
+    StoppedWithout { criterion: u64, limit: u64 },
+    /// A type stops an entry of a flow at this step, so nobody knows what the product does there.
+    StopsStep { step: u64 },
+    /// A type stops this line of the notes, so nobody knows the real value of its note.
+    StopsNote { line: u64 },
+    /// So many walks for a wrong answer stopped.
+    StoppedWrong { walks: u64, limit: u64 },
+    /// So many searches for what people can hear stopped.
+    StoppedHearing { searches: u64, limit: u64 },
+    /// So many wrong answers gave another result when they were tried again.
+    WrongDiffers { answers: u64 },
+    /// This line of a promise breaks for no wrong answer, and also not when a criterion is gone.
+    NeverBreaks { line: u64 },
+    /// A criterion names a promise that breaks for none of its own wrong answers. `named`: the place of the two in the list of the machine.
+    NotForIts { named: u64 },
+    /// This line of the notes changes a note in no walk and for no case.
+    UnusedNote { line: u64 },
+}
+/// Nobody knows if this island holds. It is a failure and no answer, so nobody can take it for a pass. `tried`: `.None` if no wrong answer was tried.
+pub struct NoProof { pub doubts: Vec<Doubt>, pub counts: Counts, pub tried: Option<Tried> }
+
+/// Checks the island. `again`: the machine that plays each way and tries each case once more, before anybody sees it.
+pub fn Machine.explore(m: Machine, again: Machine, limit: u64) -> Verdict fails { NoProof } {
+    let w = m.walk(limit)
+    let doubts: Vec<Doubt> = try {
+        if m.finds(again, w)? is .Some(found) { return .Finds(Finding { found: found.clone(), counts: w.counts, left_out: w.left_out }) }
+        []
+    } catch { Differs { doubts: differs } => differs }
+    // What a plan proves is a question only if its walk found nothing.
+    let found_nothing = doubts.is_empty()
+    // Behind its limit the walk can still come to a step or an answer of the product, and to an entry that it didn't use yet.
+    let stopped = w.counts.limit.is_some()
+    // Each reason, because UNSURE names them all.
+    if found_nothing && m.promises.is_empty() { doubts.push(.NoPromise) }
+    if found_nothing && !stopped && !w.product_acts { doubts.push(.NoProductStep) }
+    if stopped { doubts.push(.Stopped { limit }) }
+    for case in w.untried { doubts.push(.NotTried { case }) }
+    doubts.append_cloned(w.stops)
+    for line in w.unchecked { doubts.push(.NoEnd { line }) }
+    if found_nothing && !stopped { for entry in w.unused { doubts.push(.Unused { entry }) } }
+    let proved = Proved { broke: [], wrote: w.wrote }
+    if found_nothing { doubts.append_cloned(m.doubted_criteria(again, limit, mut proved)) }
+    // A wrong answer shows something only if everything else is right.
+    let tried: Option<Tried> = if doubts.is_empty() { m.try_wrong_answers(again, limit, proved, mut doubts) } else { .None }
+    .Holds(darq_twin.holds.without_doubt(doubts, w.counts, tried)?)
+}
+
+/// Walks the island without each criterion in turn. A criterion counts if this walk proves that something is wrong. A doubt is no such proof, and a walk that stopped is a reason of its own.
+/// `proved` takes what these walks show, because a promise can also break without a criterion.
+priv fn Machine.doubted_criteria(m: Machine, again: Machine, limit: u64, mut proved: Proved) -> Vec<Doubt> {
+    let doubts: Vec<Doubt> = []
+    for criterion in 0..m.criteria() {
+        let counts = try {
+            let shown = m.without(criterion).other_walk(again.without(criterion), limit)?
+            proved.add(criterion, shown)
+            shown.found.is_some()
+        } catch {
+            Stopped { .. } => { doubts.push(.StoppedWithout { criterion, limit }); continue },
+            Differs { .. } => false,
+        }
+        if !counts { doubts.push(.NotNoticed { criterion }) }
+    }
+    doubts
+}
+/// What another product shows: the data without a criterion, or with a wrong answer. `wrote`: the lines of the notes that changed a note there.
+pub struct Other { pub found: Option<Found>, pub wrote: Vec<u64> }
+/// Walks another product, and plays again what it finds. If the walk stopped, nobody knows its rest, also if it found something before its limit.
+pub fn Machine.other_walk(m: Machine, again: Machine, limit: u64) -> Other fails { Stopped, Differs } {
+    let w = m.walk(limit)
+    if w.counts.limit.is_some() { fail Stopped { until: move w.reached } }
+    Other { found: m.finds(again, w)?, wrote: w.wrote.clone() }
+}
+
+/// What one walk saw, with its cases. Nothing of it was played again, so it is no proof yet.
+priv struct Walk {
+    priv reached: Reached
+    priv breaks: Vec<Break>
+    priv holes: Vec<Hole>
+    priv disputes: Vec<Dispute>
+    /// The cases that can't happen at the start.
+    priv untried: Vec<u64>
+    /// The lines about the end that no end checked.
+    priv unchecked: Vec<u64>
+    /// The lines of the notes that changed a note.
+    priv wrote: Vec<u64>
+    // Only `explore` asks for the next three, for the walk of the data.
+    /// What a type stops: an entry of a flow or a line of the notes, each one once.
+    priv stops: Vec<Doubt>
+    // Behind a limit nobody knows these two.
+    /// The entries whose step happened in no place that they cover.
+    priv unused: Vec<u64>
+    /// A step of the product happened, in a place of the walk or as a case, or the product answered a step of others.
+    priv product_acts: bool
+    priv left_out: Option<u64>
+    priv counts: Counts
+}
+/// Walks the island in every possible order, and tries each case alone. It doesn't stop at its first finding, but only at its end or its limit.
+priv fn Machine.walk(m: Machine, limit: u64) -> Walk {
+    // What the walk found before its limit stays true. The limit isn't lost here: it goes into the counts, and whoever reads a walk has to ask for it.
+    let (reached, stopped) = try { (m.search(limit)?, false) } catch { Stopped { until } => (until, true) }
+    let counts = Counts { situations: reached.len(), cut: 0, cases: m.cases(), limit: if stopped { .Some(limit) } else { .None } }
+    let w = Walk { reached, breaks: [], holes: [], disputes: [], untried: [], unchecked: m.lines(.InTheEnd), wrote: [], stops: [], unused: [e for e in 0..m.rules.len()], product_acts: false, left_out: .None, counts }
+    for i in 0..w.reached.len() {
+        // A situation that can't be read again is one that nobody looked at.
+        let .Some(now) = w.reached.at(i) else { w.counts.limit = .Some(limit); break }
+        // Each end checks all lines about it.
+        if !w.unchecked.is_empty() && m.is_end(now) { w.unchecked = [] }
+        // The situations are in the order of their distance, so the first one is the nearest: for a break here, and for a hole below.
+        let broken = m.broken(now)
+        for line in broken { if !w.breaks.any({ b => b.line == line }) { w.breaks.push(Break { line, proof: .Way(w.reached.way(i)) }) } }
+        // The search tried no step here either.
+        if !broken.is_empty() { w.left_out = .Some(w.left_out ?? w.reached.way(i).len()); continue }
+        let is_cut = false
+        for step in m.steps() {
+            match m.place(now, step) {
+                .Hole => match w.holes.find_index({ h => h.step == step }) {
+                    .Some(h) => { w.holes[h].places += 1 },
+                    .None => w.holes.push(Hole { step, way: w.reached.way(i), places: 1 }),
+                },
+                .Disagree(clashes) => { w.left_out = .Some(w.left_out ?? w.reached.way(i).len()); add(step, clashes, mut w.disputes) },
+                .Cut => {
+                    is_cut = true
+                    if !m.stops_others(now, step) { w.stop(.StopsStep { step }) }
+                },
+                // Only here the step happens. Where a type cuts it, or where the data disagrees, nothing uses an entry.
+                .Goes { form, parts, .. } => {
+                    m.look_at_notes(now, step, form, parts, mut w)
+                    if !w.product_acts { w.product_acts = m.own.contains(step) || m.answers_others(now, step) }
+                    if !w.unused.is_empty() { w.unused = [e for e in w.unused if !m.covers(e, now, step)] }
+                },
+            }
+        }
+        if is_cut { w.counts.cut += 1 }
+    }
+    m.try_cases(mut w)
+    w
+}
+/// Tries each case alone at the start.
+priv fn Machine.try_cases(m: Machine, mut w: Walk) {
+    // A line that the start breaks already isn't broken by a case.
+    let at_start = m.forbids(m.start(), .Always)
+    for case in 0..m.cases() {
+        let step = m.case_step(case)
+        match m.tried(case) {
+            .Goes { form, parts, after } => {
+                w.product_acts = true
+                m.look_at_notes(m.start(), step, form, parts, mut w)
+                for line in m.forbids(after, .Always) { if !at_start.contains(line) { w.breaks.push(Break { line, proof: .Case(case) }) } }
+            },
+            .Disagree(clashes) => add(step, clashes, mut w.disputes),
+            .Cut | .Hole => w.untried.push(case),
+        }
+        for other in case + 1..m.cases() {
+            if m.case_step(other) == step && m.answer(case) is .Some(a) && m.answer(other) is .Some(b) && a != b { add(step, [Clash { one: case, other, about: .Response }], mut w.disputes) }
+        }
+    }
+}
+
+/// Looks at the lines of the notes that write at this step.
+priv fn Machine.look_at_notes(m: Machine, now: Vec<u64>, step: u64, form: u64, parts: Vec<u64>, mut w: Walk) {
+    for line in m.writers(now, step, form, parts) {
+        // A line that writes only what is there already does nothing, so nothing uses it.
+        if !w.wrote.contains(line) && m.changes_note(line, now, parts) { w.wrote.push(line) }
+        if m.stops_note(line, now) { w.stop(.StopsNote { line }) }
+    }
+}
+priv fn Walk.stop(mut w: Walk, what: Doubt) { if !w.stops.contains(what) { w.stops.push(what) } }
+
+/// A proof gave another result when it was played again. So nobody knows, and no word is said.
+pub struct Differs { pub doubts: Vec<Doubt> }
+/// What this walk proves: the first word that fits. `again` has to play each break, each hole and the circle with the same result. What disagrees has no way, so nothing is played again for it.
+/// `.None`: the walk found nothing.
+priv fn Machine.finds(m: Machine, again: Machine, w: Walk) -> Option<Found> fails { Differs } {
+    let doubts = [match b.proof { .Way(_) => Doubt.BreakDiffers { line: b.line }, .Case(case) => Doubt.CaseDiffers { case } } for b in w.breaks if !again.proves(b)]
+    if doubts.is_empty() && !w.breaks.is_empty() { return .Some(.Breaks(w.breaks.clone())) }
+    for h in w.holes { if !again.has_hole(h) { doubts.push(.HoleDiffers { step: h.step }) } }
+    if !doubts.is_empty() { fail Differs { doubts } }
+    if !w.holes.is_empty() { return .Some(.Holes(w.holes.clone())) }
+    if !w.disputes.is_empty() { return .Some(.Disputes(w.disputes.clone())) }
+    let .Some(circle) = m.circle(w.reached) else { return .None }
+    if !again.goes_round(circle) { fail Differs { doubts: [.CircleDiffers] } }
+    .Some(.NeverEnds(circle.clone()))
+}
+
+/// Each two are shown once for a step and for each thing that they give differently.
+priv fn add(step: u64, clashes: Vec<Clash>, mut disputes: Vec<Dispute>) {
+    for clash in clashes {
+        let d = Dispute { step, clash }
+        if !disputes.contains(d) { disputes.push(d) }
+    }
+}
+
+/// Plays a way from the start, and gives back the situation at its end. `.None`: one of its steps goes nowhere.
+priv fn Machine.played(m: Machine, way: Vec<u64>) -> Option<Vec<u64>> {
+    let now = m.start()
+    for step in way {
+        let .Goes { after, .. } = m.place(now, step) else { return .None }
+        now = after.clone()
+    }
+    .Some(now)
+}
+/// Plays the way of this hole. True: at its end, the step has no entry.
+pub fn Machine.has_hole(m: Machine, h: Hole) -> bool { m.played(h.way).map_or(false, { move now => m.place(now, h.step) is .Hole }) }
+/// Plays the way of this break, or tries its case. True: after that, the line of the promise breaks.
+pub fn Machine.proves(m: Machine, b: Break) -> bool {
+    match b.proof {
+        .Way(way) => m.played(way).map_or(false, { move now => m.broken(now).contains(b.line) }),
+        .Case(case) => m.tried(case) is .Goes { after, .. } && m.forbids(after, .Always).contains(b.line),
+    }
+}
+/// Plays the way to this circle, and then its steps. True: each step is work, and after the last one the facts are as before the first.
+pub fn Machine.goes_round(m: Machine, c: Circle) -> bool {
+    let .Some(first) = m.played(c.way) else { return false }
+    let now = first.clone()
+    for step in c.steps {
+        let .Some(after) = m.work(now, step) else { return false }
+        now = after.clone()
+    }
+    m.facts(now) == m.facts(first)
+}
+
+// ---------- Work that never ends
+
+/// What the search for a circle knows about a place. `at`: where the place stands on the way of the search.
+@derive(Copy, Eq)
+priv enum Mark { New, OnTheWay { at: u64 }, Done }
+/// A place on the way of the search, and how many steps of the product it has tried there.
+@derive(Copy)
+priv struct Visit { priv place: u64, priv tried: u64 }
+
+/// Follows the work of the product from each place that the walk reached. If it leads back to a place on its own way, the steps from there on are a circle.
+priv fn Machine.circle(m: Machine, reached: Reached) -> Option<Circle> {
+    // Only the facts decide where the work goes on. So all situations with the same facts are one place, and the nearest one stands for it.
+    // Lines of the notes that disagree would stop the work too, but then the word was DISAGREE already.
+    let places: Map<Vec<u64>, u64> = Map.new()
+    let marks: Vec<Mark> = [.Done for _ in 0..reached.len()]
+    for i in 0..reached.len() {
+        if reached.at(i) is .Some(now) && !places.contains(m.facts(now)) { places.insert(m.facts(now), i); marks[i] = .New }
+    }
+    for first in 0..marks.len() {
+        if marks[first] != .New { continue }
+        marks[first] = .OnTheWay { at: 0 }
+        let way: Vec<Visit> = [Visit { place: first, tried: 0 }]
+        while !way.is_empty() {
+            let last = way.len() - 1
+            let Visit { place, tried } = way[last]
+            // No circle leads through a place where every step was tried.
+            if tried == m.own.len() { marks[place] = .Done; way.truncate(last); continue }
+            way[last].tried += 1
+            // A step that is no work, or that leads behind the limit of the walk, goes nowhere.
+            let .Some(now) = reached.at(place) else { continue }
+            let .Some(after) = m.work(now, m.own[tried]) else { continue }
+            let .Some(next) = places.lookup(m.facts(after)) else { continue }
+            match marks[next] {
+                .New => { marks[next] = .OnTheWay { at: way.len() }; way.push(Visit { place: next, tried: 0 }) },
+                // The last step that each place tried leads to the one after it, and the last place leads back to `next`.
+                .OnTheWay { at } => return .Some(Circle { way: reached.way(next), steps: [m.own[way[i].tried - 1] for i in at..way.len()] }),
+                .Done => {},
+            }
+        }
+    }
+    .None
+}

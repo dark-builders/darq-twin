@@ -1,0 +1,8 @@
+/// An example to learn from: the small twin of a library, where the product does a step by itself. Its plan is `book.md`.
+Package {
+    name: "library_book"
+    version: "0.1.0"
+    entry: "library_book.main"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "darq_twin", source: .Path { path: "../.." }, caps: [.Fs, .Stdio] }]
+}

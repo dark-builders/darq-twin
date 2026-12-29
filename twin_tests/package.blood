@@ -1,0 +1,8 @@
+/// darq-twin's own spec as a twin.
+Package {
+    name: "twin_tests"
+    version: "0.1.0"
+    entry: "twin_tests.main"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "darq_twin", source: .Path { path: ".." }, caps: [.Fs, .Stdio] }]
+}
