@@ -39,7 +39,7 @@ blood check && blood lint                              # at the end, both withou
 ```
 
 - **Run a twin in its own folder,** because it reads its data from the folder where you are. From the root it ends with exit code 2.
-- **The output of `explore` stands in the docs.** If it changes, take each block from a new run. In the README and in `examples/`, each block also has a picture with the same text, `docs/assets/explore_*.svg`.
+- **The output of `explore` stands in the docs.** If it changes, take each block from a new run. In the README and in `examples/`, each block also has a picture with the same text, `docs/assets/explore_*.svg`. [The pictures](docs/pictures.md) says how to make one.
 - **The lines of the spec are cited.** A new line in the middle moves all lines below it, and then the sources in `plan.json` are wrong. Put a new criterion at the end.
 - **GitHub runs the same commands** for each push to `main` and each pull request: `.github/workflows/check.yml`.
 - **A newer Blood asks by itself** if it may download the version in `workspace.blood`. Without a terminal it stops and names the command, unless `BLOOD_TOOLCHAIN_AUTO=1` is set.

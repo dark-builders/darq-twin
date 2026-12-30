@@ -21,6 +21,8 @@ A plan says what the software does (its criteria, AC) and what must never be (it
 >   - If the door is shut and the other door is open, it stays shut.
 > - **AC2** A cleared door is opened.
 >   - If the door is cleared, it becomes open.
+> - **AC3** An open door is shut.
+>   - If the door is open, it becomes shut.
 > - **P1** The two doors are never both open.
 
 In the twin, P1 is a few lines of data:
@@ -70,7 +72,7 @@ So the plan gets an interlock. Only AC2 changes: a cleared door checks the other
 
 With the same four steps, the outer door now stays cleared. [The airlock with its interlock](examples/airlock_with_interlock/) tries all 8 situations, and the word is HOLDS.
 
-The last line of the output counts what was tried. [What HOLDS means](docs/what-holds-means.md#what-the-numbers-say) explains each number.
+The last lines of the output count what was tried. [What HOLDS means](docs/what-holds-means.md#what-the-numbers-say) explains each number.
 
 ## Why before you build
 

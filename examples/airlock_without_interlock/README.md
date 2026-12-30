@@ -4,10 +4,13 @@ An airlock has two doors, and they must never both be open. A cleared door is re
 
 ![Four steps. The inner door is cleared, the outer door is cleared, the inner door opens, and the outer door opens too: both are open](../../docs/assets/airlock_without_interlock.svg)
 
-> - **AC1** A shut door is cleared.
+> - **AC1** A shut door is cleared. (P1)
 >   - If the door is shut and the other door is not open, it becomes cleared.
+>   - If the door is shut and the other door is open, it stays shut.
 > - **AC2** A cleared door is opened.
 >   - If the door is cleared, it becomes open.
+> - **AC3** An open door is shut.
+>   - If the door is open, it becomes shut.
 > - **P1** The two doors are never both open.
 
 The airlock is the one from [Blood's page](https://blood-lang.org/#verify), written here as a plan. The repaired plan is in [the airlock with its interlock](../airlock_with_interlock/).

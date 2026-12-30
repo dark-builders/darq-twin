@@ -15,6 +15,7 @@ For people and coding agents who change the tool:
 | [The architecture](architecture.md) | You want to know which file does what, what it must never do, and where a change goes. |
 | [How darq-twin uses Blood](blood.md) | You know Blood, or you look for a project to learn from: services, failures, the package `verify`, and the tests. |
 | [The spec](../twin_tests/spec.md) | You want the exact list of what the tool has to do. |
+| [The pictures](pictures.md) | The output of `explore` changed, and its pictures have to be made again. |
 
 ## Twins to learn from
 
