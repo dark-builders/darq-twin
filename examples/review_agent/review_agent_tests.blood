@@ -182,6 +182,17 @@ test "a rule that is left out and still in the data, and a rule that is on the l
     let twice = rules_with("[\n", "[\n  {\"number\": \"AC1\", \"line\": 7, \"text\": \"The bell answers\", \"place\": \"LeftOut\", \"why\": \"Later.\"},\n")
     assert said(BELL, twice, named())? == "The rule AC1 (bell.md:7) is on the list twice"
 }
+/// The list of the bell with a second rule for line 7.
+priv fn both(text: str, place: str) -> str { rules_with("[\n", "[\n  {\"number\": \"AC1\", \"line\": 7, \"text\": \"$text\", $place},\n") }
+test "two rules in one line get two rows, each with its own words and its own place" {
+    let plan = BELL.replace("The bell answers.", "The bell answers. It also blinks.")
+    assert said(plan, both("It also blinks", "\"place\": \"Twin\""), named())? == ""
+    assert said(plan, both("It also blinks", "\"place\": \"Open\", \"why\": \"When?\""), named())? == "The rule AC1 (bell.md:7) is open"
+    let sources: Vec<(str, u64)> = [("Use", 3), ("AC1", 7), ("AC1", 8), ("D4", 12), ("AC2", 17)]
+    assert said(plan, both("It also blinks", "\"place\": \"LeftOut\", \"why\": \"The owner said so.\""), sources)? == ""
+    // A row with a part of the words of another one is the same rule.
+    assert said(plan, both("bell answers", "\"place\": \"Twin\""), named())? == "The rule AC1 (bell.md:7) is on the list twice"
+}
 test "a twin can have two plans, each with its list" {
     let rows = "[{\"number\": \"D1\", \"line\": 9, \"text\": \"It opens\", \"place\": \"Twin\"}]"
     let source = "{\"source\": {\"doc\": \"../docs/door.md\", \"number\": \"D1\", \"line\": 9}}"

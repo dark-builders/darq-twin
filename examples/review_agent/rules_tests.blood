@@ -13,7 +13,7 @@ priv const FOLDER: str = "examples/review_agent/"
 /// Where a rule is: in the data, left out for a reason, or open, because the plan doesn't say enough.
 @derive(Copy, Eq, std.Json)
 pub enum Place { Twin, LeftOut, Open }
-/// One line of the list: the number of the rule or its heading, its line in the plan, the first words of this line, and its place.
+/// One line of the list: the number of the rule or its heading, its line in the plan, some words of it, and its place. Two rules in one line are two of them, each with its own words.
 @derive(std.Json)
 @std.Json(deny_unknown_fields)
 priv struct Rule { number: str, line: u64, text: str, place: Place, why: str = "" }
@@ -45,7 +45,7 @@ priv fn misfits(plans: Vec<(str, str, str)>, data: Vec<str>) -> Vec<str> fails {
             let wrong = if line != "" { line }
                 else if r.text.trim().is_empty() || !lines[r.line - 1].contains(r.text) { "is wrong: this line doesn't say \"${r.text}\"" }
                 else if [n for n in 1..=lines.len() if lines[n - 1].contains(r.text) && rule_at(lines, n).0 == r.number].len() > 1 { "is not clear: another line of it says \"${r.text}\", too" }
-                else if placed.contains(r.line) { "is on the list twice" }
+                else if rules.filter({ o => o.line == r.line && (o.text.contains(r.text) || r.text.contains(o.text)) }).len() > 1 { "is on the list twice" }
                 else { "" }
             if wrong == "" { placed.push(r.line) } else { found.insert("The rule ${r.number} ($doc:${r.line}) $wrong") }
         }
@@ -64,7 +64,7 @@ priv fn misfits(plans: Vec<(str, str, str)>, data: Vec<str>) -> Vec<str> fails {
             if !placed.contains(r.line) { continue }
             let wrong = match r.place {
                 .Twin => if named.contains(r.line) || begun.contains(r.line) { "" } else { "is not in the twin: no source in the data names it" },
-                .LeftOut => if r.why.trim().is_empty() { "is left out without a reason" } else if named.contains(r.line) { "is left out, but a source in the data names it" } else { "" },
+                .LeftOut => if r.why.trim().is_empty() { "is left out without a reason" } else if named.contains(r.line) && !rules.any({ o => o.line == r.line && o.place == .Twin }) { "is left out, but a source in the data names it" } else { "" },
                 .Open => if r.why.trim().is_empty() { "is open without a question: write it into \"why\"" } else { "is open" },
             }
             if wrong != "" { found.insert("The rule ${r.number} ($doc:${r.line}) $wrong") }
