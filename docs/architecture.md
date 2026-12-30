@@ -1,86 +1,111 @@
-# How darq-twin is built, and why
+# The architecture of darq-twin
 
-This is for people and coding agents who want to change the tool, or to know why they can trust it. To use it, start with [the README](../README.md) and [the guide](new-twin.md). What the tool has to do stands in [the spec](../twin_tests/spec.md).
+This page is for people and coding agents who change the tool, or who want to know why they can trust it. To use the tool, start with [the README](../README.md), [How it works](how-it-works.md) and [the guide](new-twin.md). What the tool has to do stands in [the spec](../twin_tests/spec.md), and what it takes from its language in [How darq-twin uses Blood](blood.md).
 
-## One run, from the data to the exit code
+The tool is nine files in `src/`. One of them talks to the world, one makes the text, and seven calculate.
 
-The door of [the parcel locker](../examples/parcel_locker/) opens with a code. Three wrong codes lock it, and promise P2 says: "A locked door never counts a code."
-
-**The types** are Blood code. They say what can be true, what can happen, and what the door can answer. Shortened:
-
-```blood
-pub enum Tries { None, One, Two, Three }
-pub struct Door { pub wrong: Tries = .None, pub open: bool = false }           // the facts
-pub struct DoorNotes { pub answered_when_locked: bool = false }                // the notes
-pub enum DoorStep { SomebodyTypesRightCode, SomebodyTypesWrongCode, SomebodyClosesDoor }
-pub enum DoorSays { Nothing, Opens { for_right_code: bool = false }, Refuses { counted: bool = false } }
-```
-
-**The data file**, `door.json`, has all the rules. This is what AC3 says about a wrong code at a locked door. A line of the notes remembers if such a door counted one, and P2 forbids that note. Each part also names its source, left out here:
-
-```text
-flow AC3    {"n": 1, "step": "SomebodyTypesWrongCode", "status": {"wrong": "Three"}, "response": {"Refuses": {"counted": false}}}
-notes       {"steps": ["SomebodyTypesRightCode", "SomebodyTypesWrongCode"], "status": {"wrong": "Three"},
-             "response": {"Refuses": {"counted": true}}, "next": {"answered_when_locked": true}}
-promises    {"promise": "P2", "when": "Always", "never": {"answered_when_locked": true}}
-```
-
-`blood run -- explore` now goes this way:
+## Who uses whom
 
 ```mermaid
 flowchart TD
-  types["types of an island<br>(Blood)"] --> shape["shape<br>names and values as lists"]
-  shape --> machine["machine<br>the data, checked. Every name is a number"]
-  file["data file<br>(JSON)"] --> data["data<br>the format of the file"] --> machine
-  machine -->|"something doesn't fit"| refused["nothing was checked<br>exit code 2"]
-  machine --> walk["walk, with search<br>every order, each single case"]
-  walk -->|"a proof, played again"| finds["BREAKS, HOLE, DISAGREE, NEVER ENDS<br>exit code 1"]
-  walk -->|"nothing found"| wrong["walk and wrong<br>without each criterion, with each wrong answer"]
-  walk -->|"a doubt"| unsure["UNSURE<br>exit code 1"]
-  wrong -->|"a doubt"| unsure
-  wrong -->|"no doubt at all"| holds["holds<br>HOLDS, exit code 0"]
+  commands["commands.blood<br>reads the data, writes the result"] --> layout["layout.blood<br>makes the text"]
+  commands --> core
+  layout -. "reads what was found" .-> core
+  subgraph core["five files that use each other"]
+    walk["walk.blood"] <==> holds["holds.blood"]
+    walk <==> wrong["wrong.blood"]
+    wrong <==> search["search.blood"]
+    wrong <==> machine["machine.blood"]
+  end
+  search --> verify(["package verify"])
+  core --> data["data.blood<br>the format of the data file"]
+  data --> shape["shape.blood<br>the types of an island"]
 ```
 
-1. **Read.** The tool reads the types and the data of every island, before the first walk. If one name in one file is wrong, it lists everything that doesn't fit, and walks nothing.
-2. **Count.** From here on there are only numbers. A situation is one number for each fact and each note. The closed door that nobody touched is `0, 0, 0, 0`, because the real door has one more note.
-3. **Walk.** From the start, the tool tries each step in each situation that it reaches. A wrong code leads to `1, 0, 0, 0`. The door has 5 situations, and then nothing new comes.
-4. **Look.** In each situation it asks: does a promise break? Does each step have an entry? Do two entries disagree? Then it tries each single case, and looks for work that goes round in a circle.
-5. **Doubt.** The door has none of that. Now the tool asks if this proves anything: it takes away each criterion in turn, and then puts in one wrong answer at a time.
-6. **Say.** No doubt is left, so the word is HOLDS. The exit code of the run is the highest one of its islands.
+An arrow from A to B says: something in A names a function, a type or a value of B. A thick arrow goes both ways. The picture shows the shape, and it leaves out some arrows. This table has every use:
 
-Now change `"counted": false` in the entry above to `true`. Step 4 finds the note `answered_when_locked`, and the door ends there. The screen still holds, but the exit code of the run is now 1. This is what you read about the door:
+| File | It uses |
+|---|---|
+| `commands.blood` | `layout`, `walk`, `machine`, `shape` |
+| `layout.blood` | `walk`, `holds`, `wrong`, `machine`, `data`, `shape` |
+| `walk.blood` | `holds`, `wrong`, `search`, `machine`, `data` |
+| `holds.blood` | `walk`, `wrong` |
+| `wrong.blood` | `walk`, `search`, `machine`, `data`, `shape` |
+| `search.blood` | `wrong`, `machine`, and the package `verify` |
+| `machine.blood` | `wrong`, `data`, `shape` |
+| `data.blood` | `shape` |
+| `shape.blood` | no other file |
 
-```text
-✖ BREAKS      door
-│ promises, line 2, P2 (locker.md:21) breaks
-│   the shortest way is SomebodyTypesWrongCode · SomebodyTypesWrongCode · SomebodyTypesWrongCode · SomebodyTypesWrongCode
-╰ 6 situations, 0 where a type cut the walk, no wrong answer was tried
+`blood show NAME --callers --kind all`, asked for every name of every file, gives 26 of these 28 uses between the files. The other two were found by reading: `walk.blood` and `wrong.blood` write `.Always` and `.InTheEnd`, the values of `src/data.blood::When`.
+
+- **The world is at the top only.** Nothing uses `commands.blood`, and only `commands.blood` uses `layout.blood`. No other file has `needs`, so nothing below reads a file or writes a line.
+- **The way in has one direction.** `shape.blood` uses no other file, and `data.blood` uses only `shape.blood`.
+- **Five files are one group, without layers.** All files but `holds.blood` share the namespace `darq_twin`, and Blood has no imports, so a file can name everything in its namespace, but for a `priv fn` on a type. `Machine` has methods in five files, each one in the file of its topic: 37 in `machine.blood`, 12 in `walk.blood` and 10 in `wrong.blood`. Four pairs use each other:
+  - `walk.blood` and `wrong.blood`: `Machine.explore` ends with `Machine.try_wrong_answers`. That one walks each wrong answer with `Machine.other_walk`, and it names its doubts with `Doubt`.
+  - `wrong.blood` and `search.blood`: `Machine.way_to_hear` asks `Machine.search_both`. The model there, `SideBySide`, asks `Machine.both` what two products do in one step. So only `search.blood` names `verify`.
+  - `wrong.blood` and `machine.blood`: `Machine.with` puts a `Wrong` into a copy of the machine. It stands next to `Machine.without`, which also makes a changed copy.
+  - `walk.blood` and `holds.blood`: `explore` calls `without_doubt`, and `without_doubt` takes the list of `Doubt` and fails with `NoProof`. `holds.blood` is a file of its own only because the seal needs a namespace of its own.
+
+## One run, from the data to the exit code
+
+```mermaid
+flowchart TD
+  main(["main of a twin"]) -->|"island, run"| cmd["command_of"]
+  cmd -->|"schema"| shapes["shapes<br>types only, no file"]
+  cmd -->|"explore"| machines["machines<br>read and check all islands"]
+  cmd -->|"no such command"| refuse
+  machines -->|"a misfit in any island"| refuse["refuse<br>stderr, exit code 2"]
+  machines -->|"all fit"| walk["Machine.walk<br>every order, each case"]
+  walk --> finds["Machine.finds<br>each proof again"]
+  finds -->|"a proof"| found["BREAKS, HOLE,<br>DISAGREE, NEVER ENDS"]
+  finds -->|"nothing"| criteria["Machine.doubted_criteria<br>without each criterion"]
+  finds -->|"a proof differs"| seal
+  criteria -->|"no doubt so far"| wrong["Machine.try_wrong_answers<br>with each wrong answer"]
+  criteria -->|"a doubt"| seal
+  wrong --> seal["holds.without_doubt"]
+  seal -->|"no doubt"| holds["HOLDS"]
+  seal -->|"fails NoProof"| unsure["UNSURE"]
+  found & holds & unsure --> block["block<br>word and exit code"]
+  shapes -->|"schema_answer"| say
+  block --> say["highest, say<br>all at once, exit code 0 or 1"]
 ```
 
-## The ideas that everything stands on
+- **Before the run.** The `main` of a twin calls `src/shape.blood::island` once for each island, with its four types, and then `src/commands.blood::run`, with its own services.
+- **Read and check.** `src/commands.blood::machines` takes every island before the first walk. `text_in` reads the data file, and `src/machine.blood::Machine.read` checks the types (`Shape.of`), the format (`src/data.blood::check_keys`), and each name and value (`Machine.of`). One misfit in one island refuses the whole twin, and the refusal lists every misfit. After `Machine.of` every name is a number, and a situation is one number for each fact, and then for each note.
+- **Walk.** `src/walk.blood::Machine.explore` judges one island, and no island sees another one. `Machine.walk` gets every situation from `src/search.blood::Machine.search`, and then looks at each of them and at each single case. `Machine.finds` gives the first word that fits, in the order of the spec.
+- **Doubt.** If the walk found nothing, `explore` collects each reason why this proves nothing. The walks without a criterion and with a wrong answer are in `Machine.doubted_criteria` and `src/wrong.blood::Machine.try_wrong_answers`.
+- **Say.** `src/commands.blood::walked` turns each verdict and each `NoProof` into an `Answer`. Both go through `src/layout.blood::block`, where each word has its exit code. The exit code of the run is the highest one of its islands.
 
-- **Rules are data, and only the types are code.** Code can hide a rule, and data can't. The tool can also take one answer out of the data or change it, and that is how it tests the promises. The price: a wrong name is found when the twin runs, and not by the compiler.
-- **The tool knows only the types and the data.** It opens no plan and starts no app. A source, such as `locker.md:13`, is for the reader. It uses no language model, no network and no clock, and it remembers nothing between two runs, so the same twin always gets the same answer.
-- **Islands are checked alone.** Each has its own types and its own data file, and nothing goes from one to the other. Situations multiply with every fact, so two small islands are much cheaper than one big one. What shares a fact or a promise belongs on one island.
-- **All flows become one state machine.** The order inside a flow is only for the reader. In a situation, all entries that fit count together, because several criteria often speak about the same answer. If they contradict each other, that is DISAGREE.
-- **Silence has to be written down.** Where no entry fits, the plan has a hole. "Nothing happens" is an entry like any other, with a source. Else "this can't happen here" would be the easiest way to hide a problem.
-- **Every order, the nearest first.** So the first way to a problem is also the shortest one that the walk finds. The tool tries no step behind a broken promise.
-- **A promise doesn't trust the product.** The notes belong to the promises, and an entry can't name one. The facts say what the product believes, and the notes say what really happened.
-- **A proof is played again.** Before you see a way, a case or a circle, the tool goes through it once more, step by step. If something else comes out, the word is UNSURE. A DISAGREE needs no way: it shows the two parts of the data.
-- **A check that never fails proves nothing.** So the tool makes wrong answers from your data, one at a time and only in memory. If a promise breaks for none of them, and for no missing criterion, the word is UNSURE.
+## The decisions that everything stands on
+
+1. **Rules are data, and only the types are code.** `island` takes four types, two start values and the name of a data file, and it takes no function. So the tool can take a criterion out of the rules, or change one answer, in memory (`Machine.without`, `Machine.with`). That is how it tests the promises. Code can hide a rule, and data can't. The price: a wrong name in the data is found when the twin runs, and not by the compiler.
+2. **The core is pure.** Only `commands.blood` has `needs`: it reads the data files and writes the result. Blood refuses a function without `needs` that reads a file. So a verdict depends only on the types and the data, and the tests run the whole tool in memory. The tool asks for `std.sys.Fs` and `std.sys.Stdio`, and for nothing else: no clock, no network, no random number.
+3. **"Nobody knows" is a failure, and never a value.** A walk that stopped, a proof that differs and a twin that doesn't fit are types in `fails { ... }`. No function gives back `true`, an empty text or a default for one of them. A value can get lost on its way, and Blood doesn't compile a failure that nobody handles.
+4. **Only `holds.blood` makes a HOLDS.** `explore` collects each reason against HOLDS in one list of `Doubt`. `src/holds.blood::without_doubt` is the only function that gives back a `Holds`, and `src/layout.blood::Verdict.shown` says HOLDS only for that value. So there is one place to look at, and not one in each check.
+5. **One limit.** `src/commands.blood::LIMIT` is 200,000 situations, and each walk and each search has all of it. A run has to end, and one number is easy to explain. Behind the limit nobody knows.
+6. **A proof is played again.** Before anybody sees a way, a case or a circle, `Machine.finds` plays it again: a way step by step with `Machine.place`, and a single case with `Machine.tried`. If something else comes out, that is a doubt. So no proof rests only on the way that the search gave. In a run the second machine is the same one, and the tests pass another one.
+7. **The tool tests its own check.** A check that never fails proves nothing. So a criterion that nobody would miss is a doubt, and so is a line of a promise that breaks for no wrong answer.
 
 ## What keeps "not checked" from looking like HOLDS
 
-The worst mistake of this tool is a false HOLDS. These things stand against it:
+The worst mistake of this tool is a false HOLDS. In these places the compiler stands against it:
 
-- **"Nobody knows" is a failure and not a value.** `NoProof`, `Refused`, `Stopped` and `Differs` stand in `fails { ... }`, and Blood doesn't compile a call that ignores one.
-- **Each one has its place to end.** In `src/commands.blood::run_within` each `Refused` gets its lines and exit code 2, and in `src/commands.blood::walked` a `NoProof` becomes the UNSURE of its island. `Stopped` and `Differs` end earlier, in `walk.blood` and `wrong.blood`: there they become doubts. The exit code starts at 2, and only a finished answer changes it.
-- **`Holds` is sealed.** Only `src/holds.blood::without_doubt` makes one, and it fails if there is a single doubt. Its fields are private to a small namespace of its own, so nobody else can build it.
-- **A limit is remembered.** If the walk of the data stops, it keeps what it found, because a broken promise stays broken. The limit goes into its counts, and without a finding it becomes a doubt. Every other walk or search that stops is a doubt, whatever it found.
-- **The word and the exit code stand in one row,** in `src/layout.blood::block`. So they can't say different things.
+- **A failure can't be ignored.** `Refused`, `NoProof`, `Stopped`, `StoppedHearing` and `Differs` stand in `fails { ... }`. Blood refuses a call that doesn't handle one (`unhandled_failure`), and a `catch` that leaves out a case (`non_exhaustive_match`).
+- **Each failure has its place to end.** `src/commands.blood::run_within` gives each `Refused` its lines and exit code 2. `walked` turns a `NoProof` into the UNSURE of its island. The other three end earlier, in `walk.blood` and `wrong.blood`, as doubts.
+- **`Holds` is sealed.** Its fields are private to the namespace `darq_twin.holds`, so Blood refuses a `Holds { ... }` in every other namespace (`privacy_violation`). `without_doubt` fails if there is a single doubt.
+- **A walk that stopped can't pass for a whole one.** `Machine.walk` and `Machine.finds` are private to `walk.blood`, so no other file can call them. What the other files can call fails if it stopped without an answer: `Machine.explore`, `Machine.search`, `Machine.other_walk` and `Machine.search_both`.
+- **The exit code starts at 2,** and only a finished answer changes it. The word of an island and its exit code stand in one row, in `block`.
 - **The result is written at once,** when all of it is there. If that fails, the exit code is 2. Only a reader who stops early, such as `| head`, changes nothing.
 
-The seal has two borders. It can't see a doubt that somebody forgot to add. And it protects the value `Holds`, but not the printed word: with `Word.Holds` in a wrong place of `layout.blood`, everything compiles, and a broken twin prints HOLDS with exit code 0. Only the tests notice that. The spec has [ten points](../twin_tests/spec.md#when-may-explore-say-good) for HOLDS, and `tests/points_tests.blood` breaks them one at a time and asks for the right word and exit code. Point 8 is about saved paths. The tool saves none today, so there is nothing to check for it.
+A limit is kept in three ways. The walk of the data keeps what it found before its limit, because a broken promise stays broken. The limit goes into its counts, and without a finding it is a doubt. A walk without a criterion or with a wrong answer is a doubt if it stopped, whatever it found (`Machine.other_walk`). The search side by side is a doubt only if it stopped without a difference. If it came to one before, that is its answer, and `src/wrong.blood::Machine.hears` plays the way again.
+
+The compiler doesn't see the next ones. Only tests do:
+
+- **A doubt that nobody adds.** `without_doubt` knows only the doubts that `explore` gives it. The spec has [ten points](../twin_tests/spec.md#when-may-explore-say-good) for HOLDS, and `tests/points_tests.blood` breaks them one at a time and asks for the right word and exit code. Point 8 is about saved paths. The tool saves none today, so there is nothing to check for it.
+- **The printed word.** The seal protects the value `Holds`, and not the word. With `Word.Holds` in a wrong row of `src/layout.blood::Finding.shown`, `blood check` and `blood lint` find nothing, and a door with a broken promise prints HOLDS with exit code 0. Then 40 of the 441 tests fail.
+- **A second file with the namespace `darq_twin.holds`.** It compiles, and it can build a `Holds`. So there must be none.
+- **The order of the situations.** The first way to a problem is the shortest one only because `verify` gives the situations in the order of their distance. `tests/walk_tests.blood::a second, simple walk finds the same situations at the same distance` checks that with a walk of its own.
+- **The words of `schema`.** `src/layout.blood::WRITTEN` says how a condition and a new value are written, and `cond_of` and `put_of` in `machine.blood` read them. Nothing compares the two.
 
 ## The source files
 
@@ -94,25 +119,9 @@ The seal has two borders. It can't see a doubt that somebody forgot to add. And 
 | `wrong.blood` | Makes the wrong answers. Says which promise notices them, and if people would hear them. | Touch the data file |
 | `holds.blood` | Makes the only `Holds` | Get a second file with its namespace: that one could build a `Holds`, too |
 | `layout.blood` | The words with their exit codes, the lines, the colours, and the text of `schema` | Judge an island: it only says what the walk found |
-| `commands.blood` | The commands, the exit codes, and each reason why nothing was checked | Write a line before the whole answer is there |
+| `commands.blood` | The commands, the exit code of the run, and each reason why nothing was checked. The only file with `needs`. | Write a line before the whole answer is there |
 
-Only `commands.blood` touches the world outside: it reads the data files, and it writes the result. The twin passes it these two services, `std.sys.Fs` and `std.sys.Stdio`. Everything else is a pure calculation, and Blood refuses a pure function that reads a file.
-
-Around it: `tests/` has the normal tests of the code. `twin_tests/` is the spec itself as a twin. `checks/` counts how many wrong copies of that twin still hold.
-
-## The limits of today
-
-| Limit | Why |
-|---|---|
-| 200,000 situations, for each walk and each search | A run has to end. Above that the word is UNSURE, unless the walk of the data found something wrong before its limit. The number is `src/commands.blood::LIMIT`. |
-| A fact, a note and a part of a response is a bool or an enum without fields: no numbers, no texts, no lists | Then every value stands in the types, the walk can try all of them, and a person can see what was tried |
-| The only calculation is "the value after this one" | It is enough to count to a small number. Behind the last value nobody knows what happens. So it is a doubt if an entry of a flow or a line of the notes asks for it. If an entry of `others` asks for it in the same place, too, it is none: then others stop by themselves. |
-| No time, only an order | "Within 10 seconds" can't be said. "Before the reminder" can. |
-| A wrong answer changes one value. It never changes the form of the response, and never turns silence into an answer. | One mistake at a time says exactly which promise notices it. The price: a promise that says "here the product stays silent" can break only if a wrong or a missing `next` makes the product speak again, and no other promise breaks before that. Else it is UNSURE. [The guide](new-twin.md#6-what-each-word-asks-of-you) has an example. |
-| A single case is tried only at the start | It is for answers where no order matters |
-| One walk for each criterion and each wrong answer, one after the other | It is simple, and small islands are fast. A big island feels it first. |
-
-What a plan can forget without any warning stands in [What HOLDS means](what-holds-means.md).
+Around it: `tests/` has the normal tests of the code. `twin_tests/` is the spec itself as a twin.
 
 ## Where to change what
 
@@ -121,9 +130,23 @@ The sentence in `twin_tests/spec.md` comes first, then its part in `twin_tests/p
 | You want | Go to | What helps you, and what doesn't |
 |---|---|---|
 | A new reason for UNSURE | A variant of `src/walk.blood::Doubt`. Add it to the doubts in `Machine.explore`, before `without_doubt`. | It doesn't compile until `NoProof.shown` in `src/layout.blood` has a sentence for it. **Nothing** tells you that you forgot to add it, so write the test in `tests/points_tests.blood` first. |
-| A new reason to check nothing | A variant of `src/commands.blood::Refused` | It doesn't compile until `run_within` has its line and its exit code |
-| One more thing that doesn't fit in the data | One more line for `wrong`: in `src/data.blood::check_keys` for the format, and in `src/machine.blood` for names and values | Every line in that list ends in exit code 2 |
+| A new reason to check nothing | A variant of `src/commands.blood::Refused` | It doesn't compile until the `catch` in `run_within` has its line and its exit code |
+| One more thing that doesn't fit | One more line for `wrong`: in `src/shape.blood` for the types, in `src/data.blood::check_keys` for the format, and in `src/machine.blood` for names and values | Every line in these lists ends in exit code 2 |
 | A new key in the data file | A field in `src/data.blood`, and its meaning in `src/machine.blood` | `schema` shows it at once. But until the machine reads it, the tool takes the key and ignores it. An `Option` takes any value, so use a plain type with a default, such as `Vec<str> = []`. |
 | A new kind of condition or new value | `cond_of` or `put_of` in `src/machine.blood` | Change the text `src/layout.blood::WRITTEN`, too. Nothing compares the two. |
 | A new thing to find in a situation | `src/walk.blood::Machine.walk`, a variant of `Found`, and its place in `Machine.finds`: the order there is the order of the words | It doesn't compile until `Finding.shown` has its lines. **Nothing** checks the word that you give it there, so test the word and the exit code. A new word is a variant of `Word`, and `block` then asks for its text and exit code. Play the proof again in `finds`. |
 | A new command | `Command`, `command_of` and `USAGE` in `src/commands.blood` | It doesn't compile until `run_within` answers it |
+
+## The limits of today
+
+| Limit | Why |
+|---|---|
+| 200,000 situations, for each walk and each search | A run has to end. Above that the word is UNSURE, unless the walk of the data found something wrong before its limit. The number is `src/commands.blood::LIMIT`. |
+| A fact, a note and a part of a response is a bool or an enum without fields: no numbers, no texts, no lists | Then every value stands in the types, the walk can try all of them, and a person can see what was tried. Another type compiles, and the twin is refused when it runs. |
+| The only calculation is "the value after this one" | It is enough to count to a small number. Behind the last value nobody knows what happens. So it is a doubt if an entry of a flow or a line of the notes asks for it. If an entry of `others` asks for it in the same place, too, it is none: then others stop by themselves. |
+| No time, only an order | "Within 10 seconds" can't be said. "Before the reminder" can. |
+| A wrong answer changes one value. It never changes the form of the response, and never turns silence into an answer. | One mistake at a time says exactly which promise notices it. The price: a promise that says "here the product stays silent" can break only if a wrong or a missing `next` makes the product speak again, and no other promise breaks before that. Else it is UNSURE. [The guide](new-twin.md#6-what-each-word-asks-of-you) has an example. |
+| A single case is tried only at the start | It is for answers where no order matters |
+| One walk for each criterion and each wrong answer, one after the other | It is simple, and small islands are fast. A big island feels it first. |
+
+What a plan can forget without any warning stands in [What HOLDS means](what-holds-means.md).

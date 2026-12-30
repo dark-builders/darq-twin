@@ -1,25 +1,32 @@
 # darq-twin
 
-**A small twin of your product. Ask it what can go wrong, before you build.**
+[![check](https://github.com/dark-builders/darq-twin/actions/workflows/check.yml/badge.svg)](https://github.com/dark-builders/darq-twin/actions/workflows/check.yml)
 
-**Docs:** [How it is built, and why](docs/architecture.md) · [Make a twin of your product](docs/new-twin.md) · [What HOLDS means](docs/what-holds-means.md) · [The spec](twin_tests/spec.md) · [All pages](docs/README.md)
+**A digital twin of the software you planned. darq-twin tries everything that can happen in it, in every order, and shows what goes wrong, before you build.**
+
+The twin is a world model of your software. You or your coding agent write it from your plan, before the software exists: what can be true (the facts), what can happen (the steps), and what must never be (the promises). Each part of it points to its sentence in the plan, with the line number.
+
+darq-twin is for people and coding agents who plan software where things can happen in any order, and where some things must never happen.
 
 ![How it works: your plan becomes a twin. A capability is something that can happen, and it changes the world, which is what is true now. After each step the promises are checked: here, blue and pink are never both there. The tool tries every possible way. The shortest way to a broken promise goes back to your plan, and when the plan is better, you test your app with it](docs/assets/twin.svg)
 
-In the tool, the "world" of this picture is the **facts**, and the "capabilities" are the **steps**. The tool checks your plan. The test of your app is up to you.
-
-You describe your product as a few types and one data file, both taken from your plan. Then the tool tries **every possible order of the steps**, before any app exists. It shows you the shortest way to a broken promise, or a place where the plan says nothing.
-
-It is for people and coding agents with a plan where things can happen in any order, and where some rules must never break. A normal test checks one way, the one that you thought of.
+In the picture, a capability is a step, and the world is all facts at one moment. The tool calls that a situation.
 
 ## A first look
 
-[The parcel locker](examples/parcel_locker/) has a door that opens with a code. [Its plan](examples/parcel_locker/locker.md) says, among other things:
+A plan says what the software does (its criteria, AC) and what must never be (its promises, P). This one is for [a parcel locker](examples/parcel_locker/) that opens with a code:
 
 > - **AC3** Three wrong codes lock the door, and it stays locked.
 > - **P4** A locked door is never open.
 
-Now somebody adds: "A wrong code also counts while the door is open." That sounds fine. The tool answers:
+In the twin, P4 is one line of data:
+
+```json
+{"promise": "P4", "when": "Always", "never": {"wrong": "Three", "open": true},
+ "source": {"doc": "locker.md", "number": "P4", "line": 23}}
+```
+
+The door is locked when the count of wrong codes is three. Now somebody adds a sentence to the plan, and its entry to the twin: "A wrong code also counts while the door is open." darq-twin says:
 
 ```text
 ✖ BREAKS      door
@@ -28,72 +35,55 @@ Now somebody adds: "A wrong code also counts while the door is open." That sound
 ╰ 8 situations, 0 where a type cut the walk, no wrong answer was tried
 ```
 
-Somebody opens the door with the right code, and then types three wrong ones. Now the door is locked, and it stands open. So the plan says the opposite: "**AC5** If somebody types a wrong code while the door is open, and not locked, nothing happens." With this sentence it holds:
+Somebody opens the door with the right code, and then types three wrong ones. Now the door is locked, and it stands open.
 
-```text
-✔ HOLDS       door
-╰ 5 situations, 0 where a type cut the walk, wrong answers tried: 12 that people would hear and no promise forbids, 0 more where the walk would find something else
-```
+So the plan gets the opposite sentence: "If somebody types a wrong code while the door is open, and not locked, nothing happens." Now the word is HOLDS.
 
-## Try it
+The last line of the block counts what was tried. [What HOLDS means](docs/what-holds-means.md#what-the-numbers-say) explains each number.
 
-You need Git and [Blood](https://github.com/anomalyco/blood#get-started). The second line gets the version that darq-twin runs with, 0.0.25, and your default version stays as it is.
+## Why before you build
 
-```sh
-git clone https://github.com/dark-builders/darq-twin && cd darq-twin
-blood toolchain install 0.0.25 && blood pkg fetch
-cd examples/parcel_locker && blood run -- explore
-```
+Each sentence of a plan can sound right, and the plan can still be wrong, because the mistake can be in the order in which things happen. Nobody can think through every order. A test checks only the orders that somebody thought of, and only after the code exists. Here the repair was one sentence. After the build, it is a change to code that is already written.
 
-The door and the screen of the locker both hold. To see the door break, open `door.json` and find `"criterion": "AC5"`. In its entry, add this line directly before `"source"`:
+## What it can catch
 
-```json
-"next": {"wrong": {"after": "wrong"}},
-```
-
-It says that a wrong code also counts while the door is open. Run it again, and you see the break from above.
-
-darq-twin also has a twin of its own spec. From the same folder:
-
-```sh
-cd ../../twin_tests && blood run -- explore
-```
-
-Always run a twin in its own folder, because the tool reads the data file from the folder where you are.
-
-## What you can ask, and what you hear
-
-| Command | What it does |
-|---|---|
-| `explore` | Tries every possible order of the steps, and says what it found |
-| `explore --long` | Also shows each wrong answer that people would hear and no promise forbids |
-| `schema` | Shows how to write the data file, and the names in your types |
-
-A twin has one or more **islands**: parts of the product that are checked alone, such as the door and the screen. Each island gets one word:
+Each part of the software is an **island**, such as the door and the screen of the locker. Each island gets one word:
 
 | Word | What it says |
 |---|---|
-| HOLDS | Every order was tried, no promise breaks, and nothing is open |
-| BREAKS | A promise breaks, and here is the shortest way to it |
-| HOLE | A step can happen here, and the plan doesn't say what follows |
-| DISAGREE | Two places in the plan say different things about the same moment |
-| NEVER ENDS | The product's own work goes round in a circle |
-| UNSURE | Nobody knows, and here is the reason |
+| BREAKS | A promise breaks in some order. You get the shortest way to it, and the line of the plan. |
+| HOLE | Something can happen, and no sentence of the plan says what follows. |
+| DISAGREE | Two sentences say different things about the same moment. |
+| NEVER ENDS | The software's own work goes round in a circle. |
+| UNSURE | Nothing wrong was found, but HOLDS would say too much. It names the reason, such as a sentence that nothing uses. |
+| HOLDS | Every order was tried, and none of the five was found. |
 
-The exit code is **0** if every island holds, or if you asked for the schema. It is **1** if something is wrong or nobody knows, and **2** if nothing was checked.
+"Not checked" never looks like HOLDS. The exit code is 0 only if every island holds, or if you asked for the schema. It is 1 if something is wrong or nobody knows, and 2 if nothing was checked, such as when the data doesn't fit the types. [How it works](docs/how-it-works.md) shows each word on the locker.
 
-## Make a twin of your product
+## What it asks of you, and what it can't do
 
-![What a twin is made of: each sentence of your plan becomes an entry, with its line. The types are the names, in Blood: the facts, the steps, the answers and the notes. The data is one JSON file with the rules: the flows, the promises, the notes and the cases. darq-twin explore tries every order of the steps, and says one word for each island. The shortest way to a problem leads back to your plan](docs/assets/concept.svg)
+- **Somebody writes the twin.** Today that is you or your coding agent: a few types in the language Blood (38 lines for the locker), and one data file for each island (16 entries for the door: its steps, its rules and its promises). [The guide](docs/new-twin.md) goes through it.
+- **It checks the twin, and nothing else.** It doesn't read your plan, and it doesn't look at the finished software. Only you can see if the twin and the plan say the same.
+- **It can't see what nobody wrote down.** [What HOLDS means](docs/what-holds-means.md) shows plans that hold although something is missing.
+- **It is narrow, so that it can try every order.** A fact is yes or no, or one value of a short list. There are no numbers and no time, only order: the locker counts to three with a list. It tries up to 200,000 situations.
 
-Write down what can be true (the facts), what can happen (the steps), and what must never be (the promises). Then each sentence of your plan becomes an entry in the data file, with its document and its line. Run `explore`, and repair the plan until every island holds.
+## Start
 
-[The guide](docs/new-twin.md) does this with a small product from the first line to the last, for people and for coding agents. You don't need to know Blood.
+You need [Blood](https://github.com/anomalyco/blood#get-started), the programming language that darq-twin is written in. You don't have to know it: a twin is a list of names, one data file, and a few lines that you copy from the guide.
 
-## What it doesn't do
+```sh
+blood new flower_pot && cd flower_pot
+blood pkg add github:dark-builders/darq-twin --branch main --name darq_twin --caps Fs,Stdio
+```
 
-- **It doesn't look at your app.** A way that broke the plan is a good test for the app, but you write that test yourself.
-- **It doesn't read your documents.** It shows which line an entry comes from, and only you can see if the two say the same.
-- **HOLDS says nothing about what the plan forgot.** [What HOLDS means](docs/what-holds-means.md) shows nine kinds of plans that can hold, although something is missing.
+Now the folder has the tool, and no twin yet. These are the first two lines of [the guide](docs/new-twin.md). It gives you a twin to paste, a flower pot, and its first word is BREAKS. Then you do the same with your own plan.
+
+## Read on
+
+- [How it works](docs/how-it-works.md): from the plan to the twin, to every order, to one word.
+- [Make a twin](docs/new-twin.md): the guide, from the first line to HOLDS.
+- [What HOLDS means](docs/what-holds-means.md): what it proves, and what it doesn't.
+- [The examples](examples/): the parcel locker and a library book, each with its plan.
+- For people who change the tool: [the architecture](docs/architecture.md), [how it uses Blood](docs/blood.md), [the spec](twin_tests/spec.md) and [AGENTS.md](AGENTS.md).
 
 [MIT licence](LICENSE)
