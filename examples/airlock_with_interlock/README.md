@@ -2,7 +2,7 @@
 
 The repaired plan of [the airlock without its interlock](../airlock_without_interlock/). The same four steps, and now the outer door stays ready, because the inner one is open. The picture calls that blocked.
 
-![An airlock in space, with somebody inside. Four steps: the inner door is ready, the outer door is ready, the inner door opens, and the outer door checks again and is blocked. The air and the person stay inside: kept in every order](../../docs/assets/airlock_with_interlock.svg)
+![An airlock in space, with somebody inside. Four steps: the inner door is ready, the outer door is ready, the inner door opens, and the outer door checks again and is blocked. The person and the air stay inside in this scene. Whatever the order of the steps, the two doors are never both open](../../docs/assets/airlock_with_interlock.svg)
 
 Only the rule for a ready door, AC2, is different. That is the interlock:
 
