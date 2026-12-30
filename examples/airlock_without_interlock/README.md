@@ -65,6 +65,6 @@ If your Blood is newer than the version that this repository names, it asks once
 | File | What |
 |---|---|
 | `airlock.md` | The plan: three criteria and one promise |
-| `airlock_without_interlock.blood` | The types, 22 lines |
+| `airlock_without_interlock.blood` | The types |
 | `airlock.json` | The rules |
 | `airlock_without_interlock_tests.blood` | A test that P1 breaks after four steps |

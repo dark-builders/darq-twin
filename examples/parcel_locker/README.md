@@ -87,6 +87,6 @@ If your Blood is newer than the version that this repository names, it asks once
 | File | What |
 |---|---|
 | `locker.md` | The plan: five criteria and four promises |
-| `parcel_locker.blood` | The types of both islands, 38 lines |
+| `parcel_locker.blood` | The types of both islands |
 | `door.json`, `screen.json` | The rules, one file for each island |
 | `parcel_locker_tests.blood` | A test that the twin holds, and that a locked door that counts a code breaks P2 |

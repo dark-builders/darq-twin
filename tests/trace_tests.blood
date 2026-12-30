@@ -92,21 +92,37 @@ test "a promise that breaks shows the number of its source, if that isn't the na
     let two = told_of(.Logged, kettle_with([], [numbered, never("P1", "{'hot': false}", 31)]))?
     assert two.breaks.len() == 2 && two.breaks[0].line == "promises, line 1, P1 (kettle.md:30, REQ-42)" && two.breaks[1].line == promise_at("P1", 2, 31)
 }
-/// Two values that differ only in their quotes and in a slash.
+/// Values that differ only in their quotes, in a slash, or in a character that nobody can see.
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
-pub enum QuotedValue { @std.Json(rename: "a\"\"b") Quotes, @std.Json(rename: "a\\b") Slash }
+pub enum QuotedValue {
+    @std.Json(rename: "a\"\"b") Quotes,
+    @std.Json(rename: "a\\b") Slash,
+    @std.Json(rename: "a\u{7f}b") Delete,
+    @std.Json(rename: "a\u{85}b") NextLine,
+    @std.Json(rename: "a\u{200b}b") NoWidth,
+    @std.Json(rename: "a\\u200bb") LooksLikeNoWidth,
+    @std.Json(rename: "a\u{e0001}b") Tag,
+}
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
 @std.Json(deny_unknown_fields)
 pub struct QuotedLook { pub mark: QuotedValue = .Quotes }
 test "two values of a type never look the same in a trace" {
     let d = when_asked(small([]), "'next': {'mark': {'after': 'mark'}}")
-    d.promises = [never("P1", "WHAT", 30).replace("WHAT", r#"{"mark": "a\\b"}"#)]
+    d.promises = [never("P1", "WHAT", 30).replace("WHAT", r#"{"mark": "a\udb40\udc01b"}"#)]
     let t = told_of(.QuotedLook, d)?
     assert t.word == "BREAKS"
     assert t.traces[0].rows == [
-        ToldRow { sign: "1", name: "SomebodyAsks", says: [r#"mark: a\"\"b → a\\b"#] },
-        ToldRow { sign: "✖", name: "now", says: [r#"mark: a\\b"#] },
+        ToldRow { sign: "1", name: "SomebodyAsks", says: [r#"mark: a""b → a\b"#] },
+        ToldRow { sign: "2", name: "SomebodyAsks", says: [r#"mark: a\b → a\u007fb"#] },
+        ToldRow { sign: "3", name: "SomebodyAsks", says: [r#"mark: a\u007fb → a\u0085b"#] },
+        ToldRow { sign: "4", name: "SomebodyAsks", says: [r#"mark: a\u0085b → a\u200bb"#] },
+        ToldRow { sign: "5", name: "SomebodyAsks", says: [r#"mark: a\u200bb → a\\u200bb"#] },
+        ToldRow { sign: "6", name: "SomebodyAsks", says: [r#"mark: a\\u200bb → a\udb40\udc01b"#] },
+        ToldRow { sign: "✖", name: "now", says: [r#"mark: a\udb40\udc01b"#] },
     ]
+    // `schema` shows each value as JSON, so that it can go into the data as it is.
+    let r = asked([an_island(Sample { types: .QuotedLook, file: "/small.json" })], [], ["schema"])?
+    assert r.out.contains(r#""a\"\"b", "a\\b", "a\u007fb", "a\u0085b", "a\u200bb", "a\\u200bb", "a\udb40\udc01b""#)
 }
 test "a long trace shows each of its steps, also behind the hundredth" {
     // No small twin has such a way, so this one is made by hand: somebody fills the kettle and pours it out, again and again.

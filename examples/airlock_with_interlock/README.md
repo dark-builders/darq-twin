@@ -51,6 +51,6 @@ If your Blood is newer than the version that this repository names, it asks once
 | File | What |
 |---|---|
 | `airlock.md` | The plan: three criteria and one promise |
-| `airlock_with_interlock.blood` | The types, 22 lines |
+| `airlock_with_interlock.blood` | The types |
 | `airlock.json` | The rules |
 | `airlock_with_interlock_tests.blood` | A test that the twin holds, and that a cleared door that opens beside an open one breaks P1 |

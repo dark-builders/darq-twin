@@ -254,8 +254,8 @@ test "each data file that can't be read is named with the reason, all in one run
 }
 test "a data file that is no JSON is refused" { assert not_refused_command(ran([Sample { types: .Kettle, file: KETTLE_FILE }], [(KETTLE_FILE, "level: Empty")], ["explore"], .None)?, KETTLE_FILE) == "" }
 test "a name with a line break or a control character stays in its line" {
-    // Each name tries to look like the first line of an island that holds, with a line break, a carriage return, an escape code and its short form.
-    for sign in ["\\n", "\\r", "\\u001b[2K", "\\u009b2K", "\\u007f"] {
+    // Each name tries to look like the first line of an island that holds, with a line break, a carriage return, an escape code and its short form, or by turning the reading direction. The text shows the number of the character.
+    for (sign, shown) in [("\\n", "\\u000a"), ("\\r", "\\u000d"), ("\\u001b[2K", "\\u001b[2K"), ("\\u009b2K", "\\u009b2K"), ("\\u007f", "\\u007f"), ("\\u202e", "\\u202e"), ("\\u061c", "\\u061c"), ("\\ufe0f", "\\ufe0f")] {
         let d = lamp_that_disagrees()
         d.name = "lamp${sign}✓ [HOLDS]"
         d.flows[2].criterion = "AC3${sign}✓ [HOLDS]"
@@ -263,13 +263,24 @@ test "a name with a line break or a control character stays in its line" {
         let r = ran([Sample { types: .Lamp, file: "/lamp.json" }], [("/lamp.json", file.clone())], ["explore"], .None)?
         assert r.code == 1
         assert full_lines(r.out) == 5
-        assert r.out.split("�").len() == 3
+        assert r.out.split("$shown✓").len() == 3
         // The same in the list of what doesn't fit.
         let wrong = file.replace("\"color\": \"Red\"", "\"color\": \"Rad\"")
         let refused = ran([Sample { types: .Lamp, file: "/lamp.json" }], [("/lamp.json", wrong)], ["explore"], .None)?
         assert refused.code == 2
         assert refused.err.lines().len() == 3
-        assert refused.err.contains("�")
+        assert refused.err.contains("$shown✓")
+    }
+}
+test "two islands with different names never look the same" {
+    // As JSON: a character that nobody can see, the text of its number, a backslash in front of each of them, and a backslash alone.
+    let names: Vec<str> = [r"door\u007fA", r"door\\u007fA", r"door\\\u007fA", r"door\\\\u007fA", r"door\\A"]
+    let shown: Vec<str> = [r"door\u007fA", r"door\\u007fA", r"door\\\u007fA", r"door\\\\u007fA", r"door\A"]
+    for i in 0..names.len() {
+        let d = lamp()
+        d.name = names[i].clone()
+        let r = ran([Sample { types: .Lamp, file: "/lamp.json" }], [("/lamp.json", file_of(d))], ["explore"], .None)?
+        assert r.told.len() == 1 && r.told[0].island == shown[i]
     }
 }
 test "a run changes no data file" {

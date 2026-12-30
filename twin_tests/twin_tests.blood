@@ -44,7 +44,7 @@ priv fn told_of(data: str) -> Told fails { std.sys.IoError, std.Malformed } {
         let out = std.sys.Stdio.Capture.stdout_text()?
         // The first line has the word and the name of the island, and the last ones have the counts. The others say why.
         let words: Vec<str> = ["HOLDS", "BREAKS", "HOLE", "DISAGREE", "WRONG", "NEVER ENDS", "UNSURE"]
-        let word = words.find({ w => out.contains(" [$w] ") }) ?? "no word"
+        let word = words.find({ w => out.lines().any({ l => l.contains(" [$w] darq-twin: ") }) }) ?? "no word"
         Told { code, word, lines: why_lines(out), out, err: std.sys.Stdio.Capture.stderr_text()? }
     }
 }
@@ -160,8 +160,8 @@ priv fn way_to_break(t: Told, promise: str) -> str {
     for l in t.lines[i + 1..] {
         if l.starts_with("✖ ") { break }
         if l.starts_with("trace: ") { shown.push(l.clone()) }
-        let words = l.split(" ")
-        if is_count(words[0]) { shown.push(words[2].clone()) }
+        let words = l.split(" ").filter({ w => w != "" })
+        if is_count(words[0]) { shown.push(words[1].clone()) }
     }
     std.text.join(shown, " · ")
 }

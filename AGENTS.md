@@ -62,6 +62,7 @@ blood check && blood lint                              # at the end, both withou
 ## Rules for the work
 
 - Test what a command says and its exit code, and not how it looks: no tests for colours or columns.
+- No counts of tests, lines or calls in the docs. They go stale with each change, and help no reader.
 - Use plain, short English, in texts and in what the tool prints. The README stays below 150 lines.
 - Never make a promise, a criterion or a test weaker so that something passes.
 - Ask before you add a dependency.

@@ -178,10 +178,10 @@ priv fn Machine.cond_text(m: Machine, c: Cond) -> str {
     for other in c.same { all.push("the same as ${m.shape.slot(other).name}") }
     "${slot.name}: ${if c.negate { "not ${std.text.join(all, " and not ")}" } else { std.text.join(all, " or ") }}"
 }
-/// A value without the two quotes around it. What stands between them stays as it is in the data, so two values never look the same.
+/// A value of the data, which is JSON, as people read it: a text stands without its quotes, and any other value as it is.
 priv fn bare(value: str) -> str {
-    let rest = value.strip_prefix("\"") ?? value
-    rest.strip_suffix("\"") ?? rest
+    let read = std.json.Value.parse(value) ?? .Null
+    read.as_str() ?? value
 }
 /// The steps of a way, with a number for each.
 priv fn step_rows(m: Machine, moments: Vec<Moment>) -> Vec<Row> { [Row { sign: "${i + 1}", tone: .Step, name: plain(m.step_name(moments[i].step)), about: m.changes(moments[i], false) } for i in 0..moments.len()] }
@@ -326,10 +326,37 @@ pub fn Machine.about(m: Machine, about: About) -> str {
     }
 }
 
-/// This text without anything that moves the cursor, such as a line break: it shows as `�`. So no name in the data can look like a line of the tool.
+/// Characters that nobody can see: they move the cursor, turn the reading direction, have no width, or look like a normal space. Each pair is the first and the last one of a range.
+priv const UNSEEN: Vec<(u32, u32)> = [
+    (0, 0x1f), (0x7f, 0xa0), (0xad, 0xad), (0x34f, 0x34f), (0x61c, 0x61c), (0x115f, 0x1160), (0x1680, 0x1680), (0x17b4, 0x17b5), (0x180b, 0x180f),
+    (0x2000, 0x200f), (0x2028, 0x202f), (0x205f, 0x206f), (0x2800, 0x2800), (0x3000, 0x3000), (0x3164, 0x3164), (0xfe00, 0xfe0f), (0xfeff, 0xfeff),
+    (0xffa0, 0xffa0), (0xfff0, 0xfffb), (0x13430, 0x1343f), (0x1bca0, 0x1bca3), (0x1d173, 0x1d17a), (0xe0000, 0xe0fff),
+]
+priv fn is_unseen(c: u32) -> bool { UNSEEN.any({ range => c >= range.0 && c <= range.1 }) }
+/// The number of a character as JSON writes it, such as `\u000a` for a line break. One above 0xffff has two.
+priv fn number_text(c: u32) -> str {
+    if c > 0xffff { return "${number_text(0xd800 + (c - 0x10000) / 0x400)}${number_text(0xdc00 + (c - 0x10000) % 0x400)}" }
+    let text = "\\u"
+    for place in [0x1000u32, 0x100, 0x10, 1] { let digit = c / place % 16; text.push_char(std.text.Char(if digit < 10 { 0x30 + digit } else { 0x57 + digit })) }
+    text
+}
+/// A text of the data in one line, with the number of each character that nobody can see. So no name can look like a line of the tool.
+/// Where a backslash could be read as the start of such a number, it stands twice. So two texts that differ never give the same one.
 priv fn one_line(text: str) -> str {
     let line = ""
-    for c in text.chars() { if c < 0x20 || c >= 0x7f && c < 0xa0 { line.push("�") } else { line.push_char(c) } }
+    let backslashes: u64 = 0
+    for c in text.chars() {
+        let unseen = is_unseen(c)
+        if unseen || c == 0x75 { line.push(std.text.repeat("\\", backslashes)) }
+        backslashes = if c == 0x5c { backslashes + 1 } else { 0 }
+        if unseen { line.push(number_text(c)) } else { line.push_char(c) }
+    }
+    line
+}
+/// The same for JSON, where each backslash already stands twice. So a value can go into the data as it is.
+priv fn json_line(json: str) -> str {
+    let line = ""
+    for c in json.chars() { if is_unseen(c) { line.push(number_text(c)) } else { line.push_char(c) } }
     line
 }
 
@@ -384,22 +411,22 @@ pub fn schema_answer(islands: Vec<(str, Shape)>) -> Answer {
     add_keys(std.JsonSchema.json_schema<Data>(), "  ", mut lines)
     lines.append_cloned(WRITTEN.lines())
     for (file, shape) in islands {
-        lines.append_cloned(["", "The island in $file"])
+        lines.append_cloned(["", "The island in ${one_line(file)}"])
         add_slots("facts", shape.facts, mut lines)
         add_slots("notes", shape.notes, mut lines)
         lines.push("  steps")
-        for step in shape.steps { lines.push("    $step") }
+        for step in shape.steps { lines.push("    ${one_line(step)}") }
         lines.push("  forms of the response. The first one is silence.")
         for form in shape.forms {
-            lines.push("    ${form.name}")
-            for part in form.parts { lines.push(row("      ${part.name}", std.text.join(part.values, ", "))) }
+            lines.push("    ${one_line(form.name)}")
+            for part in form.parts { lines.push(row("      ${one_line(part.name)}", std.text.join(part.values, ", "))) }
         }
     }
-    Answer { code: 0, text: [Piece { text: std.text.join([one_line(l) for l in lines], "\n") }] }
+    Answer { code: 0, text: [Piece { text: std.text.join([json_line(l) for l in lines], "\n") }] }
 }
 priv fn add_slots(what: str, slots: Vec<Slot>, mut lines: Vec<str>) {
     lines.push(if slots.is_empty() { "  no $what" } else { "  $what" })
-    for s in slots { lines.push(row("    ${s.name}", std.text.join(s.values, ", "))) }
+    for s in slots { lines.push(row("    ${one_line(s.name)}", std.text.join(s.values, ", "))) }
 }
 /// A line for each key of this object, and below a list the keys of its objects.
 priv fn add_keys(schema: std.json.Value, indent: str, mut lines: Vec<str>) {

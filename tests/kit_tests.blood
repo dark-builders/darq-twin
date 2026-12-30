@@ -576,6 +576,8 @@ priv const LISTED: (str, str, str, str, str) = (" with \"", "\" = ", "\" the sam
 /// The line above the long list.
 priv const LIST: str = "No promise forbids these wrong answers, and people would hear them:"
 
+/// The words in front of the limit of a walk that stopped.
+priv const STOPPED_AT: str = " stopped at its limit of "
 /// The words for the situations where a type cut the walk.
 priv const CUT: str = " where a type cut the walk"
 /// Do the last lines of an island begin here, such as `  8 situations`?
@@ -586,16 +588,30 @@ priv fn is_last(line: str) -> bool {
 }
 /// The words of a finding: something is wrong already, so no wrong answer was tried.
 priv const FINDINGS: Vec<str> = ["BREAKS", "HOLE", "DISAGREE", "NEVER ENDS"]
-/// What the last lines say about the wrong answers. `.None`: a 0 that nobody needs to read, or two things that can't be true together.
-priv fn numbers_in(last: str, word: str) -> Option<ToldNumbers> {
-    match (number_of(last, HEARD), number_of(last, OTHER), last.contains(NONE_TRIED)) {
-        (.Some(0), _, _) => .None,
-        (_, .Some(0), _) => .None,
-        (.None, .None, true) => .Some(.NoneTried),
-        (.None, .None, false) if FINDINGS.contains(word) => .Some(.Unsaid),
-        (heard, other, false) => .Some(.Counted { heard: heard ?? 0, other: other ?? 0 }),
-        _ => .None,
-    }
+/// What the last lines say about the wrong answers. `.None`: a line that doesn't belong there, a 0 that nobody needs to read, or something that can't be true for this word.
+priv fn numbers_in(last: Vec<str>, word: str) -> Option<ToldNumbers> {
+    // The first line again, from its own numbers. So nothing else can stand in it.
+    let first = last[0].trim()
+    let all = number_of(first, " situation") ?? 0
+    let again = if all == 1 { "1 situation" } else { "$all situations" }
+    // A walk begins with one situation, and a type can't cut it in more situations than there are.
+    if all == 0 || number_of(first, CUT) is .Some(cut) && cut > all { return .None }
+    if number_of(first, CUT) is .Some(cut) && cut > 0 { again.push(", $cut$CUT") }
+    if number_of(first, " case") is .Some(cases) && cases > 0 { again.push(if cases == 1 { ", 1 case" } else { ", $cases cases" }) }
+    let limit: Option<u64> = try std.num.parse_u64(between(first, STOPPED_AT, ""))
+    if limit is .Some(most) { again.push(", and the walk${STOPPED_AT}$most") }
+    if first != again || word == "HOLDS" && limit.is_some() { return .None }
+    let more = [last[i].trim() for i in 1..last.len()]
+    if FINDINGS.contains(word) { return if more.is_empty() { .Some(.Unsaid) } else { .None } }
+    if more.is_empty() { return .Some(.Counted { heard: 0, other: 0 }) }
+    if more == ["$NONE_TRIED yet"] { return .Some(.NoneTried) }
+    // Up to three numbers, always in this order, and never without the line above them.
+    let found: Vec<u64> = [0, 0, 0]
+    let words: Vec<str> = [HEARD.clone(), OTHER.clone(), " that $SOME_STOPPED"]
+    let at: u64 = 1
+    for i in 0..3 { if at < more.len() && number_of(more[at], words[i]) is .Some(n) && n > 0 && more[at] == "$n${words[i]}" { found[i] = n; at += 1 } }
+    if more[0] != "wrong answers tried:" || at == 1 || at < more.len() || word == "HOLDS" && found[2] > 0 { return .None }
+    .Some(.Counted { heard: found[0], other: found[1] })
 }
 
 /// The lines of the text, where a sentence that goes on in the next line is one line. A trace and the counts stay as they are: each of their lines is one by itself, wherever it begins.
@@ -611,23 +627,31 @@ priv fn unfolded(out: str) -> Vec<str> {
 }
 /// The signs of a row that has no number: what is broken, the hole, and the circle.
 priv const SIGNS: Vec<str> = ["✖", "○", "↺"]
-/// The row of a table. `.None`: this line is none.
+/// The row of a table. `.None`: this line is none. One space between its parts is enough, but for a name with a space in it.
 priv fn a_row_of(line: str) -> Option<ToldRow> {
-    let words = [w.clone() for w in line.trim().split("  ") if w.trim() != ""]
-    if words.len() < 2 { return .None }
-    let number: Option<u64> = try std.num.parse_u64(words[0])
-    if number.is_none() && !SIGNS.contains(words[0]) { return .None }
-    .Some(ToldRow { sign: words[0].clone(), name: words[1].trim(), says: [w.trim() for w in words[2..]] })
+    let sign = line.trim().split(" ")[0].clone()
+    let number: Option<u64> = try std.num.parse_u64(sign)
+    if number.is_none() && !SIGNS.contains(sign) { return .None }
+    let rest = (line.trim().strip_prefix(sign) ?? "").trim()
+    if rest == "" { return .None }
+    let parts = [w.trim() for w in rest.split("  ") if w.trim() != ""]
+    if parts.len() > 1 { return .Some(ToldRow { sign, name: parts[0].clone(), says: [w.clone() for w in parts[1..]] }) }
+    let name = if rest.starts_with("the end ") { "the end" } else { rest.split(" ")[0].clone() }
+    let says = (rest.strip_prefix(name) ?? "").trim()
+    .Some(ToldRow { sign, name, says: if says == "" { [] } else { [says.clone()] } })
 }
 /// The names of the steps in the rows with a number, or in those with this sign.
 priv fn names_of(rows: Vec<ToldRow>, sign: str = "") -> Vec<str> { [r.name.clone() for r in rows if if sign == "" { !SIGNS.contains(r.sign) } else { r.sign == sign }] }
 
 /// The word of an island, if this is its first line. Only a sign stands in front of it, so a name with a tag in it is no word.
 priv fn word_of(line: str) -> Option<str> { WORDS.find({ w => line.contains(" [$w] ") && !line.split(" [$w] ")[0].contains(" ") }) }
-/// Is this one of the last lines about the wrong answers?
-priv fn is_about_tries(line: str) -> bool {
-    let l = line.trim()
-    l == "$NONE_TRIED yet" || l == "wrong answers tried:" || [HEARD, OTHER, " that $SOME_STOPPED"].any({ words => l.ends_with(words) && number_of(l, words).is_some() })
+/// The name of the island in its first line, and what the word means. The name can have a tag or a colon in it, too. Empty: the line has another form.
+priv fn head_of(line: str, word: str) -> (str, str) {
+    let parts = line.split(": ")
+    let means = parts[parts.len() - 1].clone()
+    let named = line.strip_suffix(": $means") ?? ""
+    let name = named.strip_prefix("${line.split(" ")[0]} [$word] ") ?? ""
+    (name.clone(), means)
 }
 /// A line of the text with one space between its parts, so that no test looks at a column.
 priv fn in_one_row(line: str) -> str { std.text.join([w.trim() for w in line.split("  ") if w.trim() != ""], " ") }
@@ -641,7 +665,9 @@ priv fn seam_read(out: str) -> Vec<Told> {
         let line = lines[n]
         n += 1
         if word_of(line) is .Some(word) {
-            all.push(Told { island: between(line, "[$word] ", ": "), word, breaks: [], holes: [], clashes: [], whys: [], differs: [], last: "", cases: 0, stopped: false, means: between(line, ": ", "") })
+            let (island, means) = head_of(line, word)
+            if island == "" { return [] }
+            all.push(Told { island, word, breaks: [], holes: [], clashes: [], whys: [], differs: [], last: "", cases: 0, stopped: false, means })
             continue
         }
         if line.trim() == "" { continue }
@@ -650,24 +676,21 @@ priv fn seam_read(out: str) -> Vec<Told> {
         // Behind its last lines, an island says nothing more.
         if all[t].last != "" { return [] }
         if is_last(line) {
-            let last = line.clone()
-            while n < lines.len() && lines[n].trim() != "" {
-                if !is_about_tries(lines[n]) { return [] }
-                last.push("\n${lines[n]}")
-                n += 1
-            }
+            let every: Vec<str> = [line.clone()]
+            while n < lines.len() && lines[n].trim() != "" { every.push(lines[n].clone()); n += 1 }
+            let last = std.text.join(every, "\n")
             all[t].last = last.clone()
             all[t].cases = number_of(last, " case") ?? 0
             all[t].stopped = last.contains("stopped at its limit")
             all[t].some_stopped = last.contains(SOME_STOPPED)
-            let .Some(numbers) = numbers_in(last, all[t].word) else { return [] }
+            let .Some(numbers) = numbers_in(every, all[t].word) else { return [] }
             all[t].numbers = numbers
         } else if line.ends_with(" ✓ kept") {
             all[t].kept = before(line, " ✓ kept")
-        } else if line.contains(" ✖ broken  ") {
+        } else if line.contains(" ✖ broken ") {
             // A promise with one line in the data: `P1 ✖ broken  kettle.md:30`. With more than one, its line stands there, too: `P1 ✖ broken  promises, line 1 (kettle.md:30)`.
             let promise = before(line, " ✖ broken")
-            let place = between(line, "✖ broken  ", "")
+            let place = between(line, "✖ broken ", "").trim()
             all[t].breaks.push(ToldBreak { line: if place.starts_with("promises, line ") { place.replace(" (", ", $promise (") } else { "$promise ($place)" }, way: .None, cases: [] })
         } else if ["never ", "in the end never ", "and "].any({ w => line.trim().starts_with(w) }) {
             if all[t].breaks.is_empty() { return [] }
@@ -1061,16 +1084,52 @@ test "the exit code and the text have to agree, or the helper of these tests say
     assert mismatch(2, [], "", "") != ""
     assert mismatch(3, ["UNSURE"], "UNSURE", "") != ""
 }
+test "the reader of these tests refuses each last line that can't be true for the word" {
+    let holds = explored([(.Bell, bell())])?.out
+    let hole = explored([(.Kettle, kettle_with_a_hole())])?.out
+    let tried = "wrong answers tried:"
+    let other = "1 where the walk would find something else"
+    let stopped = "1 that stopped at the limit"
+    for more in ["", "$NONE_TRIED yet", "$tried\n$other", "$tried\n3$HEARD\n$other"] { assert seam_read("${holds.trim()}\n$more\n").len() == 1 }
+    for more in [tried.clone(), stopped.clone(), other.clone(), "$tried\n$stopped", "$tried\n0$HEARD", "$tried\n$other\n3$HEARD", "$tried\n$other\n$other", "$NONE_TRIED yet\n$tried\n$other", "$tried\nabout $other"] { assert seam_read("${holds.trim()}\n$more\n").is_empty() }
+    assert seam_read(hole).len() == 1
+    for more in [tried, stopped, other, "$NONE_TRIED yet", "$tried\n$other"] { assert seam_read("${hole.trim()}\n$more\n").is_empty() }
+    // The same for the line with the situations.
+    for (from, to) in [(", 1 case", ", 0 cases"), (", 1 case", ", 1 case, and nobody knows why"), (", 1 case", ", 1 case, and the walk stopped at its limit of 9"), ("6 situations", "6 situation"), ("6 situations, 3 where", "0 situations, 3 where"), ("6 situations, 3 where", "2 situations, 3 where")] {
+        assert holds.contains(from)
+        assert seam_read(holds.replace(from, to)).is_empty()
+    }
+}
+test "the reader of these tests needs only one space between the parts of a line" {
+    let circle = bell_then([("'glow': 'Bright'", "'next': {'glow': 'Dim'}"), ("'glow': {'not': 'Bright'}", "'next': {'glow': 'Bright'}")])
+    let end = bell()
+    end.promises.push(in_the_end("P4", "{'shown': {'as': 'rung'}, 'rung': 'Once'}", 33))
+    for (types, d) in [(Types.Kettle, kettle_with_a_hole()), (Types.Bell, circle), (Types.Bell, end)] {
+        let out = explored([(types, d.clone())])?.out
+        // Each line keeps its place, and loses every other space that it has too much.
+        let narrow = std.text.join(["${std.text.repeat(" ", 2 * indent_of(l))}${in_one_row(l)}" for l in out.lines()], "\n")
+        let (wide, thin) = (seam_read(out), seam_read(narrow))
+        assert thin.len() == 1 && !thin[0].traces.is_empty()
+        assert thin[0].traces == wide[0].traces && thin[0].never == wide[0].never && thin[0].last == wide[0].last
+        assert [b.line.clone() for b in thin[0].breaks] == [b.line.clone() for b in wide[0].breaks]
+    }
+}
 test "the reader of these tests knows only the tag at the front, and no line below the counts gets past it" {
     let d = bell()
     let out = explored([(.Bell, d.clone())])?.out
     assert seam_read(out).len() == 1
     for line in ["✖ [BREAKS] bell: a promise can be broken", "  P1 ✖ broken  bell.md:30", "  4 that nobody explains", "", "  4 that nobody explains"] { out.push("$line\n"); if line != "" { assert seam_read(out).is_empty() } }
-    // A name can look like a tag.
-    d.name = "bell [HOLDS] trial"
-    d.promises.push(never("P4", "{'rung': 'Often'}", 33))
-    let t = told_of(.Bell, d)?
-    assert t.word == "BREAKS" && t.island == "bell [HOLDS] trial"
+    // A name can look like a tag, or like the end of a name.
+    let broken = bell()
+    broken.promises.push(never("P4", "{'rung': 'Often'}", 33))
+    for name in ["bell [HOLDS] trial", "bell [BREAKS] trial", "[HOLDS] [HOLDS] bell", "bell: the front door"] {
+        d.name = name.clone()
+        broken.name = name.clone()
+        for (one, word, means) in [(d.clone(), "HOLDS", "each promise is kept, in every order of the steps"), (broken.clone(), "BREAKS", "a promise can be broken")] {
+            let t = told_of(.Bell, one)?
+            assert t.word == word && t.island == name && t.means == means
+        }
+    }
 }
 
 // ---------- `schema`, and an output that nobody can write to

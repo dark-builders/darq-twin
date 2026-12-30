@@ -17,10 +17,12 @@ priv fn explored(data: str) -> (u8, str) fails { std.sys.IoError, std.Malformed 
 }
 test "without the interlock both doors can open after four steps, and P1 breaks with 9 situations" {
     let data = provide { std.sys.SystemFs } { own_data()? }
-    let (code, out) = explored(data)?
+    let (code, text) = explored(data)?
     assert code == 1
-    assert out.contains(" [BREAKS] ") && out.contains("P1 ✖ broken  airlock.md:19")
-    for step in ["1  SomebodyWorksInnerDoor ", "2  SomebodyWorksOuterDoor ", "3  SomebodyWorksInnerDoor ", "4  SomebodyWorksOuterDoor "] { assert out.contains(step) }
+    // With one space between the words, wherever they stand in their line.
+    let out = std.text.join([w.clone() for w in text.split(" ") if w != ""], " ")
+    assert out.contains(" [BREAKS] ") && out.contains("P1 ✖ broken airlock.md:19")
+    for step in ["1 SomebodyWorksInnerDoor ", "2 SomebodyWorksOuterDoor ", "3 SomebodyWorksInnerDoor ", "4 SomebodyWorksOuterDoor "] { assert out.contains(step) }
     // Each of the three states of one door with each of the other.
     assert out.contains(" 9 situations\n")
 }

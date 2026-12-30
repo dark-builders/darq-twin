@@ -44,6 +44,6 @@ If your Blood is newer than the version that this repository names, it asks once
 | File | What |
 |---|---|
 | `book.md` | The plan: one criterion and two promises |
-| `library_book.blood` | The types, 22 lines |
+| `library_book.blood` | The types |
 | `book.json` | The rules |
 | `library_book_tests.blood` | A test that the twin holds, and that a reminder that doesn't go to the member breaks P2 |

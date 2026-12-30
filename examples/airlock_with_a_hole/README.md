@@ -69,6 +69,6 @@ If your Blood is newer than the version that this repository names, it asks once
 | File | What |
 |---|---|
 | `airlock.md` | The plan: three criteria and one promise |
-| `airlock_with_a_hole.blood` | The types, 22 lines |
+| `airlock_with_a_hole.blood` | The types |
 | `airlock.json` | The rules |
 | `airlock_with_a_hole_tests.blood` | A test that each door has one hole, and that the twin holds with the missing sentence |
