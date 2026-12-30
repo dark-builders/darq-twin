@@ -2,7 +2,7 @@
 
 darq-twin is a tool written only in Blood 0.0.27. It tries every order of the steps in a twin, which is a model of planned software as types and data, and says if its promises hold. People trust its HOLDS, so **a false pass is the worst mistake here**.
 
-**To make a twin of your own software, read [docs/new-twin.md](docs/new-twin.md).** The rest of this file is for a change to the tool.
+**To make a twin of your own software, read [docs/new-twin.md](docs/new-twin.md).** There is also a skill for it, and [the README](README.md#start) has the command to get it and the sentence to call it. The rest of this file is for a change to the tool.
 
 ## Read first
 
@@ -18,7 +18,8 @@ darq-twin is a tool written only in Blood 0.0.27. It tries every order of the st
 | `src/` | The tool |
 | `tests/` | Normal tests of the code, by topic. `kit_tests.blood` has what they share. The folders are small twins, each with one thing to show. |
 | `twin_tests/` | The tool's own spec, `spec.md`, and the same as a twin: the types in `twin.blood`, the rules in `plan.json` |
-| `examples/` | Two twins to learn from, each with its plan |
+| `examples/` | Three twins to learn from, each with its plan. The review agent also has a list of its rules, and the test that compares it with the plan and the data |
+| `skills/` | The skill `darq-twin`. With it, a coding agent makes a twin of a plan, and asks the person what the plan leaves open. Its `rules_tests.blood.txt` is a copy of the test of the review agent, and `tests/examples_tests.blood` compares the two |
 
 ## Change something
 
@@ -35,6 +36,7 @@ blood check && blood lint                              # at the end, both withou
 (cd twin_tests && blood run -- explore)                # has to say HOLDS
 (cd examples/library_book && blood run -- explore)     # has to say HOLDS
 (cd examples/parcel_locker && blood run -- explore)    # has to say HOLDS, twice
+(cd examples/review_agent && blood run -- explore)     # has to say HOLDS
 ```
 
 - **Run a twin in its own folder,** because it reads its data from the folder where you are. From the root it ends with exit code 2.

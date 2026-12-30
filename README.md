@@ -62,7 +62,7 @@ Each part of the software is an **island**, such as the door and the screen of t
 
 ## What it asks of you, and what it can't do
 
-- **Somebody writes the twin.** Today that is you or your coding agent: a few types in the language Blood (38 lines for the locker), and one data file for each island (16 entries for the door: its steps, its rules and its promises). [The guide](docs/new-twin.md) goes through it.
+- **Somebody writes the twin.** Today that is you or your coding agent: a few types in the language Blood (38 lines for the locker), and one data file for each island (16 entries for the door: its steps, its rules and its promises). [The guide](docs/new-twin.md) goes through it. For coding agents there is also [a skill](skills/darq-twin/SKILL.md). It lists the rules of your plan, asks you for the promises and for what the plan leaves open, writes the types and the data, and runs `explore`. Then a second agent compares each entry with its sentence, if yours can start one. The skill can still be wrong.
 - **It checks the twin, and nothing else.** It doesn't read your plan, and it doesn't look at the finished software. Only you can see if the twin and the plan say the same.
 - **It can't see what nobody wrote down.** [What HOLDS means](docs/what-holds-means.md) shows plans that hold although something is missing.
 - **It is narrow, so that it can try every order.** A fact is yes or no, or one value of a short list. There are no numbers and no time, only order: the locker counts to three with a list. It tries up to 200,000 situations.
@@ -71,19 +71,29 @@ Each part of the software is an **island**, such as the door and the screen of t
 
 You need [Blood](https://github.com/anomalyco/blood#get-started), the programming language that darq-twin is written in. You don't have to know it: a twin is a list of names, one data file, and a few lines that you copy from the guide.
 
+**With a coding agent,** get the skill. This command is for Claude Code. For another agent, write the folder of its skills in place of `~/.claude/skills`, both times:
+
+```sh
+mkdir -p ~/.claude/skills && curl -fsSL https://github.com/dark-builders/darq-twin/archive/refs/heads/main.tar.gz | tar -xz -C ~/.claude/skills --strip-components=2 darq-twin-main/skills/darq-twin
+```
+
+Then open a new session in the folder of your plan, and say: "Make a darq-twin of PLAN.md." When the plan has changed, say: "PLAN.md has changed. Bring its twin up to date." The skill asks you questions, and it writes only your answers into the plan. Its HOLDS is about the plan and not about the finished software, so read the twin next to your plan. If your agent has no skills, give it the short text at the top of [the guide](docs/new-twin.md).
+
+**By hand,** begin with these two lines:
+
 ```sh
 blood new flower_pot && cd flower_pot
 blood pkg add github:dark-builders/darq-twin --branch main --name darq_twin --caps Fs,Stdio
 ```
 
-Now the folder has the tool, and no twin yet. These are the first two lines of [the guide](docs/new-twin.md). It gives you a twin to paste, a flower pot, and its first word is BREAKS. Then you do the same with your own plan.
+Now the folder has the tool, and no twin yet. The lines are the first two of [the guide](docs/new-twin.md). It gives you a twin to paste, a flower pot, and its first word is BREAKS. Then you do the same with your own plan.
 
 ## Read on
 
 - [How it works](docs/how-it-works.md): from the plan to the twin, to every order, to one word.
 - [Make a twin](docs/new-twin.md): the guide, from the first line to HOLDS.
 - [What HOLDS means](docs/what-holds-means.md): what it proves, and what it doesn't.
-- [The examples](examples/): the parcel locker and a library book, each with its plan.
+- [The examples](examples/): the parcel locker, a library book, and an agent that reviews pull requests, each with its plan.
 - For people who change the tool: [the architecture](docs/architecture.md), [how it uses Blood](docs/blood.md), [the spec](twin_tests/spec.md) and [AGENTS.md](AGENTS.md).
 
 [MIT licence](LICENSE)

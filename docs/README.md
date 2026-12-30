@@ -18,5 +18,5 @@ For people and coding agents who change the tool:
 
 ## Twins to learn from
 
-- [The parcel locker](../examples/parcel_locker/) and [the library book](../examples/library_book/): two examples, each with its plan and a page that says what to try.
+- [The parcel locker](../examples/parcel_locker/), [the library book](../examples/library_book/) and [the review agent](../examples/review_agent/): three examples, each with its plan and a page that says what to try.
 - [darq-twin's own spec as a twin](../twin_tests/): the plan is [spec.md](../twin_tests/spec.md), with the promises, the criteria, and when the tool may say HOLDS.
