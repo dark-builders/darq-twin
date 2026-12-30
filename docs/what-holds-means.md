@@ -3,10 +3,23 @@
 In [the parcel locker](../examples/parcel_locker/), `explore` says:
 
 ```text
-✔ HOLDS       door
-╰ 5 situations, 0 where a type cut the walk, wrong answers tried: 12 that people would hear and no promise forbids, 0 more where the walk would find something else
-✔ HOLDS       screen
-╰ 1 situation, 0 where a type cut the walk, 1 case, wrong answers tried: 0 that people would hear and no promise forbids, 0 more where the walk would find something else
+✓ [HOLDS] door: each promise is kept, in every order of the steps
+
+  P1, P2, P4 ✓ kept
+
+  5 situations, 0 where a type cut the walk
+  wrong answers tried:
+    12 that people would hear and no promise forbids
+    0 more where the walk would find something else
+
+✓ [HOLDS] screen: each promise is kept, in every order of the steps
+
+  P3 ✓ kept
+
+  1 situation, 0 where a type cut the walk, 1 case
+  wrong answers tried:
+    0 that people would hear and no promise forbids
+    0 more where the walk would find something else
 ```
 
 This page says what you can believe now, and what you still have to look at yourself.
@@ -44,7 +57,8 @@ Write a promise about a part of an answer only for silence. A promise about fact
 `explore --long` shows each of the 12, with the shortest way to hear it. This is one of them:
 
 ```text
-│ no promise forbids AC2, flow 1, entry 1 (locker.md:13) with "wrong" = "Three": people would hear it after SomebodyTypesWrongCode · SomebodyTypesRightCode
+  ▸ AC2, flow 1, entry 1 (locker.md:13) with "wrong" = "Three": after
+    SomebodyTypesWrongCode · SomebodyTypesRightCode
 ```
 
 This door is locked after the first wrong code, and no promise forbids that. If that would hurt somebody, write a promise against it.

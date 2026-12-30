@@ -29,17 +29,30 @@ In the twin, P4 is one line of data:
 The door is locked when the count of wrong codes is three. Now somebody adds a sentence to the plan, and its entry to the twin: "A wrong code also counts while the door is open." darq-twin says:
 
 ```text
-✖ BREAKS      door
-│ promises, line 3, P4 (locker.md:23) breaks
-│   the shortest way is SomebodyTypesRightCode · SomebodyTypesWrongCode · SomebodyTypesWrongCode · SomebodyTypesWrongCode
-╰ 8 situations, 0 where a type cut the walk, no wrong answer was tried
+✖ [BREAKS] door: a promise can be broken
+
+  P4 ✖ broken  promises, line 3 (locker.md:23)
+  never  wrong: Three
+  and    open: true
+
+  trace: the shortest way, 4 steps
+  1  SomebodyTypesRightCode  answers Opens {"for_right_code":true}
+                             open: false → true
+  2  SomebodyTypesWrongCode  wrong: None → One
+  3  SomebodyTypesWrongCode  wrong: One → Two
+  4  SomebodyTypesWrongCode  wrong: Two → Three
+  ✖  now                     wrong: Three
+                             open: true
+
+  8 situations, 0 where a type cut the walk
+  no wrong answer was tried yet
 ```
 
 Somebody opens the door with the right code, and then types three wrong ones. Now the door is locked, and it stands open.
 
 So the plan gets the opposite sentence: "If somebody types a wrong code while the door is open, and not locked, nothing happens." Now the word is HOLDS.
 
-The last line of the block counts what was tried. [What HOLDS means](docs/what-holds-means.md#what-the-numbers-say) explains each number.
+The last lines count what was tried. [What HOLDS means](docs/what-holds-means.md#what-the-numbers-say) explains each number.
 
 ## Why before you build
 

@@ -59,7 +59,7 @@ pub enum Step {
     ToolExploresABrokenEnd, ToolExploresAHoleThatLooksLikeAnEnd,
     ToolExploresAValueNextToTheOneAfterTheLast, ToolExploresATypeThatStopsAnEntry,
     ToolExploresALineThatNeverBreaks, ToolExploresAPromiseThatBreaksForAnotherCriterion,
-    ToolCountsTheWrongAnswers, ToolTriesNoWrongAnswer, ToolShowsTheLongList,
+    ToolCountsTheWrongAnswers, ToolTriesNoWrongAnswer, ToolShowsTheLongList, ToolShowsATrace,
     ToolShowsTheSchema,
     ToolGetsAWrongCommand, ToolGetsAnUnreadableFile, ToolGetsNoIsland,
     ToolGetsUnfitData, ToolGetsAWrongName, ToolGetsAWrongType,
@@ -80,7 +80,7 @@ pub enum Reason { Nothing, Why, EveryPlace, ThePart }
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
 pub enum ExitCode { NoCode, Zero, One, Two }
 
-/// What the last line says about the wrong answers: both numbers, or that none was tried.
+/// What the last lines say about the wrong answers: both numbers, or that none was tried.
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
 pub enum WrongAnswers { Unsaid, BothNumbers, NoneTried }
 
@@ -90,10 +90,12 @@ pub enum Answer {
     Nothing,
     /// What `explore` says about an island.
     Verdict { word: Word = .NoWord, proof: Proof = .Nothing, exit_code: ExitCode = .NoCode },
-    /// The last line of an island. True: it counts the situations, and those where a type cut the walk.
-    LastLine { situations: bool = false, cut_by_a_type: bool = false, wrong_answers: WrongAnswers = .Unsaid },
+    /// The last lines of an island. True: they count the situations, and those where a type cut the walk.
+    LastLines { situations: bool = false, cut_by_a_type: bool = false, wrong_answers: WrongAnswers = .Unsaid },
     /// What `explore --long` adds to it: each wrong answer that people can hear, and the shortest way to it.
     LongList { each_wrong_answer: bool = false, shortest_way: bool = false },
+    /// The word in plain words, and its steps: what each one changes, and at the end the values that are wrong.
+    Trace { plain_words: bool = false, each_step: bool = false, what_changes: bool = false, what_is_wrong: bool = false },
     /// What `schema` shows.
     Schema { exit_code: ExitCode = .NoCode },
     /// Nothing was checked.

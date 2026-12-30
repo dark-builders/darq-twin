@@ -40,7 +40,7 @@ An arrow from A to B says: something in A names a function, a type or a value of
 
 - **The world is at the top only.** Nothing uses `commands.blood`, and only `commands.blood` uses `layout.blood`. No other file has `needs`, so nothing below reads a file or writes a line.
 - **The way in has one direction.** `shape.blood` uses no other file, and `data.blood` uses only `shape.blood`.
-- **Five files are one group, without layers.** All files but `holds.blood` share the namespace `darq_twin`, and Blood has no imports, so a file can name everything in its namespace, but for a `priv fn` on a type. `Machine` has methods in five files, each one in the file of its topic: 37 in `machine.blood`, 12 in `walk.blood` and 10 in `wrong.blood`. Four pairs use each other:
+- **Five files are one group, without layers.** All files but `holds.blood` share the namespace `darq_twin`, and Blood has no imports, so a file can name everything in its namespace, but for a `priv fn` on a type. `Machine` has methods in five files, each one in the file of its topic: 37 in `machine.blood`, 13 in `walk.blood` and 10 in `wrong.blood`. Four pairs use each other:
   - `walk.blood` and `wrong.blood`: `Machine.explore` ends with `Machine.try_wrong_answers`. That one walks each wrong answer with `Machine.other_walk`, and it names its doubts with `Doubt`.
   - `wrong.blood` and `search.blood`: `Machine.way_to_hear` asks `Machine.search_both`. The model there, `SideBySide`, asks `Machine.both` what two products do in one step. So only `search.blood` names `verify`.
   - `wrong.blood` and `machine.blood`: `Machine.with` puts a `Wrong` into a copy of the machine. It stands next to `Machine.without`, which also makes a changed copy.
@@ -102,7 +102,7 @@ A limit is kept in three ways. The walk of the data keeps what it found before i
 The compiler doesn't see the next ones. Only tests do:
 
 - **A doubt that nobody adds.** `without_doubt` knows only the doubts that `explore` gives it. The spec has [ten points](../twin_tests/spec.md#when-may-explore-say-good) for HOLDS, and `tests/points_tests.blood` breaks them one at a time and asks for the right word and exit code. Point 8 is about saved paths. The tool saves none today, so there is nothing to check for it.
-- **The printed word.** The seal protects the value `Holds`, and not the word. With `Word.Holds` in a wrong row of `src/layout.blood::Finding.shown`, `blood check` and `blood lint` find nothing, and a door with a broken promise prints HOLDS with exit code 0. Then 40 of the 441 tests fail.
+- **The printed word.** The seal protects the value `Holds`, and not the word. With `Word.Holds` in a wrong row of `src/layout.blood::Finding.shown`, `blood check` and `blood lint` find nothing, and a door with a broken promise prints HOLDS with exit code 0. Then 74 of the 450 tests fail.
 - **A second file with the namespace `darq_twin.holds`.** It compiles, and it can build a `Holds`. So there must be none.
 - **The order of the situations.** The first way to a problem is the shortest one only because `verify` gives the situations in the order of their distance. `tests/walk_tests.blood::a second, simple walk finds the same situations at the same distance` checks that with a walk of its own.
 - **The words of `schema`.** `src/layout.blood::WRITTEN` says how a condition and a new value are written, and `cond_of` and `put_of` in `machine.blood` read them. Nothing compares the two.

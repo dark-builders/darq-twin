@@ -1,4 +1,4 @@
-/// Tests of what people can hear, of the two numbers in the last line, and of the word HOLDS with its exit code.
+/// Tests of what people can hear, of the two numbers in the last lines, and of the word HOLDS with its exit code.
 namespace darq_twin
 
 // ---------- The way to hear a wrong answer. The right product and the wrong one do the same steps, side by side
@@ -55,7 +55,7 @@ test "an island where every point is right holds, with exit code 0 and no reason
     assert [t.word.clone() for t in r.told] == ["HOLDS"]
     assert r.told[0].island == "bell"
     assert r.told[0].whys.is_empty()
-    // The last line shows the 3 places where a type cut a step of others, and both numbers, also if they are 0.
+    // The last lines show the 3 places where a type cut a step of others, and both numbers, also if they are 0.
     assert counts(r.told[0]) == [6, 3]
     assert r.told[0].cases == 1
     assert r.told[0].numbers == .Counted { heard: 0, other: 0 }
@@ -86,7 +86,7 @@ test "a reader that closes the output changes nothing about HOLDS, and a full di
 
 // ---------- The two numbers
 
-test "the last line counts the wrong answers that people hear and no promise forbids, and next to them those where the walk finds something else" {
+test "the last lines count the wrong answers that people hear and no promise forbids, and next to them those where the walk finds something else" {
     let r = explored([(.Bell, bell_with_gaps())])?
     assert r.code == 0
     assert r.told[0].word == "HOLDS"
@@ -108,7 +108,7 @@ test "a wrong answer that people hear and where the walk finds something else is
     assert t.word == "HOLDS"
     assert t.numbers == .Counted { heard: 2, other: 1 }
 }
-test "without a wrong answer to try, the last line says so and shows no number" {
+test "without a wrong answer to try, the last lines say so and show no number" {
     let r = explored([(.Bell, bell_with_a_sound())])?
     assert r.code == 0
     assert r.told[0].word == "HOLDS"
@@ -132,7 +132,7 @@ test "a wrong answer of a case where two lines of the notes disagree is counted 
     assert not_right(t) == ""
     assert t.numbers == .Counted { heard: 0, other: 1 }
 }
-test "without a try, the last line says that no wrong answer was tried: for an island with a reason that comes before, and for one with a finding" {
+test "without a try, the last lines say that no wrong answer was tried: for an island with a reason that comes before, and for one with a finding" {
     let hole = bell()
     hole.flows[0] = shows_for("AC1", ["P1"], [SHOWS], 10)
     let unused = bell()
@@ -151,7 +151,7 @@ test "an island that is unsure because of a wrong answer still shows both number
     assert not_only(t, [.NeverBreaks]) == ""
     assert t.numbers == .Counted { heard: 3, other: 1 }
 }
-test "if walks for wrong answers stopped, the two numbers count the others, and the last line says that some stopped" {
+test "if walks for wrong answers stopped, the two numbers count the others, and the last lines say that some stopped" {
     let r = explored_within([(.Bell, switches_off())], .Some(6))?
     assert not_only(r.told[0], [.StoppedWrong]) == ""
     assert r.told[0].some_stopped
@@ -178,7 +178,7 @@ test "a search for what people can hear that stops at its limit is the reason" {
     assert r.code == 1
     assert not_only(r.told[0], [.StoppedHearing]) == ""
     assert line_with(r, STOPPED_HEARING).contains("$ONLY_HEARING_STOPS")
-    // The two numbers leave these out, and the last line says so.
+    // The two numbers leave these out, and the last lines say so.
     assert r.told[0].some_stopped
     assert !r.told[0].stopped
 }

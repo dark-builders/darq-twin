@@ -19,12 +19,12 @@ test "the right bell holds, and its copy with a promise that can't break is unsu
     let data = provide { std.sys.SystemFs } { own_data()? }
     let (code, out) = explored(data)?
     assert code == 0
-    assert out.contains(" HOLDS ")
+    assert out.contains(" [HOLDS] ")
     // One wrong answer is never wrong about both, so nothing breaks P4.
     let line = "{\"promise\": \"P4\", \"when\": \"Always\", \"never\": {\"wrong_number\": true, \"wrong_blink\": true}, \"source\": {\"doc\": \"bell.md\", \"number\": \"P4\", \"line\": 23}}"
     let copy = data.replace("  \"promises\": [\n", "  \"promises\": [\n    $line,\n")
     assert copy != data
     let (doubt, text) = explored(copy)?
     assert doubt == 1
-    assert text.contains(" UNSURE ") && text.contains("P4")
+    assert text.contains(" [UNSURE] ") && text.contains("P4")
 }

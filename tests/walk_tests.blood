@@ -20,7 +20,7 @@ test "the walk of the kettle finds the 15 situations that a person counts" {
     assert found.len() == 15
     for one in counted { assert found.contains(one) }
 }
-test "the last line counts the situations, and those where a type cut the walk" {
+test "the last lines count the situations, and those where a type cut the walk" {
     let r = explored([(.Kettle, kettle()), (.Lamp, lamp())])?
     assert r.told.len() == 2
     assert counts(r.told[0]) == [15, 6]
@@ -149,11 +149,13 @@ test "every step with a hole is shown once, with the way to its nearest place" {
 test "a hole is only called the nearest of all if no nearer one can lie behind entries that disagree" {
     let d = kettle_with_a_hole()
     let right = explored([(.Kettle, d.clone())])?
-    assert right.out.contains("the nearest one is after SomebodyFills · KettleHeats\n")
+    assert right.told[0].holes[0].way == ["SomebodyFills", "KettleHeats"]
+    assert right.told[0].traces[0].title == "the way to the nearest one, 2 steps"
     d.flows.push(half_heats_otherwise())
     let r = explored([(.Kettle, d)])?
     assert r.told[0].word == "HOLE"
-    assert r.out.contains("the nearest one that the walk found is after SomebodyFills · SomebodyFills · KettleHeats\n")
+    assert r.told[0].holes[0].way == ["SomebodyFills", "SomebodyFills", "KettleHeats"]
+    assert r.told[0].traces[0].title == "the way to the nearest one that the walk found, 3 steps"
 }
 test "a step without any entry is a hole at the start" {
     let d = kettle()

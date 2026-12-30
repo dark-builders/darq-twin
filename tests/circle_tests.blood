@@ -161,7 +161,7 @@ priv fn heats_again_full() -> Draft {
     d.others = kettle().others.clone()
     d
 }
-test "a circle that the walk found before its limit stays, and the last line says that it stopped" {
+test "a circle that the walk found before its limit stays, and the last lines say that it stopped" {
     let r = explored_within([(.Logged, heats_again_full())], .Some(4))?
     assert r.code == 1
     assert [t.word.clone() for t in r.told] == ["NEVER ENDS"]

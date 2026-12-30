@@ -24,9 +24,9 @@ test "the kettle has a hole with 15 situations, and in the lamp two entries disa
         std.sys.write_text("lamp.json", lamp)?
         assert darq_twin.run(islands(), ["explore"]) == 1
         // The kettle comes first, and then the word of the lamp.
-        let of_each = std.sys.Stdio.Capture.stdout_text()?.split(" DISAGREE ")
+        let of_each = std.sys.Stdio.Capture.stdout_text()?.split(" [DISAGREE] ")
         assert of_each.len() == 2
-        for word in [" HOLE ", "kettle", "KettleHeats has no entry", " SomebodyFills · KettleHeats", " 15 situations, 6 where a type cut the walk"] { assert of_each[0].contains(word) }
+        for word in [" [HOLE] ", "kettle", "KettleHeats has no entry", "1  SomebodyFills ", "2  KettleHeats ", " 15 situations, 6 where a type cut the walk"] { assert of_each[0].contains(word) }
         for word in ["lamp", "\"color\"", "AC1, flow 1, entry 1 (lamp.md:10)", "AC3, flow 1, entry 1 (lamp.md:16)", " 8 situations, 4 where a type cut the walk"] { assert of_each[1].contains(word) }
     }
 }

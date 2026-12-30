@@ -24,8 +24,14 @@ blood run -- explore
 If your Blood is newer than the version that this repository names, it asks once if it may download that one. Answer `y`.
 
 ```text
-✔ HOLDS       library book
-╰ 4 situations, 0 where a type cut the walk, wrong answers tried: 0 that people would hear and no promise forbids, 0 more where the walk would find something else
+✓ [HOLDS] library book: each promise is kept, in every order of the steps
+
+  P1, P2 ✓ kept
+
+  4 situations, 0 where a type cut the walk
+  wrong answers tried:
+    0 that people would hear and no promise forbids
+    0 more where the walk would find something else
 ```
 
 ## What to look at

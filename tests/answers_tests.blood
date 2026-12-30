@@ -325,7 +325,7 @@ test "a walk for a wrong answer that stops at its limit is the reason, and nobod
         let r = explored_within([(.Bell, d.clone())], .Some(6))?
         assert r.code == 1
         assert not_only(r.told[0], [.StoppedWrong]) == ""
-        // The walk of the data didn't stop, and the last line counts its situations.
+        // The walk of the data didn't stop, and the last lines count its situations.
         assert counts(r.told[0]) == [6, 1]
         assert !r.told[0].stopped
         assert line_with(r, STOPPED_WRONG).contains("6")

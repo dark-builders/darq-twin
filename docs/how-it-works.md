@@ -89,23 +89,45 @@ Here is each word, with one change to the plan and the same change in the data f
 Take AC5 away. Now somebody can type a wrong code while the door is open, and no sentence says what follows.
 
 ```text
-✖ HOLE        door
-│ SomebodyTypesWrongCode has no entry in 1 situation
-│   the nearest one is after SomebodyTypesRightCode
-╰ 5 situations, 0 where a type cut the walk, no wrong answer was tried
+○ [HOLE] door: the plan doesn't say what happens here
+
+  SomebodyTypesWrongCode has no entry in 1 situation
+
+  trace: the way to the nearest one, 1 step
+  1  SomebodyTypesRightCode  answers Opens {"for_right_code":true}
+                             open: false → true
+  ○  SomebodyTypesWrongCode  no entry for
+                             wrong: None
+                             open: true
+
+  5 situations, 0 where a type cut the walk
+  no wrong answer was tried yet
 ```
 
-The last line of each block counts what was tried. HOLDS, below, explains it.
+Next to each word stands what it means. The **trace** is the way there: each step, what people hear, and what it changes. The last lines count what was tried. HOLDS, below, explains them.
 
 ### BREAKS: a promise breaks in some order
 
 Fill the hole with a sentence that sounds fine: "A wrong code also counts while the door is open."
 
 ```text
-✖ BREAKS      door
-│ promises, line 3, P4 (locker.md:23) breaks
-│   the shortest way is SomebodyTypesRightCode · SomebodyTypesWrongCode · SomebodyTypesWrongCode · SomebodyTypesWrongCode
-╰ 8 situations, 0 where a type cut the walk, no wrong answer was tried
+✖ [BREAKS] door: a promise can be broken
+
+  P4 ✖ broken  promises, line 3 (locker.md:23)
+  never  wrong: Three
+  and    open: true
+
+  trace: the shortest way, 4 steps
+  1  SomebodyTypesRightCode  answers Opens {"for_right_code":true}
+                             open: false → true
+  2  SomebodyTypesWrongCode  wrong: None → One
+  3  SomebodyTypesWrongCode  wrong: One → Two
+  4  SomebodyTypesWrongCode  wrong: Two → Three
+  ✖  now                     wrong: Three
+                             open: true
+
+  8 situations, 0 where a type cut the walk
+  no wrong answer was tried yet
 ```
 
 Somebody opens the door with the right code, and then types three wrong ones. Now the door is locked, and it stands open. No single sentence is wrong. Only the order shows the mistake.
@@ -115,11 +137,14 @@ Somebody opens the door with the right code, and then types three wrong ones. No
 Go back to the plan as it is in the example, and let AC2 lose its condition: "A wrong code is refused and counted." Now AC2 and AC5 both fit a wrong code at the open door.
 
 ```text
-✖ DISAGREE    door
-│ SomebodyTypesWrongCode: one entry says that nothing happens, and the other one doesn't
-│   AC2, flow 1, entry 1 (locker.md:13)
-│   AC5, flow 1, entry 1 (locker.md:18)
-╰ 5 situations, 0 where a type cut the walk, no wrong answer was tried
+≠ [DISAGREE] door: two parts of the plan say different things
+
+  SomebodyTypesWrongCode: one entry says that nothing happens, and the other one doesn't
+  ≠ AC2, flow 1, entry 1 (locker.md:13)
+  ≠ AC5, flow 1, entry 1 (locker.md:18)
+
+  5 situations, 0 where a type cut the walk
+  no wrong answer was tried yet
 ```
 
 ### NEVER ENDS: the software's own work goes round
@@ -127,10 +152,14 @@ Go back to the plan as it is in the example, and let AC2 lose its condition: "A 
 Give the screen two steps of its own, each from a sentence that sounds fine alone: "The screen turns off after a while, to save power" and "A dark screen turns on, to greet." Together the screen never comes to rest: on, off, on, off.
 
 ```text
-✖ NEVER ENDS  screen
-│ the work of the product goes round in a circle: ScreenTurnsOn · ScreenTurnsOff
-│   it begins at the start
-╰ 2 situations, 0 where a type cut the walk, 1 case, no wrong answer was tried
+↺ [NEVER ENDS] screen: the product's own work goes round in a circle
+
+  trace: the circle begins at the start
+  ↺  ScreenTurnsOn   lit: false → true
+  ↺  ScreenTurnsOff  lit: true → false
+
+  2 situations, 0 where a type cut the walk, 1 case
+  no wrong answer was tried yet
 ```
 
 The tool calls your software the product.
@@ -140,9 +169,13 @@ The tool calls your software the product.
 Add a sentence under AC3, about something that can never be: "If somebody closes a locked door that stands open, it closes." No order comes to a locked door that stands open, so nobody knows if this sentence is right.
 
 ```text
-⚠ UNSURE      door
-│ nothing uses AC3, flow 1, entry 3 (locker.md:17): no way comes to it, or its step never happens where it fits
-╰ 5 situations, 0 where a type cut the walk, no wrong answer was tried
+? [UNSURE] door: nobody can say that it holds, and this is why
+
+  ? nothing uses AC3, flow 1, entry 3 (locker.md:17): no way comes to it, or
+    its step never happens where it fits
+
+  5 situations, 0 where a type cut the walk
+  no wrong answer was tried yet
 ```
 
 UNSURE has other reasons, too: a promise that can't break, a criterion that nothing needs, or a search that stopped at its limit. Each time it names the reason.
@@ -152,11 +185,17 @@ UNSURE has other reasons, too: a promise that can't break, a criterion that noth
 The plan as it is in the example:
 
 ```text
-✔ HOLDS       door
-╰ 5 situations, 0 where a type cut the walk, wrong answers tried: 12 that people would hear and no promise forbids, 0 more where the walk would find something else
+✓ [HOLDS] door: each promise is kept, in every order of the steps
+
+  P1, P2, P4 ✓ kept
+
+  5 situations, 0 where a type cut the walk
+  wrong answers tried:
+    12 that people would hear and no promise forbids
+    0 more where the walk would find something else
 ```
 
-The last line counts what was tried. The tool made up 12 wrong answers that people would hear, such as a door that locks after the first wrong code, and no promise forbids them. The number alone is not good or bad. For each one, ask if it would hurt somebody. If it would, write a promise against it.
+The last lines count what was tried. The tool made up 12 wrong answers that people would hear, such as a door that locks after the first wrong code, and no promise forbids them. The number alone is not good or bad. For each one, ask if it would hurt somebody. If it would, write a promise against it.
 
 ## Why you can trust HOLDS
 
@@ -170,7 +209,7 @@ The tool says HOLDS only if all of this is true:
 - **Every promise can break.** The tool plants **wrong answers** itself: it changes one value that the software says or does, one at a time and only in memory. Each promise has to break at least once: for a wrong answer, or when one criterion is gone. A promise that can't break proves nothing.
 - **The software's own work ends.**
 
-So "not checked" never looks like HOLDS. [What HOLDS means](what-holds-means.md) explains each number of the last line, and [the tool's own spec](../twin_tests/spec.md) has the exact list.
+So "not checked" never looks like HOLDS. [What HOLDS means](what-holds-means.md) explains each number of the last lines, and [the tool's own spec](../twin_tests/spec.md) has the exact list.
 
 ## What it can't see
 
@@ -187,6 +226,7 @@ So "not checked" never looks like HOLDS. [What HOLDS means](what-holds-means.md)
 - **Fact.** One thing that can be true, such as "the door is open".
 - **World, or situation.** All facts at one moment.
 - **Step.** One thing that can happen, started by a person, by another system, or by the software itself.
+- **Trace.** The way to a problem: its steps in their order, with what people hear and what changes.
 - **Entry.** One sentence of the plan in the data: when it fits, what people hear, what changes.
 - **Promise.** A sentence that says what must never be, such as "A locked door is never open".
 - **Island.** A part of the software that is tried alone and gets its own word.

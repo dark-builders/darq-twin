@@ -123,9 +123,9 @@ test "a way is only called the shortest of all if no shorter one can lead throug
     d.promises = [in_the_end("P1", "{'level': 'Half'}", 30), never("P2", "{'level': 'Full'}", 31)]
     let r = explored([(.Logged, d.clone())])?
     assert breaks_at(r.told[0], promise_at("P1", 1, 30)) == "SomebodyFills"
-    assert r.out.contains("the shortest way that the walk found is SomebodyPours · SomebodyPours · SomebodyPours\n")
+    assert titled(r, "the shortest way that the walk found, 3 steps") == ["SomebodyPours · SomebodyPours · SomebodyPours"]
     d.promises = [d.promises[1].clone()]
-    assert explored([(.Logged, d)])?.out.contains("the shortest way is SomebodyFills · SomebodyFills\n")
+    assert titled(explored([(.Logged, d)])?, "the shortest way, 2 steps") == ["SomebodyFills · SomebodyFills"]
 }
 
 // ---------- What is no end

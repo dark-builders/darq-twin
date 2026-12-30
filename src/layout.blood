@@ -1,14 +1,16 @@
 /// How a result looks: its word, its lines and its colours.
 namespace darq_twin
 
-/// What a text means. A terminal shows it as a colour, and everything else shows only the text.
+/// What a text means. A terminal shows it as a colour, and everything else shows only the text. So each colour stands next to a sign or a word that says the same.
 @derive(Copy, Eq)
-priv enum Tone { Plain, Good, Bad, Care, Quiet }
-priv struct Piece { priv text: str, priv tone: Tone = .Plain }
+priv enum Tone { Plain, Strong, Quiet, Step, Good, Bad, Care }
+/// `tag`: dark letters on the colour. Everybody can read that, also on a light ground.
+priv struct Piece { priv text: str, priv tone: Tone = .Plain, priv tag: bool = false }
 
 /// One line for people. Its names come from the data.
-priv fn plain(text: str) -> Piece { Piece { text: one_line(text) } }
-priv fn quiet(text: str) -> Piece { Piece { text: text.clone(), tone: .Quiet } }
+priv fn toned(text: str, tone: Tone) -> Piece { Piece { text: one_line(text), tone } }
+priv fn plain(text: str) -> Piece { toned(text, .Plain) }
+priv fn quiet(text: str) -> Piece { toned(text, .Quiet) }
 
 /// What the tool says about one island, and the exit code for it.
 pub struct Answer { pub code: u8, priv text: Vec<Piece> }
@@ -17,32 +19,87 @@ pub struct Answer { pub code: u8, priv text: Vec<Piece> }
 @derive(Copy, Eq)
 priv enum Word { Holds, Breaks, Hole, Disagree, NeverEnds, Unsure }
 
-/// The word with the name of the island, and the lines below it. The last line closes the block.
-priv fn block(word: Word, name: str, lines: Vec<str>) -> Answer {
-    // One row for each word: its text and its exit code. So the two can't say different things.
-    let (head, code): (Piece, u8) = match word {
-        .Holds => (Piece { text: "✔ HOLDS       ", tone: .Good }, 0),
-        .Breaks => (Piece { text: "✖ BREAKS      ", tone: .Bad }, 1),
-        .Hole => (Piece { text: "✖ HOLE        ", tone: .Bad }, 1),
-        .Disagree => (Piece { text: "✖ DISAGREE    ", tone: .Bad }, 1),
-        .NeverEnds => (Piece { text: "✖ NEVER ENDS  ", tone: .Bad }, 1),
-        .Unsure => (Piece { text: "⚠ UNSURE      ", tone: .Care }, 1),
+/// The word with the name of the island and what the word means, the lines below it, and the counts.
+priv fn block(word: Word, name: str, lines: Vec<Vec<Piece>>, counts: Vec<str>) -> Answer {
+    // One row for each word: its sign, its text, what it means, its colour and its exit code. So these can't say different things.
+    let (sign, tag, means, tone, code): (str, str, str, Tone, u8) = match word {
+        .Holds => ("✓", "HOLDS", "each promise is kept, in every order of the steps", .Good, 0),
+        .Breaks => ("✖", "BREAKS", "a promise can be broken", .Bad, 1),
+        .Hole => ("○", "HOLE", "the plan doesn't say what happens here", .Care, 1),
+        .Disagree => ("≠", "DISAGREE", "two parts of the plan say different things", .Care, 1),
+        .NeverEnds => ("↺", "NEVER ENDS", "the product's own work goes round in a circle", .Care, 1),
+        .Unsure => ("?", "UNSURE", "nobody can say that it holds, and this is why", .Care, 1),
     }
-    let text: Vec<Piece> = [head, plain(name)]
-    for i in 0..lines.len() {
-        text.push(quiet(if i + 1 == lines.len() { "\n╰ " } else { "\n│ " }))
-        text.push(plain(lines[i]))
+    let text: Vec<Piece> = [Piece { text: "$sign ", tone }, Piece { text: "[$tag]", tone, tag: true }, toned(" $name", .Strong), plain(": $means")]
+    let below: Vec<Vec<Piece>> = if lines.is_empty() { [] } else { [[]] }
+    below.append_cloned(lines)
+    below.push([])
+    for l in counts { below.push([quiet(l)]) }
+    for line in below {
+        text.push(Piece { text: if line.is_empty() { "\n" } else { "\n  " } })
+        text.append_cloned(line)
     }
     Answer { code, text }
 }
+/// So many letters stand in one line behind its edge, if the text is no name.
+priv const WIDTH: u64 = 76
+/// This text in lines that are no longer than that. A line after the first one begins two letters further right.
+priv fn folded(text: str, width: u64) -> Vec<str> {
+    let lines: Vec<str> = [""]
+    for word in text.split(" ") {
+        let last = lines.len() - 1
+        if lines[last].trim() == "" { lines[last].push(word) }
+        else if letters(lines[last]) + 1 + letters(word) > width { lines.push("  $word") }
+        else { lines[last].push(" $word") }
+    }
+    lines
+}
+priv fn letters(text: str) -> u64 {
+    let n: u64 = 0
+    for _ in text.chars() { n += 1 }
+    n
+}
+/// A text with its sign in front of it.
+priv fn signed(sign: str, tone: Tone, text: str) -> Vec<Vec<Piece>> {
+    let lines = folded(text, WIDTH - 2)
+    [if i == 0 { [Piece { text: "$sign ", tone }, plain(lines[i])] } else { [plain(lines[i])] } for i in 0..lines.len()]
+}
+
+/// A line of a table: a sign, a name, and what belongs to it. Each part of that stands on a line of its own.
+priv struct Row { priv sign: str, priv tone: Tone, priv name: Piece, priv about: Vec<Vec<Piece>> }
+/// The rows below each other, with one edge for the signs, one for the names, and one for the rest.
+priv fn table(rows: Vec<Row>) -> Vec<Vec<Piece>> {
+    let signs: u64 = 0
+    let names: u64 = 0
+    for r in rows {
+        signs = std.num.max(signs, letters(r.sign))
+        names = std.num.max(names, letters(r.name.text))
+    }
+    let lines: Vec<Vec<Piece>> = []
+    for r in rows {
+        let first: Vec<Piece> = [Piece { text: "${spaces(signs - letters(r.sign))}${r.sign}  ", tone: r.tone }, r.name.clone()]
+        if r.about.is_empty() { lines.push(first.clone()); continue }
+        for i in 0..r.about.len() {
+            let line: Vec<Piece> = if i == 0 { first.push(Piece { text: spaces(names - letters(r.name.text) + 2) }); first.clone() } else { [Piece { text: spaces(signs + 2 + names + 2) }] }
+            line.append_cloned(r.about[i])
+            lines.push(line)
+        }
+    }
+    lines
+}
+priv fn spaces(n: u64) -> str { std.text.repeat(" ", n) }
 
 /// What `explore` says about an island. `long`: with each wrong answer that people would hear and no promise forbids.
 pub fn Verdict.shown(v: Verdict, m: Machine, long: bool) -> Answer {
     match v {
         .Holds(h) => {
-            let lines = if long { m.heard_lines(h.tried()) } else { [] }
-            lines.push(h.counts().text(h.tried()))
-            block(.Holds, m.name(), lines)
+            let kept: Vec<str> = []
+            for p in m.promises { if !kept.contains(p.promise) { kept.push(p.promise.clone()) } }
+            let names = folded(std.text.join(kept, ", "), WIDTH)
+            let lines: Vec<Vec<Piece>> = [[toned(l, .Strong)] for l in names]
+            lines[lines.len() - 1].push(Piece { text: " ✓ kept", tone: .Good })
+            if long { lines.append_cloned(m.heard_lines(h.tried())) }
+            block(.Holds, m.name(), lines, h.counts().text(h.tried()))
         },
         // No wrong answer was tried here.
         .Finds(finding) => finding.shown(m),
@@ -50,52 +107,123 @@ pub fn Verdict.shown(v: Verdict, m: Machine, long: bool) -> Answer {
 }
 /// The word for what is wrong, with its proof.
 priv fn Finding.shown(v: Finding, m: Machine) -> Answer {
-    let lines: Vec<str> = []
+    let lines: Vec<Vec<Piece>> = []
     let word = match v.found {
         .Breaks(breaks) => {
             // Each line of a promise once, in the order of the file, with everything that proves it.
             for line in 0..m.promises.len() {
                 let proofs = breaks.filter({ b => b.line == line })
                 if proofs.is_empty() { continue }
-                lines.push("${m.promise_name(line)} breaks")
-                for b in proofs { lines.push("  ${m.proof(b.proof, v)}") }
+                if !lines.is_empty() { lines.push([]) }
+                lines.append_cloned(m.promise_lines(line))
+                for b in proofs { lines.push([]); lines.append_cloned(m.proof_lines(b, v)) }
             }
             Word.Breaks
         },
         .Holes(holes) => {
             for h in holes {
-                lines.push("${m.step_name(h.step)} has no entry in ${situations(h.places)}")
-                lines.push(if h.way.is_empty() { "  the nearest one is the start" } else { "  the nearest one${v.as_found(h.way)} is after ${m.way_text(h.way)}" })
+                if !lines.is_empty() { lines.push([]) }
+                lines.push([toned(m.step_name(h.step), .Strong), plain(" has no entry in ${situations(h.places)}")])
+                lines.push([])
+                lines.push([quiet(if h.way.is_empty() { "trace: at the start" } else { "trace: the way to the nearest one${v.as_found(h.way)}, ${steps(h.way.len())}" })])
+                let way = h.way.clone()
+                way.push(h.step)
+                let rows = step_rows(m, m.moments(way))
+                rows[h.way.len()].sign = "○"
+                rows[h.way.len()].tone = .Care
+                lines.append_cloned(table(rows))
             }
             Word.Hole
         },
         .Disputes(disputes) => {
             for d in disputes {
-                lines.push("${m.step_name(d.step)}: ${m.about(d.clash.about)}")
+                if !lines.is_empty() { lines.push([]) }
+                lines.push([toned(m.step_name(d.step), .Strong), plain(": ${m.about(d.clash.about)}")])
                 let (one, other) = m.pair(d.clash)
-                lines.push("  $one")
-                lines.push("  $other")
+                for name in [one, other] { lines.append_cloned(signed("≠", .Care, name)) }
             }
             Word.Disagree
         },
         .NeverEnds(circle) => {
-            lines.push("the work of the product goes round in a circle: ${m.way_text(circle.steps)}")
-            lines.push(if circle.way.is_empty() { "  it begins at the start" } else { "  the way to it is ${m.way_text(circle.way)}" })
+            lines.push([quiet(if circle.way.is_empty() { "trace: the circle begins at the start" } else { "trace: the way to the circle, ${steps(circle.way.len())}, and then the circle" })])
+            let way = circle.way.clone()
+            way.append_cloned(circle.steps)
+            let rows = step_rows(m, m.moments(way))
+            for i in circle.way.len()..rows.len() { rows[i].sign = "↺"; rows[i].tone = .Care }
+            lines.append_cloned(table(rows))
             Word.NeverEnds
         },
     }
-    lines.push(v.counts.text(.None))
-    block(word, m.name(), lines)
+    block(word, m.name(), lines, v.counts.text(.None))
 }
 /// More words for a way, if a shorter one can lead through a step that the walk left out. Such a way has one step more than `left_out`, or longer.
 priv fn Finding.as_found(v: Finding, way: Vec<u64>) -> str { if v.left_out.map_or(false, { move steps => way.len() > steps + 1 }) { " that the walk found" } else { "" } }
-/// What proves a break.
-priv fn Machine.proof(m: Machine, p: Proof, v: Finding) -> str {
-    match p {
-        .Way(way) if way.is_empty() => "the nearest place is the start",
-        .Way(way) => "the shortest way${v.as_found(way)} is ${m.way_text(way)}",
-        .Case(case) => "broken by ${m.case_name(case)}: ${m.step_name(m.case_step(case))} answers ${m.answer(case).map_or("", { move said => m.response(said.0, said.1) })}",
+/// The promise, the place of its line, and what this line forbids.
+priv fn Machine.promise_lines(m: Machine, line: u64) -> Vec<Vec<Piece>> {
+    let p = m.promises[line]
+    let lines: Vec<Vec<Piece>> = [[toned(p.promise, .Strong), Piece { text: " ✖ broken", tone: .Bad }, quiet("  promises, line ${line + 1}${p.source}")]]
+    let never = match p.when { .Always => "never  ", .InTheEnd => "in the end never  " }
+    for i in 0..p.never.len() { lines.push([quiet(if i == 0 { never } else { "and${spaces(letters(never) - 3)}" }), plain(m.cond_text(p.never[i]))]) }
+    lines
+}
+/// A condition, such as `door: Open or Ajar`, or `shown: not the same as rung`.
+priv fn Machine.cond_text(m: Machine, c: Cond) -> str {
+    let slot = m.shape.slot(c.slot)
+    let all: Vec<str> = [bare(slot.values[v]) for v in c.values]
+    for other in c.same { all.push("the same as ${m.shape.slot(other).name}") }
+    "${slot.name}: ${if c.negate { "not ${std.text.join(all, " and not ")}" } else { std.text.join(all, " or ") }}"
+}
+/// A value without the quotes that it has in the data.
+priv fn bare(value: str) -> str { value.replace("\"", "") }
+/// The steps of a way, with a number for each.
+priv fn step_rows(m: Machine, moments: Vec<Moment>) -> Vec<Row> { [Row { sign: "${i + 1}", tone: .Step, name: plain(m.step_name(moments[i].step)), about: m.changes(moments[i]) } for i in 0..moments.len()] }
+/// What people hear at this step, and each fact and each note that it changes.
+priv fn Machine.changes(m: Machine, at: Moment) -> Vec<Vec<Piece>> {
+    match at.place {
+        .Goes { form, parts, after } => {
+            let lines: Vec<Vec<Piece>> = []
+            if form != 0 { lines.push([quiet("answers "), plain(m.response(form, parts))]) }
+            for i in 0..after.len() {
+                if after[i] == at.now[i] { continue }
+                let slot = m.shape.slot(i)
+                lines.push([plain("${slot.name}: "), quiet("${bare(slot.values[at.now[i]])} → "), toned(bare(slot.values[after[i]]), .Strong)])
+            }
+            if lines.is_empty() { [[quiet("nothing changes")]] } else { lines }
+        },
+        .Hole => {
+            // The facts that the entries of this step ask for. No other fact decides if one of them fits.
+            let asked: Vec<u64> = []
+            for r in m.rules { if r.step == at.step { for c in r.status { for slot in m.slots_of(c) { if !asked.contains(slot) { asked.push(slot) } } } } }
+            if asked.is_empty() { return [[toned("no entry at all", .Care)]] }
+            let lines: Vec<Vec<Piece>> = [[toned("no entry for", .Care)]]
+            for slot in asked { lines.push([toned(m.value_text(slot, at.now), .Care)]) }
+            lines
+        },
+        // No way that proves something goes on behind one of these two.
+        .Disagree(_) => [[quiet("the data disagrees here")]],
+        .Cut => [[quiet("a type stops this step here")]],
     }
+}
+/// Each fact and each note that decides if this condition is met.
+priv fn Machine.slots_of(_m: Machine, c: Cond) -> Vec<u64> { let all: Vec<u64> = [c.slot]; all.append_cloned(c.same); all }
+priv fn Machine.value_text(m: Machine, slot: u64, now: Vec<u64>) -> str { "${m.shape.slot(slot).name}: ${bare(m.shape.slot(slot).values[now[slot]])}" }
+priv fn steps(n: u64) -> str { if n == 1 { "1 step" } else { "$n steps" } }
+/// What proves a break: each step up to it, and the values that the promise forbids.
+priv fn Machine.proof_lines(m: Machine, b: Break, v: Finding) -> Vec<Vec<Piece>> {
+    let (title, moments): (str, Vec<Moment>) = match b.proof {
+        .Way(way) if way.is_empty() => ("trace: at the start", []),
+        .Way(way) => ("trace: the shortest way${v.as_found(way)}, ${steps(way.len())}", m.moments(way)),
+        .Case(case) => ("trace: ${m.case_name(case)}, alone at the start", [Moment { step: m.case_step(case), now: m.start(), place: m.tried(case) }]),
+    }
+    let end = if moments.is_empty() { m.start() } else { match moments[moments.len() - 1].place { .Goes { after, .. } => after.clone(), _ => moments[moments.len() - 1].now.clone() } }
+    let broken: Vec<u64> = []
+    for c in m.promises[b.line].never { for slot in m.slots_of(c) { if !broken.contains(slot) { broken.push(slot) } } }
+    let rows = step_rows(m, moments)
+    let name = match m.promises[b.line].when { .Always => "now", .InTheEnd => "the end" }
+    rows.push(Row { sign: "✖", tone: .Bad, name: toned(name, .Bad), about: [[toned(m.value_text(slot, end), .Bad)] for slot in broken] })
+    let lines: Vec<Vec<Piece>> = [[quiet(title)]]
+    lines.append_cloned(table(rows))
+    lines
 }
 /// A response: its form, and its parts with their values as they stand in the data.
 priv fn Machine.response(m: Machine, form: u64, parts: Vec<u64>) -> str {
@@ -104,10 +232,13 @@ priv fn Machine.response(m: Machine, form: u64, parts: Vec<u64>) -> str {
     "${f.name} {${std.text.join(["\"${f.parts[i].name}\":${f.parts[i].values[parts[i]]}" for i in 0..parts.len()], ",")}}"
 }
 priv fn Machine.way_text(m: Machine, way: Vec<u64>) -> str { std.text.join([m.step_name(s) for s in way], " · ") }
-/// The long list: a line for each wrong answer that people would hear and no promise forbids.
-priv fn Machine.heard_lines(m: Machine, tried: Option<Tried>) -> Vec<str> {
+/// The long list: each wrong answer that people would hear and no promise forbids, and the shortest way to hear it.
+priv fn Machine.heard_lines(m: Machine, tried: Option<Tried>) -> Vec<Vec<Piece>> {
     let .Some(t) = tried else { return [] }
-    ["no promise forbids ${m.wrong_text(h.wrong)}: people would hear it ${if h.way.is_empty() { "at once" } else { "after ${m.way_text(h.way)}" }}" for h in t.heard]
+    if t.heard.is_empty() { return [] }
+    let lines: Vec<Vec<Piece>> = [[], [plain("No promise forbids these wrong answers, and people would hear them:")]]
+    for h in t.heard { lines.append_cloned(signed("▸", .Step, "${m.wrong_text(h.wrong)}: ${if h.way.is_empty() { "at once" } else { "after ${m.way_text(h.way)}" }}")) }
+    lines
 }
 /// A wrong answer, such as `AC1, flow 1, entry 1 (bell.md:10) with "loud" = false`.
 priv fn Machine.wrong_text(m: Machine, w: Wrong) -> str {
@@ -142,9 +273,10 @@ pub fn NoProof.shown(p: NoProof, m: Machine, long: bool) -> Answer {
         .NotForIts { named } => m.not_for_its(named),
         .UnusedNote { line } => "no way changes a note with ${m.note_name(line)}: nothing fits its steps, its status and its response, or it leaves each note as it is",
     } for d in p.doubts]
-    if long { lines.append_cloned(m.heard_lines(p.tried)) }
-    lines.push(p.counts.text(p.tried))
-    block(.Unsure, m.name(), lines)
+    let shown: Vec<Vec<Piece>> = []
+    for why in lines { shown.append_cloned(signed("?", .Care, why)) }
+    if long { shown.append_cloned(m.heard_lines(p.tried)) }
+    block(.Unsure, m.name(), shown, p.counts.text(p.tried))
 }
 priv fn Machine.not_for_its(m: Machine, named: u64) -> str {
     let (criterion, promise) = m.named[named]
@@ -152,15 +284,19 @@ priv fn Machine.not_for_its(m: Machine, named: u64) -> str {
     "$name names $promise, and this promise breaks for no wrong answer of $name, and also not when $name is gone"
 }
 priv fn wrong_answers(n: u64) -> str { if n == 1 { "1 wrong answer" } else { "$n wrong answers" } }
-/// The last line. `tried`: `.None` if no wrong answer was tried.
-pub fn Counts.text(c: Counts, tried: Option<Tried>) -> str {
+/// The last lines. `tried`: `.None` if no wrong answer was tried.
+pub fn Counts.text(c: Counts, tried: Option<Tried>) -> Vec<str> {
     let end = match c.limit { .Some(limit) => ", and the walk stopped at its limit of $limit", .None => "" }
     let cases = if c.cases == 0 { "" } else if c.cases == 1 { ", 1 case" } else { ", ${c.cases} cases" }
-    let wrong = match tried {
-        .None => "no wrong answer was tried",
-        .Some(t) => "wrong answers tried: ${t.heard.len()} that people would hear and no promise forbids, ${t.others} more where the walk would find something else${if t.stopped == 0 { "" } else { ", and ${t.stopped} that stopped at the limit" }}",
+    let lines: Vec<str> = ["${situations(c.situations)}, ${c.cut} where a type cut the walk$cases$end"]
+    match tried {
+        .None => lines.push("no wrong answer was tried yet"),
+        .Some(t) => {
+            lines.append_cloned(["wrong answers tried:", "  ${t.heard.len()} that people would hear and no promise forbids", "  ${t.others} more where the walk would find something else"])
+            if t.stopped > 0 { lines.push("  ${t.stopped} that stopped at the limit") }
+        },
     }
-    "${situations(c.situations)}, ${c.cut} where a type cut the walk$cases, $wrong$end"
+    lines
 }
 priv fn situations(n: u64) -> str { if n == 1 { "1 situation" } else { "$n situations" } }
 /// What the two give differently.
@@ -182,12 +318,15 @@ priv fn one_line(text: str) -> str {
     line
 }
 
-/// The colours are numbers from the 256 that every terminal knows.
+/// Red is only for a broken promise, and green only for a kept one. A coloured text has a colour by its name, so that each terminal and GitHub show it in a shade that people can read on their ground.
+/// A tag brings its own ground. So its colours are fixed: those of darq, each as the nearest one of the 256 that every terminal knows.
 priv fn painted(pieces: Vec<Piece>, terminal: bool) -> str {
     let text = ""
     for p in pieces {
-        let color = match p.tone { .Plain => "", .Good => "10", .Bad => "9", .Care => "214", .Quiet => "244" }
-        text.push(if terminal && color != "" { "\u{1b}[38;5;${color}m${p.text}\u{1b}[0m" } else { p.text.clone() })
+        let (style, ground) = match p.tone { .Plain => ("", ""), .Strong => ("1", ""), .Quiet => ("38;5;246", ""), .Step => ("36", ""), .Good => ("32", "148"), .Bad => ("31", "203"), .Care => ("33", "214") }
+        // 232 is the ground of darq, here for the letters on the colour.
+        let whole = if p.tag && ground != "" { "1;38;5;232;48;5;$ground" } else { style }
+        text.push(if terminal && whole != "" { "\u{1b}[${whole}m${p.text}\u{1b}[0m" } else { p.text.clone() })
     }
     text
 }

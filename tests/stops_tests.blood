@@ -57,7 +57,7 @@ priv fn tries_again() -> Draft {
     d
 }
 /// The line of the result with this text.
-priv fn line_with(r: Run, words: str) -> str { r.out.lines().find({ l => l.contains(words) }) ?? "" }
+priv fn line_with(r: Run, words: str) -> str { r.flat.lines().find({ l => l.contains(words) }) ?? "" }
 
 test "a type that stops a step of the product is a reason, and the reason says that the last value needs an entry" {
     // After the last try the light still shows a wrong number for ever. A cut step is no end, so nobody checks P2 there. The start is an end, and P2 is right there.

@@ -68,7 +68,7 @@ pub struct Heard { pub wrong: Wrong, pub way: Vec<u64> }
 pub struct Tried { pub heard: Vec<Heard>, pub others: u64, pub stopped: u64 }
 
 /// Tries every wrong answer alone. Each reason why the island doesn't hold goes into `doubts`. `before`: what the walks before this one proved.
-/// It gives back what the last line says about them. `.None`: there is no wrong answer.
+/// It gives back what the last lines say about them. `.None`: there is no wrong answer.
 pub fn Machine.try_wrong_answers(m: Machine, again: Machine, limit: u64, before: Proved, mut doubts: Vec<Doubt>) -> Option<Tried> {
     let all = m.wrong_answers()
     let proved = before.clone()

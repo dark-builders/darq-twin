@@ -50,11 +50,11 @@ test "a way is only called the shortest of all if no shorter one can lead throug
     let shown_cold = never("P1", "{'level': 'Half', 'shown': 'Half', 'hot': false}", 30)
     let shown_wrong = never("P2", "{'level': 'Empty', 'shown': 'Half'}", 31)
     let alone = explored([(.Logged, kettle_with([], [shown_wrong.clone()]))])?
-    assert alone.out.contains("the shortest way is SomebodyFills · KettleShows · SomebodyPours\n")
+    assert titled(alone, "the shortest way, 3 steps") == ["SomebodyFills · KettleShows · SomebodyPours"]
     // Now P1 breaks on this way, and behind it no step is tried. So P2 gets a way with one step more.
     let both = explored([(.Logged, kettle_with([], [shown_cold, shown_wrong]))])?
-    assert both.out.contains("the shortest way is SomebodyFills · KettleShows\n")
-    assert both.out.contains("the shortest way that the walk found is SomebodyFills · KettleHeats · KettleShows · SomebodyPours\n")
+    assert titled(both, "the shortest way, 2 steps") == ["SomebodyFills · KettleShows"]
+    assert titled(both, "the shortest way that the walk found, 4 steps") == ["SomebodyFills · KettleHeats · KettleShows · SomebodyPours"]
 }
 test "a way is only called the shortest of all if no shorter one can lead through entries that disagree" {
     // The two entries for a half and cold kettle only disagree about the response. Both make it hot.
@@ -62,9 +62,9 @@ test "a way is only called the shortest of all if no shorter one can lead throug
     d.flows.push(half_heats_otherwise())
     let r = explored([(.Logged, d)])?
     assert r.told[0].word == "BREAKS"
-    assert r.out.contains("the shortest way that the walk found is SomebodyFills · SomebodyFills · KettleHeats\n")
+    assert titled(r, "the shortest way that the walk found, 3 steps") == ["SomebodyFills · SomebodyFills · KettleHeats"]
     // This one is as short as a way behind the two entries can be.
-    assert r.out.contains("the shortest way is SomebodyFills · KettleShows\n")
+    assert titled(r, "the shortest way, 2 steps") == ["SomebodyFills · KettleShows"]
 }
 test "two lines that break in the same situation are both shown" {
     let t = told_of(.Logged, kettle_with([], [never("P1", "{'hot': true}", 30), never("P2", "{'hot': true, 'level': 'Half'}", 31)]))?
@@ -140,7 +140,7 @@ test "a way that breaks another line of a promise when it is played again proves
     assert t.word == "UNSURE"
     assert t.differs == [promise_at("P2", 2, 31)]
 }
-test "a break that the walk found before its limit stays, and the last line says that it stopped" {
+test "a break that the walk found before its limit stays, and the last lines say that it stopped" {
     let r = explored_within([(.Logged, kettle_with([], [never("P1", "{'hot': true}", 30)]))], .Some(5))?
     assert r.code == 1
     assert [t.word.clone() for t in r.told] == ["BREAKS"]

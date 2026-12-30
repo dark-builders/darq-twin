@@ -164,13 +164,28 @@ Run `blood run -- schema` now. It needs no data file. It prints every key of the
 blood run -- explore
 ```
 ```text
-✖ BREAKS      flower pot
-│ promises, line 2, P2 (pot.md:15) breaks
-│   the shortest way is TankRunsOut · PotAsks · PersonFillsTank · TankRunsOut
-╰ 12 situations, 0 where a type cut the walk, no wrong answer was tried
+✖ [BREAKS] flower pot: a promise can be broken
+
+  P2 ✖ broken  promises, line 2 (pot.md:15)
+  in the end never  tank: Empty
+  and               knows: false
+
+  trace: the shortest way, 4 steps
+  1  TankRunsOut      tank: Full → Empty
+  2  PotAsks          answers Asks {"for_water":true}
+                      asked: false → true
+                      knows: false → true
+  3  PersonFillsTank  tank: Empty → Full
+  4  TankRunsOut      tank: Full → Empty
+                      knows: true → false
+  ✖  the end          tank: Empty
+                      knows: false
+
+  12 situations, 0 where a type cut the walk
+  no wrong answer was tried yet
 ```
 
-Read the way as a story. The tank runs out, the pot asks, and the person fills the tank. Then the tank runs out again, and the pot stays silent, because it asked already. No single sentence of the plan is wrong. Only the order shows the mistake.
+Read the trace as a story. The tank runs out, the pot asks, and the person fills the tank. Then the tank runs out again, and the pot stays silent, because it asked already. No single sentence of the plan is wrong. Only the order shows the mistake.
 
 Repair the plan first. Add this to the end of line 11, AC2: `When the person fills the tank, it may ask again.` A sentence at the end of its line moves no other line, so every source stays right. Then the data: put these two lines in the place of entry 3 of AC2.
 
@@ -182,10 +197,19 @@ Repair the plan first. Add this to the end of line 11, AC2: `When the person fil
 Now two entries fit `PersonFillsTank`, and together they fill the tank and let the pot ask again. Run `explore` again:
 
 ```text
-✖ HOLE        flower pot
-│ PotWaters has no entry in 2 situations
-│   the nearest one is after SoilDries · TankRunsOut
-╰ 8 situations, 0 where a type cut the walk, no wrong answer was tried
+○ [HOLE] flower pot: the plan doesn't say what happens here
+
+  PotWaters has no entry in 2 situations
+
+  trace: the way to the nearest one, 2 steps
+  1  SoilDries    soil: Wet → Dry
+  2  TankRunsOut  tank: Full → Empty
+  ○  PotWaters    no entry for
+                  soil: Dry
+                  tank: Empty
+
+  8 situations, 0 where a type cut the walk
+  no wrong answer was tried yet
 ```
 
 The soil is dry and the tank is empty, and the plan doesn't say what the pot does. Add to the end of line 10, AC1: `If the soil is dry and the tank is empty, it waits.` Put these two lines in the place of entry 2 of AC1:
@@ -196,8 +220,14 @@ The soil is dry and the tank is empty, and the plan doesn't say what the pot doe
 ```
 
 ```text
-✔ HOLDS       flower pot
-╰ 8 situations, 0 where a type cut the walk, wrong answers tried: 0 that people would hear and no promise forbids, 0 more where the walk would find something else
+✓ [HOLDS] flower pot: each promise is kept, in every order of the steps
+
+  P1, P2 ✓ kept
+
+  8 situations, 0 where a type cut the walk
+  wrong answers tried:
+    0 that people would hear and no promise forbids
+    0 more where the walk would find something else
 ```
 
 ## 6. What each word asks of you
@@ -255,7 +285,7 @@ A plan that forgets something can still hold. Go through these after each HOLDS:
 - For each part of an answer: does its first value mean "nothing"?
 - For each flow: does it have an entry? And for each "nothing happens": does its entry have no `next` and no `response`?
 
-[What HOLDS means](what-holds-means.md) has an example for each one, and explains the numbers in the last line.
+[What HOLDS means](what-holds-means.md) has an example for each one, and explains the numbers in the last lines.
 
 ## 8. When the plan changes
 

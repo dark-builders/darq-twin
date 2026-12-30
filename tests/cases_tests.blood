@@ -205,7 +205,7 @@ test "a step whose only case is taken away is a hole at the start" {
     assert r.told[0].holes[0].step == "KettleBlinks"
     assert r.told[0].holes[0].way.is_empty()
 }
-test "the last line counts the cases, apart from the situations" {
+test "the last lines count the cases, apart from the situations" {
     let d = kettle_with_cases()
     // Only the beep has cases here.
     d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "KettleBlinks", "", kettle_md("AC4", 16))] })
@@ -241,5 +241,5 @@ test "a case that can't happen at the start is unsure, and the reason names it" 
     assert r.code == 1
     assert [t.word.clone() for t in r.told] == ["UNSURE"]
     assert not_only(r.told[0], [.NotTried]) == ""
-    assert r.out.contains("nobody tried ${case_at(1, 40)}")
+    assert r.flat.contains("nobody tried ${case_at(1, 40)}")
 }

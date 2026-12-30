@@ -2,7 +2,7 @@
 /// A second file with this namespace could, so there must be none.
 namespace darq_twin.holds
 
-/// Everything that HOLDS needs is true. Its last line has these numbers.
+/// Everything that HOLDS needs is true. Its last lines have these numbers.
 pub struct Holds { priv counts: darq_twin.Counts, priv tried: Option<darq_twin.Tried> }
 /// HOLDS, but only without a single reason against it.
 pub fn without_doubt(doubts: Vec<darq_twin.Doubt>, counts: darq_twin.Counts, tried: Option<darq_twin.Tried>) -> Holds fails { darq_twin.NoProof } {

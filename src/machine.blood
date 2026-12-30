@@ -23,8 +23,8 @@ priv enum Write { New(Put), Said(u64) }
 /// One line of the notes. Without steps it watches every step, and without a form every response. `parts`: the conditions on the parts of this form.
 priv struct NoteRule { priv name: str, priv steps: Vec<u64>, priv status: Vec<Cond>, priv form: Option<u64>, priv parts: Vec<Cond>, priv next: Vec<(u64, Write)> }
 /// One line of a promise. It forbids each situation where all of `never` fits, or only each end like that.
-/// `name` is for people, and `promise` is the name in the data, such as `P1`. A promise can have several lines.
-priv struct PromiseRule { priv name: str, priv promise: str, priv when: When, priv never: Vec<Cond> }
+/// `name` is for people, and `promise` is the name in the data, such as `P1`. A promise can have several lines. `source`: its document and its line, such as ` (locker.md:13)`.
+priv struct PromiseRule { priv name: str, priv promise: str, priv source: str, priv when: When, priv never: Vec<Cond> }
 /// One single case: a step of the product and its response. It has no status and no next status.
 priv struct CaseRule { priv name: str, priv criterion: u64, priv step: u64, priv form: u64, priv parts: Vec<Gift> }
 
@@ -144,7 +144,7 @@ priv fn Machine.of(shape: Shape, file: Part) -> Machine fails { Misfits } {
     for p in file.list("promises") {
         // `format_misfits` refuses every other word.
         let when: When = if p.text("when") == .Some("Always") { .Always } else { .InTheEnd }
-        promises.push(PromiseRule { name: p.at.clone(), promise: p.text("promise") ?? "", when, never: conds_in(shape, p, "never", .Both, mut wrong) })
+        promises.push(PromiseRule { name: p.at.clone(), promise: p.text("promise") ?? "", source: p.where_from(), when, never: conds_in(shape, p, "never", .Both, mut wrong) })
     }
     let cases: Vec<CaseRule> = []
     for p in file.list("cases") {

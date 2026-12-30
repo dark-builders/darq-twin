@@ -1,0 +1,109 @@
+/// Tests of what a person reads next to the word: what the word means, and the trace that proves it.
+namespace darq_twin
+
+test "each word stands in brackets behind its sign, and next to it stands what it means" {
+    let circle = bell_then([("'glow': 'Bright'", "'next': {'glow': 'Dim'}"), ("'glow': {'not': 'Bright'}", "'next': {'glow': 'Bright'}")])
+    let broken = bell()
+    broken.promises.push(never("P4", "{'rung': 'Often'}", 33))
+    let words: Vec<(Types, Draft, str, str)> = [
+        (.Bell, bell(), "✓ [HOLDS]", "each promise is kept, in every order of the steps"),
+        (.Bell, broken, "✖ [BREAKS]", "a promise can be broken"),
+        (.Kettle, kettle_with_a_hole(), "○ [HOLE]", "the plan doesn't say what happens here"),
+        (.Lamp, lamp_that_disagrees(), "≠ [DISAGREE]", "two parts of the plan say different things"),
+        (.Bell, circle, "↺ [NEVER ENDS]", "the product's own work goes round in a circle"),
+        (.Lamp, lamp(), "? [UNSURE]", "nobody can say that it holds, and this is why"),
+    ]
+    for (types, d, word, means) in words {
+        let r = explored([(types, d.clone())])?
+        assert r.out.starts_with("$word ${d.name}: $means\n")
+        assert r.told[0].means == means
+    }
+}
+test "an island that holds names each promise once, and no other word calls a promise kept" {
+    let two = bell()
+    // P1 has two lines here.
+    two.promises.push(never("P1", "{'wrong_number': true, 'power': true}", 33))
+    let r = explored([(.Bell, two)])?
+    assert not_right(r.told[0]) == ""
+    assert r.told[0].kept == "P1, P2, P3"
+    let broken = bell()
+    broken.promises.push(never("P4", "{'rung': 'Often'}", 33))
+    let unsure = bell()
+    unsure.promises.push(never("P4", CANT_BREAK, 33))
+    for d in [broken, unsure] { assert !explored([(.Bell, d.clone())])?.out.contains("kept") }
+}
+test "the trace of a broken promise shows each step with what people hear and what it changes, and then the values that the promise forbids" {
+    // The kettle shows its level, and then somebody pours it out.
+    let t = told_of(.Logged, kettle_with([a_note(["KettleShows"], "", "{'noted': true}", 20)], [never("P1", "{'shown': ['Half', 'Full'], 'level': 'Empty', 'noted': {'not': false}}", 30)]))?
+    assert t.word == "BREAKS"
+    assert t.never == [(0, "never  shown: Half or Full"), (0, "and    level: Empty"), (0, "and    noted: not false")]
+    assert t.traces.len() == 1 && t.traces[0].title == "the shortest way, 3 steps"
+    assert t.traces[0].rows == [
+        ToldRow { sign: "1", name: "SomebodyFills", says: ["level: Empty → Half"] },
+        ToldRow { sign: "2", name: "KettleShows", says: ["answers Shows {\"level\":\"Half\",\"hot\":false}", "shown: Empty → Half", "noted: false → true"] },
+        ToldRow { sign: "3", name: "SomebodyPours", says: ["level: Half → Empty"] },
+        ToldRow { sign: "✖", name: "now", says: ["shown: Half", "level: Empty", "noted: true"] },
+    ]
+}
+test "a promise about the end says so, and its trace leads to the end" {
+    let d = bell()
+    d.promises.push(in_the_end("P4", "{'shown': {'as': 'rung'}, 'rung': 'Once'}", 33))
+    let t = told_of(.Bell, d)?
+    assert breaks_at(t, promise_at("P4", 4, 33)) == "SomebodyRings · LightShows"
+    // A condition that asks for another fact shows both.
+    assert t.never == [(0, "in the end never  shown: the same as rung"), (0, "and               rung: Once")]
+    let rows = t.traces[0].rows.clone()
+    assert rows[rows.len() - 1] == ToldRow { sign: "✖", name: "the end", says: ["shown: Once", "rung: Once"] }
+}
+test "a promise that breaks at the start has a trace without a step" {
+    let t = told_of(.Logged, kettle_with([], [never("P1", "{'level': 'Empty'}", 30)]))?
+    assert breaks_at(t, promise_at("P1", 1, 30)) == "the start"
+    assert t.traces == [ToldTrace { about: 0, title: "at the start", rows: [ToldRow { sign: "✖", name: "now", says: ["level: Empty"] }] }]
+}
+test "a single case that breaks a promise is a trace of one step" {
+    let d = bell()
+    d.cases = [a_case("LightBlinks", "{'Blinks': {'times': 'Often'}}", 40, ["P3"])]
+    let t = told_of(.Bell, d)?
+    assert t.word == "BREAKS"
+    assert t.traces.len() == 1 && t.traces[0].title == "${case_at(1, 40)}, alone at the start"
+    assert t.traces[0].rows == [
+        ToldRow { sign: "1", name: "LightBlinks", says: ["answers Blinks {\"times\":\"Often\",\"loud\":false}", "wrong_blink: false → true"] },
+        ToldRow { sign: "✖", name: "now", says: ["wrong_blink: true"] },
+    ]
+}
+test "the trace of a hole ends with the step that has no entry, and with the values that no entry covers" {
+    let t = told_of(.Kettle, kettle_with_a_hole())?
+    assert t.holes == [the_hole()]
+    let rows = t.traces[0].rows.clone()
+    let last = rows[rows.len() - 1].clone()
+    assert last.sign == "○" && last.name == the_hole().step
+    assert last.says[0] == "no entry for" && last.says.len() > 1
+    // Each step before it stands there with its number.
+    assert names_of(rows) == the_hole().way
+    // A step without any entry has no value that decides.
+    let none = kettle()
+    none.flows = [none.flows[0].clone(), none.flows[1].clone()]
+    let empty = told_of(.Kettle, none)?
+    assert empty.traces[0].title == "at the start"
+    assert empty.traces[0].rows == [ToldRow { sign: "○", name: "KettleShows", says: ["no entry at all"] }]
+}
+test "the trace of work that never ends shows the way to the circle, and then what each step of the circle changes" {
+    let d = small([("Works", "'status': {'done': true, 'a': 'Never'}, 'next': {'a': 'Once'}"), ("Works", "'status': {'done': true, 'a': {'not': 'Never'}}, 'next': {'a': 'Never'}"), ("Works", "'status': {'done': false}")])
+    d.promises = [never("P1", "{'b': 'Often'}", 30)]
+    let t = told_of(.Small, when_asked(d, "'next': {'done': true}"))?
+    assert t.word == "NEVER ENDS"
+    assert t.traces[0].title == "the way to the circle, 1 step, and then the circle"
+    assert t.traces[0].rows == [
+        ToldRow { sign: "1", name: "SomebodyAsks", says: ["done: false → true"] },
+        ToldRow { sign: "↺", name: "Works", says: ["a: Never → Once"] },
+        ToldRow { sign: "↺", name: "Works", says: ["a: Once → Never"] },
+    ]
+}
+test "a step of a trace that changes nothing says so" {
+    // A shortest way has no such step, so this one is made by hand.
+    let m = a_machine(file_of(kettle()))?
+    let still = [s for s in m.steps() if m.place(m.start(), s) is .Goes { form, after, .. } && form == 0 && after == m.start()]
+    assert !still.is_empty()
+    let rows: Vec<Row> = step_rows(m, m.moments([still[0]]))
+    assert painted(rows[0].about[0], false) == "nothing changes"
+}

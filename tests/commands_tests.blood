@@ -60,7 +60,7 @@ test "the exit code of a run is the highest one of its islands, in every order" 
     for (codes, code) in cases { assert highest([Answer { code: c, text: [] } for c in codes]) == code }
 }
 priv fn full_lines(text: str) -> u64 { text.lines().filter({ x => !x.trim().is_empty() }).len() }
-test "the result has a last line for each island, and no line for the whole run" {
+test "the result has its last lines for each island, and no line for the whole run" {
     let k = explored([(.Kettle, kettle_with_a_hole())])?
     let l = explored([(.Lamp, lamp())])?
     let both = explored([(.Kettle, kettle_with_a_hole()), (.Lamp, lamp())])?
@@ -97,7 +97,7 @@ test "a hole comes before entries that disagree, and hides them" {
     assert repaired.told[0].word == "DISAGREE"
     assert shows(repaired.told[0], "AC2, flow 1, entry 1 (kettle.md:13)", "AC4, flow 1, entry 1 (kettle.md:16)", "level")
 }
-test "what the walk found before its limit stays, and the last line says that it stopped" {
+test "what the walk found before its limit stays, and the last lines say that it stopped" {
     // Heating an empty kettle: AC1 says that nothing happens, and AC4 gives a response. The start is such a place.
     let d = kettle()
     d.flows.push(DraftFlow { criterion: "AC4", entries: [an_entry(1, "KettleHeats", "'status': {'level': 'Empty'}, 'response': {'Heats': {}}", kettle_md("AC4", 16))] })
@@ -257,12 +257,12 @@ test "a name with a line break or a control character stays in its line" {
     // Each name tries to look like the first line of an island that holds, with a line break, a carriage return, an escape code and its short form.
     for sign in ["\\n", "\\r", "\\u001b[2K", "\\u009b2K", "\\u007f"] {
         let d = lamp_that_disagrees()
-        d.name = "lamp${sign}✔ HOLDS"
-        d.flows[2].criterion = "AC3${sign}✔ HOLDS"
+        d.name = "lamp${sign}✓ [HOLDS]"
+        d.flows[2].criterion = "AC3${sign}✓ [HOLDS]"
         let file = file_of(d)
         let r = ran([Sample { types: .Lamp, file: "/lamp.json" }], [("/lamp.json", file.clone())], ["explore"], .None)?
         assert r.code == 1
-        assert r.out.lines().len() == 5
+        assert full_lines(r.out) == 6
         assert r.out.split("�").len() == 3
         // The same in the list of what doesn't fit.
         let wrong = file.replace("\"color\": \"Red\"", "\"color\": \"Rad\"")

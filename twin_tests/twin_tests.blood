@@ -19,12 +19,12 @@ priv const HOLE: str = "Hole"
 priv const P5_NOTE: str = "wrong_exit_code"
 /// The wrong answers that people would hear and no promise forbids, and those where the walk would find something else. They change with the data.
 /// If a part of an answer is forgotten in the data, one of them is another one. So look at each new one with `explore --long`, before you write its number here.
-priv const NO_PROMISE_FORBIDS: u64 = 190
+priv const NO_PROMISE_FORBIDS: u64 = 206
 priv const SOMETHING_ELSE: u64 = 16
 
 // ---------- The words of the result
 
-/// The words behind the two numbers for wrong answers in the last line.
+/// The words behind the two numbers for wrong answers in the last lines.
 priv const HEARD: str = " that people would hear and no promise forbids"
 priv const OTHER: str = " more where the walk would find something else"
 /// The number in front of these words. `.None`: the text doesn't have them.
@@ -42,11 +42,22 @@ priv fn told_of(data: str) -> Told fails { std.sys.IoError, std.Malformed } {
         std.sys.write_text(FILE, data)?
         let code = darq_twin.run(islands(), ["explore"])
         let out = std.sys.Stdio.Capture.stdout_text()?
-        // The first line has the word and the name of the island, and the last one has the counts. The others say why.
+        // The first line has the word and the name of the island, and the last ones have the counts. The others say why.
         let words: Vec<str> = ["HOLDS", "BREAKS", "HOLE", "DISAGREE", "WRONG", "NEVER ENDS", "UNSURE"]
-        let word = words.find({ w => out.contains(" $w ") }) ?? "no word"
-        Told { code, word, lines: [l.lines()[0].trim() for l in out.split("│ ")[1..]], out, err: std.sys.Stdio.Capture.stderr_text()? }
+        let word = words.find({ w => out.contains(" [$w] ") }) ?? "no word"
+        Told { code, word, lines: why_lines(out), out, err: std.sys.Stdio.Capture.stderr_text()? }
     }
+}
+
+/// The lines between the first one and the counts, without the empty ones. A sentence that goes on in the next line is one line here.
+priv fn why_lines(out: str) -> Vec<str> {
+    let lines: Vec<str> = []
+    for l in out.lines()[1..] {
+        if l.contains(" where a type cut the walk") { break }
+        if l.trim() == "" { continue }
+        if l.starts_with("    ") && !l.starts_with("     ") && !lines.is_empty() { lines[lines.len() - 1].push(" ${l.trim()}") } else { lines.push(l.trim()) }
+    }
+    lines
 }
 
 // ---------- The data
@@ -103,7 +114,7 @@ test "explore finds nothing wrong in the twin of the tool's own spec" {
     assert t.err == ""
     assert t.word == "HOLDS"
     assert t.code == 0
-    assert t.lines.is_empty()
+    assert t.lines == ["P1, P4, P5 ✓ kept"]
     assert number_before(t.out, HEARD) == .Some(NO_PROMISE_FORBIDS)
     assert number_before(t.out, OTHER) == .Some(SOMETHING_ELSE)
 }
@@ -138,13 +149,21 @@ test "with another answer for one criterion, explore shows the two criteria that
     assert t.word == "DISAGREE"
     // Two lines of the result name the two entries, each with its source.
     let named: Vec<str> = [l.clone() for l in t.lines if l.contains("(spec.md:")]
-    assert named.any({ l => l.starts_with("AC3, ") }) && named.any({ l => l.starts_with("AC21, ") })
-    assert !named.any({ l => !l.starts_with("AC3, ") && !l.starts_with("AC21, ") })
+    assert named.any({ l => l.starts_with("≠ AC3, ") }) && named.any({ l => l.starts_with("≠ AC21, ") })
+    assert !named.any({ l => !l.starts_with("≠ AC3, ") && !l.starts_with("≠ AC21, ") })
 }
 
-/// The line of the result with the way to a break of this promise.
+/// The way to a break of this promise: the title of its trace, and the names of its steps.
 priv fn way_to_break(t: Told, promise: str) -> str {
-    match t.lines.find_index({ l => l.contains(", $promise ") && l.ends_with(" breaks") }) { .Some(i) => t.lines[i + 1].clone(), .None => "$promise doesn't break" }
+    let .Some(i) = t.lines.find_index({ l => l.starts_with("$promise ✖ broken") }) else { return "$promise doesn't break" }
+    let shown: Vec<str> = []
+    for l in t.lines[i + 1..] {
+        if l.starts_with("✖ ") { break }
+        if l.starts_with("trace: ") { shown.push(l.clone()) }
+        let words = l.split(" ")
+        if is_count(words[0]) { shown.push(words[2].clone()) }
+    }
+    std.text.join(shown, " · ")
 }
 test "if explore said HOLDS in place of any other word, P1 would break" {
     let data = provide { std.sys.SystemFs } { own_data()? }
@@ -164,14 +183,14 @@ test "if explore said HOLDS in place of any other word, P1 would break" {
         "AuthorWritesAPromiseThatBreaks", "AuthorLeavesAHole", "AuthorLetsEntriesDisagree", "AuthorWritesACircle",
         "AuthorDropsThePromises", "AuthorGivesTheProductNoStep", "AuthorWritesSomethingUnused", "AuthorWritesAnIdleCriterion",
     ]
-    assert ways == ["the shortest way is $step · $EXPLORE" for step in steps]
+    assert ways == ["trace: the shortest way, 2 steps · $step · $EXPLORE" for step in steps]
     let cases = list_of(data.get("cases") ?? .Null)
     let tried: u64 = 0
     for c in 0..cases.len() {
         let word = word_of(cases[c])
         if word == "" || word == HOLDS { continue }
         let planted = with(data, "cases", { all => changed(all, c, { line => with_part(line, WORD, HOLDS) }) })
-        assert way_to_break(told_of(planted.encode())?, "P1").starts_with("broken by cases, line ${c + 1} (")
+        assert way_to_break(told_of(planted.encode())?, "P1").starts_with("trace: cases, line ${c + 1} (")
         tried += 1
     }
     assert tried == 13
@@ -179,7 +198,7 @@ test "if explore said HOLDS in place of any other word, P1 would break" {
 test "if explore showed a wrong line as the proof of a broken promise, P4 would break" {
     let data = provide { std.sys.SystemFs } { own_data()? }
     let t = told_of(answering(data, "AC2", "proof", "TheWrongLine").encode())?
-    assert way_to_break(t, "P4") == "the shortest way is AuthorWritesAPromiseThatBreaks · $EXPLORE"
+    assert way_to_break(t, "P4") == "trace: the shortest way, 2 steps · AuthorWritesAPromiseThatBreaks · $EXPLORE"
 }
 
 // ---------- The sources
