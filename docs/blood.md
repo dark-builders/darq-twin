@@ -1,6 +1,6 @@
 # How darq-twin uses Blood
 
-This page is for people who know Blood, or who look for a small project to learn from. darq-twin is written only in Blood 0.0.27: nine files in `src/`, with 1,975 lines. Here are six things that the tool takes from the language, each with its code and with what the compiler refuses there, and then how it is tested. Every refusal on this page was tried in a copy of the code, with this version. How the files work together stands in [The architecture of darq-twin](architecture.md).
+This page is for people who know Blood, or who look for a small project to learn from. darq-twin is written only in Blood 0.0.27: nine files in `src/`, with 2,139 lines. Here are six things that the tool takes from the language, each with its code and with what the compiler refuses there, and then how it is tested. Every refusal on this page was tried in a copy of the code, with this version. How the files work together stands in [The architecture of darq-twin](architecture.md).
 
 ## 1. Services are a border
 
@@ -167,7 +167,7 @@ The worst mistake of darq-twin is a false HOLDS. This section shows how its test
 
 ### Tests change the layer, and most of them call `run`
 
-The tool takes its two services, `std.sys.Fs` and `std.sys.Stdio`, from its caller. So a test gives it files in memory and an output that the test can read. One helper in `tests/kit_tests.blood` does that for 350 of the 431 tests in `tests/`:
+The tool takes its two services, `std.sys.Fs` and `std.sys.Stdio`, from its caller. So a test gives it files in memory and an output that the test can read. One helper in `tests/kit_tests.blood` does that for 351 of the 432 tests in `tests/`:
 
 ```blood
 priv fn ran(islands: Vec<Sample>, files: Vec<(str, str)>, args: Vec<str>, limit: Option<u64>) -> Run ... {
@@ -178,7 +178,7 @@ priv fn ran(islands: Vec<Sample>, files: Vec<(str, str)>, args: Vec<str>, limit:
         assert mismatch(code, words, out, err) == ""
         for t in told { ... }
         for (name, text) in files { assert std.sys.Fs.read_text(name)? == text }
-        Run { code, out, err, told }
+        Run { code, out, flat, err, told }
     }
 }
 ```
