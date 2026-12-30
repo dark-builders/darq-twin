@@ -1,6 +1,6 @@
 /// Does the twin fit its plan? The tool never opens a plan, so only this test sees a source with a wrong line, and a rule that nobody wrote down.
 /// For another twin, copy this file. Change the namespace and the names of the files below it, and nothing else.
-/// Every line of the plan that the data names needs its line on the list, and so does every number: in bold as `**AC1**`, in a heading as `### AC1`, or first in the row of a table. Each point below a number needs its own.
+/// Every line of the plan that the data names needs its line on the list, and so does every number: in bold as `**AC1**`, in a heading as `### AC1`, or first in the row of a table. Each point below a number needs its own. A number in a heading goes on below a deeper heading.
 namespace plan_twin
 
 /// Each plan with the list of its rules. Write the way from the folder of the twin, such as "../docs/plan.md", and the same text as "doc" in the data.
@@ -65,7 +65,7 @@ priv fn misfits(plans: Vec<(str, str, str)>, data: Vec<str>) -> Vec<str> fails {
             let wrong = match r.place {
                 .Twin => if named.contains(r.line) || begun.contains(r.line) { "" } else { "is not in the twin: no source in the data names it" },
                 .LeftOut => if r.why.trim().is_empty() { "is left out without a reason" } else if named.contains(r.line) { "is left out, but a source in the data names it" } else { "" },
-                .Open => "is open",
+                .Open => if r.why.trim().is_empty() { "is open without a question: write it into \"why\"" } else { "is open" },
             }
             if wrong != "" { found.insert("The rule ${r.number} ($doc:${r.line}) $wrong") }
         }
@@ -99,18 +99,24 @@ priv fn misplaced(lines: Vec<str>, number: str, line: u64) -> str {
     let there = rule_at(lines, line).0
     if there == number { "" } else { "is wrong: this line belongs to $there" }
 }
-/// The nearest number or heading at or above a line, and the line where this rule begins. Below a heading without a number, each line is a rule of its own. A row of a table speaks only for itself.
+/// The nearest number or heading at or above a line, and the line where this rule begins. A number in a heading goes on below a deeper heading without one. Below another heading, each line is a rule of its own. A row of a table speaks only for itself.
 priv fn rule_at(lines: Vec<str>, line: u64) -> (str, u64) {
+    let heading = "no heading"
+    // The highest heading between the line and here, as its count of "#". 99: none.
+    let level = 99
     let i = std.num.min(line, lines.len())
     while i > 0 {
         let text = lines[i - 1]
-        if number_in(text) is .Some(number) && (i == line || !text.trim().starts_with("|")) { return (number.clone(), i) }
-        if text.starts_with("#") { return (text.replace("#", "").trim().clone(), line) }
+        let marks = if text.starts_with("#") { text.split(" ")[0].len() } else { 0 }
+        let goes_on = if marks > 0 { marks < level } else { level == 99 && !text.trim().starts_with("|") }
+        if number_in(text) is .Some(number) && (i == line || goes_on) { return (number.clone(), i) }
+        if marks > 0 && level == 99 { heading = text.replace("#", "").trim().clone() }
+        if marks > 0 { level = std.num.min(level, marks) }
         i -= 1
     }
-    ("no heading", line)
+    (heading, line)
 }
-/// The number that a line begins with, if it has letters and digits: in bold as in `- **AC1** ...` and `**REQ-01 — Name:** ...`, in a heading as in `### AC1 — Name`, or in the first cell of a table.
+/// The number that a line begins with, if it has letters and digits: in bold as in `- **AC1** ...` and `**REQ-01 — Name:** ...`, in a heading as in `### AC1 — Name`, or in the first cell of a table. Of two numbers, as in `| FR3, FR4 |`, only the first one counts.
 priv fn number_in(line: str) -> Option<str> {
     let text = line.trim()
     let bold = line.split("**")
@@ -119,7 +125,7 @@ priv fn number_in(line: str) -> Option<str> {
         else if bold.len() > 2 && !letters(bold[0].replace("[x]", "").replace("[X]", "")) { bold[1].clone() }
         else if text.starts_with("#") { text.clone() }
         else { "" }
-    let number = std.text.trim_matches(std.text.trim_matches(words, "# *`").split(" ")[0], "*`:.")
+    let number = std.text.trim_matches(std.text.trim_matches(words, "# *`").split(" ")[0], "*`:.,")
     if letters(number) && std.bytes.of_str(number).any(std.text.is_ascii_digit) { .Some(number) } else { .None }
 }
 priv fn letters(text: str) -> bool { std.bytes.of_str(text).any(std.text.is_ascii_alpha) }

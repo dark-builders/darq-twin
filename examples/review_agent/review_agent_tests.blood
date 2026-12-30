@@ -52,6 +52,12 @@ test "a reviewer that forgets a commit after reading it, or begins the next one 
     breaks("P5", data, [("\"next\": {\"work\": \"FoundNoBug\"}", "\"next\": {\"work\": \"None\"}")], [])?
     breaks("P5", data, [("\"status\": {\"work\": \"None\", \"waits\": true}, \"next\"", "\"status\": {\"work\": [\"None\", \"FoundNoBug\"], \"waits\": true}, \"next\""), ("\"status\": {\"work\": {\"not\": \"None\"}}", "\"status\": {\"work\": [\"Reading\", \"FoundBug\"]}")], [])?
 }
+test "a reviewer that finds no bug in an older commit, and is done without a review, breaks P5" {
+    let data = provide { std.sys.SystemFs } { own("review.json")? }
+    let both = "{\"work\": [\"FoundBug\", \"FoundNoBug\"], \"posted\": false"
+    let bug = "{\"work\": \"FoundBug\", \"posted\": false"
+    breaks("P5", data, [("$both, \"waits\": true}", "$bug, \"waits\": true}"), ("$both}", "$bug}")], ["$NO_BUG: false}, \"next\": {\"posted\": true}", "$NO_BUG: true}, \"next\": {\"work\": \"None\"}"])?
+}
 test "a reviewer that finds no bug, and stays silent until the next push, breaks P5" {
     let data = provide { std.sys.SystemFs } { own("review.json")? }
     breaks("P5", data, only("FoundBug"), ["$NO_BUG: true}, \"next\": {\"posted\": true}", "$NO_BUG: false}"])?
@@ -128,6 +134,9 @@ test "a number of the plan that is not on the list is named: in bold, in a table
     let out = said(more, RULES, named())?
     for told in ["D5 (bell.md:18)", "REQ-01 (bell.md:19)", "AC3 (bell.md:20)", "AC4 (bell.md:21)", "AC5 (bell.md:22)", "AC6 (bell.md:23)", "D7 (bell.md:25)"] { assert out.contains("The rule $told is not on the list") }
     assert !out.contains("The rule AC2")
+    // Two numbers in one place: the first one counts, without its comma.
+    let two = "$BELL\n| D8, D9 | It is loud. |\n| D10, 11 | It is late. |\n- **AC7, AC8** It is old.\n"
+    assert said(two, RULES, named())? == "The rule D8 (bell.md:19) is not on the list\nThe rule D10 (bell.md:20) is not on the list\nThe rule AC7 (bell.md:21) is not on the list"
     assert said(BELL, rules_with("{\"number\": \"D4\", \"line\": 12, \"text\": \"It is never loud\", \"place\": \"Twin\"},", ""), named())?.contains("The rule D4 (bell.md:12) is not on the list")
 }
 test "a point below a number that is not on the list is named, and other text and a point without a number are not" {
@@ -136,6 +145,18 @@ test "a point below a number that is not on the list is named, and other text an
     let points = "$BELL- Open: what if the lamp is broken?\n1. It is blue.\n  * It is small.\n+ It is round.\n2) It is quiet.\n3 lamps are enough.\n\n## Later\n- A second bell.\n"
     assert said(points, RULES, named())? == std.text.join(["The point below AC2 (bell.md:$line) is not on the list" for line in 18..=22], "\n")
 }
+test "a number in a heading goes on below a deeper heading without one, and not below another heading" {
+    let plan = "$BELL#### Acceptance criteria\n- If somebody waits, it rings again.\n##### Later\n* It stops.\n### Colours\n- It is blue.\n#### Shapes\n- It is round.\n"
+    assert said(plan, RULES, named())? == "The point below AC2 (bell.md:19) is not on the list\nThe point below AC2 (bell.md:21) is not on the list"
+    let sources = named()
+    sources.push(("Acceptance criteria", 19))
+    sources.push(("Shapes", 25))
+    let out = said(plan, RULES, sources)?
+    assert out.contains("The source Acceptance criteria (bell.md:19) is wrong: this line belongs to AC2")
+    assert out.contains("The source Shapes (bell.md:25) belongs to no line of the list")
+    // A number in bold stands in a list, and the next heading ends it.
+    assert said("## Criteria\n- **AC1** It rings.\n### Notes\n- It is blue.\n", "[]", [])? == "The rule AC1 (bell.md:2) is not on the list"
+}
 test "a rule that the list puts into the twin is named if no source names it, with a number and with only a heading" {
     let rules: Vec<(str, u64)> = [("AC1", 7), ("AC1", 8), ("Use", 3), ("AC2", 16)]
     for (number, line) in rules {
@@ -143,8 +164,12 @@ test "a rule that the list puts into the twin is named if no source names it, wi
         assert said(BELL, RULES, others)?.contains("The rule $number (bell.md:$line) is not in the twin: no source in the data names it")
     }
 }
-test "a rule that is open, or left out without a reason, is named" {
+test "a rule that is open, also without its question, or left out without a reason, is named" {
     assert said(BELL, rules_with("LeftOut", "Open"), named())? == "The rule Use (bell.md:4) is open"
+    for why in ["", ", \"why\": \" \""] {
+        let open = rules_with("\"LeftOut\", \"why\": \"The bell doesn't hear it.\"", "\"Open\"$why")
+        assert said(BELL, open, named())? == "The rule Use (bell.md:4) is open without a question: write it into \"why\""
+    }
     assert said(BELL, rules_with("The bell doesn't hear it.", " "), named())? == "The rule Use (bell.md:4) is left out without a reason"
 }
 test "a line of the list without its first words, or with words that more than one line has, is named" {

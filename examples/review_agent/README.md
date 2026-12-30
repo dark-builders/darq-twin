@@ -36,12 +36,13 @@ blood run -- explore
 
 ## The list and its test
 
-In `review.rules.json`, each rule has a place: `Twin`, `LeftOut` with a reason, or `Open`. A rule has a number in bold (`**AC1**`), in a heading (`### AC1`), or in the first cell of a table. Without one, it goes by its heading.
+In `review.rules.json`, each rule has a place: `Twin`, `LeftOut` with a reason, or `Open` with its question. A rule has a number in bold (`**AC1**`), in a heading (`### AC1`), or in the first cell of a table. A line without one goes by the number above it, up to the next heading, and else by its heading. A number in a heading goes on below a deeper heading, such as `#### Acceptance criteria`.
 
-`blood test` compares the list with the plan and the data. It fails and names the rule or the source if a line has moved, if a numbered rule or a point below it is not on the list, if a rule is open, or if the data has no source for a rule that should be in the twin.
+`blood test` compares the list with the plan and the data. It fails and names the rule or the source if a line has moved, if a numbered rule or a point below it is not on the list, if a rule is open, if a reason or a question is missing, or if the data has no source for a rule that should be in the twin.
 
 It can't see everything, so look yourself:
 
 - A rule without a number that is on no list, if it isn't a point below a number. For the test, `- AC1: The bell answers` has no number, because it isn't bold, `**AC 1**` has none, because of the space, and `### 3. Members` has none, because it has no letter.
+- The second number in one place, such as FR4 in `| FR3, FR4 | ... |`. The line goes by FR3.
 - A sentence that changes behind the words that the list has.
 - A source that names a wrong line of the same number or heading, if this line is on the list, too.
