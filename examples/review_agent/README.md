@@ -25,7 +25,7 @@ blood run -- explore
 
 ```text
 ✔ HOLDS       review agent
-╰ 37 situations, 0 where a type cut the walk, wrong answers tried: 1 that people would hear and no promise forbids, 0 more where the walk would find something else
+╰ 39 situations, 0 where a type cut the walk, wrong answers tried: 1 that people would hear and no promise forbids, 0 more where the walk would find something else
 ```
 
 ## What to look at
@@ -38,9 +38,10 @@ blood run -- explore
 
 In `review.rules.json`, each rule has a place: `Twin`, `LeftOut` with a reason, or `Open`. A rule has a number in bold (`**AC1**`), in a heading (`### AC1`), or in the first cell of a table. Without one, it goes by its heading.
 
-`blood test` compares the list with the plan and the data. It fails and names the rule or the source if a line has moved, if a numbered rule is not on the list, if a rule is open, or if the data has no source for a rule that should be in the twin.
+`blood test` compares the list with the plan and the data. It fails and names the rule or the source if a line has moved, if a numbered rule or a point below it is not on the list, if a rule is open, or if the data has no source for a rule that should be in the twin.
 
-It can't see two things, so look yourself:
+It can't see everything, so look yourself:
 
-- A rule without a number that is on no list. For the test, `- AC1: The bell answers` has no number, because it isn't bold, and `**AC 1**` has none, because of the space.
+- A rule without a number that is on no list, if it isn't a point below a number. For the test, `- AC1: The bell answers` has no number, because it isn't bold, `**AC 1**` has none, because of the space, and `### 3. Members` has none, because it has no letter.
+- A sentence that changes behind the words that the list has.
 - A source that names a wrong line of the same number or heading, if this line is on the list, too.

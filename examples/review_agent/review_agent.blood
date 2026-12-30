@@ -29,7 +29,8 @@ pub enum Found { Nothing, Bug, NoBug }
 pub struct ReviewNotes {
     /// The commit that the reviewer began with last.
     pub in_work: Commit = .None,
-    pub newest_read: bool = false,
+    /// This commit was read to the end.
+    pub read: bool = false,
     /// What the reviewer read and nobody got yet.
     pub owed: Found = .Nothing,
     pub wrong_commit: bool = false,

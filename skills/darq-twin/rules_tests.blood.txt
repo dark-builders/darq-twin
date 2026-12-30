@@ -1,6 +1,6 @@
 /// Does the twin fit its plan? The tool never opens a plan, so only this test sees a source with a wrong line, and a rule that nobody wrote down.
 /// For another twin, copy this file. Change the namespace and the names of the files below it, and nothing else.
-/// Every line of the plan that the data names needs its line on the list, and so does every number: in bold as `**AC1**`, in a heading as `### AC1`, or first in the row of a table.
+/// Every line of the plan that the data names needs its line on the list, and so does every number: in bold as `**AC1**`, in a heading as `### AC1`, or first in the row of a table. Each point below a number needs its own.
 namespace plan_twin
 
 /// Each plan with the list of its rules. Write the way from the folder of the twin, such as "../docs/plan.md", and the same text as "doc" in the data.
@@ -70,21 +70,25 @@ priv fn misfits(plans: Vec<(str, str, str)>, data: Vec<str>) -> Vec<str> fails {
             if wrong != "" { found.insert("The rule ${r.number} ($doc:${r.line}) $wrong") }
         }
         for i in 0..lines.len() {
-            let .Some(number) = number_in(lines[i]) else { continue }
+            let (number, begin) = rule_at(lines, i + 1)
+            // A point below a number: a line that begins with "-", "*", "+", "1." or "1)".
+            let mark = std.text.trim_matches(lines[i].trim().split(" ")[0], "0123456789")
+            let point = begin != i + 1 && ["-", "*", "+", ".", ")"].any({ m => m == mark })
+            if !point && number_in(lines[i]) is .None { continue }
             // A rule that is on the list with a wrong line has its sentence already.
-            if !placed.contains(i + 1) && !rules.any({ r => r.number == number && !placed.contains(r.line) }) { found.insert("The rule $number ($doc:${i + 1}) is not on the list") }
+            if !placed.contains(i + 1) && !rules.any({ r => r.number == number && !placed.contains(r.line) }) { found.insert("The ${if point { "point below" } else { "rule" }} $number ($doc:${i + 1}) is not on the list") }
         }
     }
     found.items_view().to_vec()
 }
-/// The lines of a plan. In a code block a "#" begins no heading, so it is taken out there.
+/// The lines of a plan. In a code block a "#" begins no heading and a "-" no point, so they are taken out there.
 priv fn lines_of(plan: str) -> Vec<str> {
     let lines: Vec<str> = []
     let code = false
     for line in plan.lines() {
         // A block begins and ends with ```, also behind a "-". A line with two of them is a block by itself.
         if std.text.trim_matches(line, " -*+>.0123456789").starts_with("```") && line.split("```").len() == 2 { code = !code }
-        lines.push(if code { line.replace("#", "") } else { line.clone() })
+        lines.push(if code { std.text.trim_matches(line.replace("#", ""), " -+").clone() } else { line.clone() })
     }
     lines
 }

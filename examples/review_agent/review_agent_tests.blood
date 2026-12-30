@@ -24,13 +24,54 @@ test "without the data of one of the criteria AC1 to AC7, the twin doesn't hold"
         assert explored("${data[0..start]}${data[end..data.len()]}")?.0 == 1
     }
 }
-test "a reviewer that forgets a commit after reading it breaks P5" {
+/// The data with these changes, and with entries for a reviewer that does something else, has to break this promise.
+priv fn breaks(promise: str, right: str, changes: Vec<(str, str)>, entries: Vec<str>) needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let data = right.clone()
+    for (old, new) in changes {
+        assert data.contains(old)
+        data = data.replace(old, new)
+    }
+    let more: Vec<str> = []
+    for entry in entries { more.push("{\"n\": ${more.len() + 1}, $entry, \"source\": {\"doc\": \"review.md\", \"number\": \"AC1\", \"line\": 13}}") }
+    if !more.is_empty() { data = data.replace("\"flows\": [", "\"flows\": [\n    {\"criterion\": \"Other\", \"promises\": [], \"entries\": [${std.text.join(more, ", ")}]},") }
+    let (code, out) = explored(data)?
+    if code != 1 || !out.contains(" BREAKS ") || !out.contains(", $promise (") { std.test.fail_msg("$promise doesn't break:\n$out") }
+}
+/// The changes for a reviewer that posts only this finding as before.
+priv fn only(finding: str) -> Vec<(str, str)> {
+    let both = "{\"work\": [\"FoundBug\", \"FoundNoBug\"], \"posted\": false"
+    let one = "{\"work\": \"$finding\", \"posted\": false"
+    [("$both, \"waits\": false}", "$one, \"waits\": false}"), ("$both}", "$one}")]
+}
+priv const NO_BUG: str = "\"step\": \"ReviewerPosts\", \"status\": {\"work\": \"FoundNoBug\", \"posted\": false, \"waits\""
+priv const BUG: str = "\"step\": \"ReviewerPosts\", \"status\": {\"work\": \"FoundBug\", \"posted\": false, \"waits\""
+priv const POSTS: str = "\"response\": {\"Posts\": {\"on\": \"Newest\"}}, \"next\": {\"posted\": true}"
+
+test "a reviewer that forgets a commit after reading it, or begins the next one before it posts, breaks P5" {
     let data = provide { std.sys.SystemFs } { own("review.json")? }
-    let copy = data.replace("\"next\": {\"work\": \"FoundNoBug\"}", "\"next\": {\"work\": \"None\"}")
-    assert copy != data
-    let (code, out) = explored(copy)?
-    assert code == 1
-    assert out.contains(" BREAKS ") && out.contains("P5")
+    breaks("P5", data, [("\"next\": {\"work\": \"FoundNoBug\"}", "\"next\": {\"work\": \"None\"}")], [])?
+    breaks("P5", data, [("\"status\": {\"work\": \"None\", \"waits\": true}, \"next\"", "\"status\": {\"work\": [\"None\", \"FoundNoBug\"], \"waits\": true}, \"next\""), ("\"status\": {\"work\": {\"not\": \"None\"}}", "\"status\": {\"work\": [\"Reading\", \"FoundBug\"]}")], [])?
+}
+test "a reviewer that finds no bug, and stays silent until the next push, breaks P5" {
+    let data = provide { std.sys.SystemFs } { own("review.json")? }
+    breaks("P5", data, only("FoundBug"), ["$NO_BUG: true}, \"next\": {\"posted\": true}", "$NO_BUG: false}"])?
+}
+test "a reviewer that finds no bug, and stays silent after a merge, breaks P5" {
+    let data = provide { std.sys.SystemFs } { own("review.json")? }
+    breaks("P5", data, only("FoundBug"), ["$NO_BUG: true}, \"next\": {\"posted\": true}", "$NO_BUG: false, \"merged\": false}, $POSTS", "$NO_BUG: false, \"merged\": true}"])?
+}
+test "a reviewer that finds a bug after a merge, and posts no review and no issue, breaks P5" {
+    let data = provide { std.sys.SystemFs } { own("review.json")? }
+    let changes = only("FoundNoBug")
+    changes.push(("\"merged\": true, \"issue\": false}", "\"merged\": true, \"issue\": false, \"waits\": true}"))
+    breaks("P5", data, changes, ["$BUG: true}, \"next\": {\"posted\": true}", "$BUG: false, \"merged\": false}, $POSTS", "$BUG: false, \"merged\": true, \"issue\": true}, $POSTS", "$BUG: false, \"merged\": true, \"issue\": false}"])?
+}
+test "a reviewer that reads a commit again, after a lost answer or after a push, and posts a second review, breaks P4" {
+    let data = provide { std.sys.SystemFs } { own("review.json")? }
+    let done = "\"step\": \"ReviewerPosts\", \"status\": {\"posted\": true}, \"next\": {\"work\": \"None\", "
+    breaks("P4", data, [(done, "$done\"waits\": true, ")], [])?
+    let push = "\"merged\": false, \"work\": {\"not\": \"None\"}"
+    breaks("P4", data, [("$push}", "$push, \"posted\": false}")], ["\"step\": \"AuthorPushes\", \"status\": {$push, \"posted\": true}, \"next\": {\"waits\": true, \"work\": \"Reading\", \"posted\": false}"])?
 }
 
 priv const BELL: str = "# The bell\n## Use\n- Somebody rings.\n- Somebody leaves.\n\n## Criteria\n- **AC1** The bell answers.\n  - Once for each ring.\n\n| Rule | What |\n|---|---|\n| D4 | It is never loud. |\n\nIt hangs on the door.\n\n### AC2 — Night\nAt night it blinks.\n"
@@ -89,6 +130,12 @@ test "a number of the plan that is not on the list is named: in bold, in a table
     assert !out.contains("The rule AC2")
     assert said(BELL, rules_with("{\"number\": \"D4\", \"line\": 12, \"text\": \"It is never loud\", \"place\": \"Twin\"},", ""), named())?.contains("The rule D4 (bell.md:12) is not on the list")
 }
+test "a point below a number that is not on the list is named, and other text and a point without a number are not" {
+    let sources: Vec<(str, u64)> = [("Use", 3), ("AC1", 7), ("D4", 12), ("AC2", 17)]
+    assert said(BELL, rules_with("{\"number\": \"AC1\", \"line\": 8, \"text\": \"Once for each ring\", \"place\": \"Twin\"},", ""), sources)? == "The point below AC1 (bell.md:8) is not on the list"
+    let points = "$BELL- Open: what if the lamp is broken?\n1. It is blue.\n  * It is small.\n+ It is round.\n2) It is quiet.\n3 lamps are enough.\n\n## Later\n- A second bell.\n"
+    assert said(points, RULES, named())? == std.text.join(["The point below AC2 (bell.md:$line) is not on the list" for line in 18..=22], "\n")
+}
 test "a rule that the list puts into the twin is named if no source names it, with a number and with only a heading" {
     let rules: Vec<(str, u64)> = [("AC1", 7), ("AC1", 8), ("Use", 3), ("AC2", 16)]
     for (number, line) in rules {
@@ -123,11 +170,11 @@ test "a source whose rule is not on the list is named, and a list with a wrong w
     assert said(BELL, rules_with("{\"number\": \"Use\", \"line\": 3, \"text\": \"Somebody rings\", \"place\": \"Twin\"},", ""), named())? == "The source Use (bell.md:3) belongs to no line of the list"
     assert said(BELL, rules_with("LeftOut", "Forgotten"), named())?.starts_with("The list for bell.md has a mistake")
 }
-test "a line that begins with # in a code block is no heading, and the headings below the block still count" {
+test "a line in a code block is no heading and no point, and the headings below the block still count" {
     let plan = BELL.replace("- Somebody leaves.\n", "- Somebody leaves.\n```sh\n# Criteria\n# AC9 ring twice\n```\n```ring```\n- Somebody waits.\n")
     let rules = rules_with("\"line\": 7", "\"line\": 13").replace("\"line\": 12", "\"line\": 18").replace("\"line\": 16", "\"line\": 22").replace("\"line\": 17", "\"line\": 23").replace("\"line\": 8", "\"line\": 14")
     let sources: Vec<(str, u64)> = [("Use", 3), ("Criteria", 10), ("AC1", 14), ("D4", 18), ("AC2", 23)]
     assert said(plan, rules, sources)? == "The source Criteria (bell.md:10) is wrong: this line belongs to Use"
     assert said("$plan### AC4: Day\n", rules, sources)?.contains("The rule AC4 (bell.md:24) is not on the list")
-    assert said("$BELL- ```sh\n  ring\n  ```\n### AC4: Day\n", RULES, named())? == "The rule AC4 (bell.md:21) is not on the list"
+    assert said("$BELL- ```sh\n  - ring\n  ```\n### AC4: Day\n", RULES, named())? == "The rule AC4 (bell.md:21) is not on the list"
 }

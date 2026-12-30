@@ -54,22 +54,23 @@
     ]}
   ],
   "notes": [
-    {"steps": ["ReviewerReads"], "status": {"work": "None", "waits": true}, "next": {"in_work": "Newest"}, "source": {"doc": "review.md", "number": "P1", "line": 27}},
+    {"steps": ["ReviewerReads"], "status": {"work": "None", "waits": true, "in_work": {"not": "Newest"}}, "next": {"in_work": "Newest", "read": false}, "source": {"doc": "review.md", "number": "P1", "line": 27}},
     {"steps": ["AuthorPushes"], "status": {"merged": false, "in_work": "Newest"}, "next": {"in_work": "Older"}, "source": {"doc": "review.md", "number": "P1", "line": 27}},
     {"steps": ["ReviewerPosts"], "response": {"Posts": {"on": {"not": {"as": "in_work"}}}}, "next": {"wrong_commit": true}, "source": {"doc": "review.md", "number": "P1", "line": 27}},
-    {"steps": ["ReviewerFindsBug", "ReviewerFindsNoBug"], "status": {"work": "Reading", "in_work": "Newest"}, "next": {"newest_read": true}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
-    {"steps": ["AuthorPushes"], "status": {"merged": false}, "next": {"newest_read": false}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
+    {"steps": ["ReviewerFindsBug", "ReviewerFindsNoBug"], "status": {"work": "Reading"}, "next": {"read": true}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
     {"steps": ["ReviewerPosts"], "status": {"owed": "Bug", "merged": true}, "response": {"Posts": {"issue": false}}, "next": {"no_issue": true}, "source": {"doc": "review.md", "number": "P3", "line": 29}},
     {"steps": ["ReviewerPosts"], "status": {"owed": "Nothing"}, "response": {"Posts": {}}, "next": {"twice": true}, "source": {"doc": "review.md", "number": "P4", "line": 30}},
-    {"steps": ["ReviewerFindsBug"], "status": {"work": "Reading", "newest_read": false}, "next": {"owed": "Bug"}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
-    {"steps": ["ReviewerFindsNoBug"], "status": {"work": "Reading", "newest_read": false}, "next": {"owed": "NoBug"}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
+    {"steps": ["ReviewerFindsBug"], "status": {"work": "Reading", "read": false}, "next": {"owed": "Bug"}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
+    {"steps": ["ReviewerFindsNoBug"], "status": {"work": "Reading", "read": false}, "next": {"owed": "NoBug"}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
     {"steps": ["ReviewerPosts"], "response": {"Posts": {}}, "next": {"owed": "Nothing"}, "source": {"doc": "review.md", "number": "P5", "line": 31}}
   ],
   "promises": [
     {"promise": "P1", "when": "Always", "never": {"wrong_commit": true}, "source": {"doc": "review.md", "number": "P1", "line": 27}},
-    {"promise": "P2", "when": "InTheEnd", "never": {"newest_read": false}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
+    {"promise": "P2", "when": "InTheEnd", "never": {"in_work": {"not": "Newest"}}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
+    {"promise": "P2", "when": "InTheEnd", "never": {"read": false}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
     {"promise": "P3", "when": "Always", "never": {"no_issue": true}, "source": {"doc": "review.md", "number": "P3", "line": 29}},
     {"promise": "P4", "when": "Always", "never": {"twice": true}, "source": {"doc": "review.md", "number": "P4", "line": 30}},
-    {"promise": "P5", "when": "Always", "never": {"work": ["None", "Reading"], "owed": {"not": "Nothing"}}, "source": {"doc": "review.md", "number": "P5", "line": 31}}
+    {"promise": "P5", "when": "Always", "never": {"work": ["None", "Reading"], "owed": {"not": "Nothing"}}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
+    {"promise": "P5", "when": "InTheEnd", "never": {"owed": {"not": "Nothing"}}, "source": {"doc": "review.md", "number": "P5", "line": 31}}
   ]
 }
