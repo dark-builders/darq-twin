@@ -16,8 +16,7 @@
     {"n": 3, "step": "SomebodyMerges", "status": {"merged": false}, "next": {"merged": true}, "source": {"doc": "review.md", "number": "Use", "line": 7}},
     {"n": 4, "step": "SomebodyMerges", "status": {"merged": true}, "source": {"doc": "review.md", "number": "Use", "line": 7}},
     {"n": 5, "step": "ReadingFails", "status": {"work": {"not": "Reading"}}, "source": {"doc": "review.md", "number": "Use", "line": 8}},
-    {"n": 6, "step": "GitHubAnswers", "status": {"posted": true}, "next": {"work": "None", "posted": false}, "source": {"doc": "review.md", "number": "Use", "line": 9}},
-    {"n": 7, "step": "GitHubAnswers", "status": {"posted": false}, "source": {"doc": "review.md", "number": "Use", "line": 9}}
+    {"n": 6, "step": "GitHubAnswers", "status": {"posted": false}, "source": {"doc": "review.md", "number": "Use", "line": 9}}
   ],
   "flows": [
     {"criterion": "AC1", "promises": ["P1"], "entries": [
@@ -34,7 +33,8 @@
     ]},
     {"criterion": "AC5", "promises": ["P4"], "entries": [
       {"n": 1, "step": "ReviewerPosts", "status": {"work": ["FoundBug", "FoundNoBug"], "posted": false}, "next": {"posted": true}, "source": {"doc": "review.md", "number": "AC5", "line": 17}},
-      {"n": 2, "step": "ReviewerPosts", "status": {"posted": true}, "next": {"work": "None", "posted": false}, "source": {"doc": "review.md", "number": "AC5", "line": 18}}
+      {"n": 2, "step": "ReviewerPosts", "status": {"posted": true}, "next": {"work": "None", "posted": false}, "source": {"doc": "review.md", "number": "AC5", "line": 18}},
+      {"n": 3, "step": "GitHubAnswers", "status": {"posted": true}, "next": {"work": "None", "posted": false}, "source": {"doc": "review.md", "number": "AC5", "line": 18}}
     ]},
     {"criterion": "AC6", "promises": ["P3"], "entries": [
       {"n": 1, "step": "ReviewerPosts", "status": {"work": "FoundBug", "posted": false, "merged": true, "issue": true}, "response": {"Posts": {"issue": true}}, "source": {"doc": "review.md", "number": "AC6", "line": 19}}
@@ -61,8 +61,8 @@
     {"steps": ["AuthorPushes"], "status": {"merged": false}, "next": {"newest_read": false}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
     {"steps": ["ReviewerPosts"], "status": {"owed": "Bug", "merged": true}, "response": {"Posts": {"issue": false}}, "next": {"no_issue": true}, "source": {"doc": "review.md", "number": "P3", "line": 29}},
     {"steps": ["ReviewerPosts"], "status": {"owed": "Nothing"}, "response": {"Posts": {}}, "next": {"twice": true}, "source": {"doc": "review.md", "number": "P4", "line": 30}},
-    {"steps": ["ReviewerFindsBug"], "status": {"work": "Reading"}, "next": {"owed": "Bug"}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
-    {"steps": ["ReviewerFindsNoBug"], "status": {"work": "Reading"}, "next": {"owed": "NoBug"}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
+    {"steps": ["ReviewerFindsBug"], "status": {"work": "Reading", "newest_read": false}, "next": {"owed": "Bug"}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
+    {"steps": ["ReviewerFindsNoBug"], "status": {"work": "Reading", "newest_read": false}, "next": {"owed": "NoBug"}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
     {"steps": ["ReviewerPosts"], "response": {"Posts": {}}, "next": {"owed": "Nothing"}, "source": {"doc": "review.md", "number": "P5", "line": 31}}
   ],
   "promises": [
@@ -70,6 +70,6 @@
     {"promise": "P2", "when": "InTheEnd", "never": {"newest_read": false}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
     {"promise": "P3", "when": "Always", "never": {"no_issue": true}, "source": {"doc": "review.md", "number": "P3", "line": 29}},
     {"promise": "P4", "when": "Always", "never": {"twice": true}, "source": {"doc": "review.md", "number": "P4", "line": 30}},
-    {"promise": "P5", "when": "Always", "never": {"work": "None", "owed": {"not": "Nothing"}}, "source": {"doc": "review.md", "number": "P5", "line": 31}}
+    {"promise": "P5", "when": "Always", "never": {"work": ["None", "Reading"], "owed": {"not": "Nothing"}}, "source": {"doc": "review.md", "number": "P5", "line": 31}}
   ]
 }

@@ -9,9 +9,9 @@ This example also has what every twin of a real plan should have: a list of the 
 | `review.md` | The plan: eight criteria and five promises |
 | `review_agent.blood` | The types |
 | `review.json` | The rules |
-| `review.rules.json` | The list: for each rule of the plan its line, its first words, and its place |
+| `review.rules.json` | The list: for each rule of the plan its number, its line, its first words, and its place |
 | `rules_tests.blood` | The test that compares them. Copy it for your own twin, and change the names at its top. |
-| `review_agent_tests.blood` | Tests that the twin holds, that each criterion counts, and that the test above sees each mistake |
+| `review_agent_tests.blood` | Tests that the twin holds, that it doesn't hold without AC1 to AC7, and that the test above sees each mistake |
 
 ## Run it
 
@@ -25,20 +25,22 @@ blood run -- explore
 
 ```text
 ✔ HOLDS       review agent
-╰ 37 situations, 0 where a type cut the walk, wrong answers tried: 1 that people would hear and no promise forbids, 1 more where the walk would find something else
+╰ 37 situations, 0 where a type cut the walk, wrong answers tried: 1 that people would hear and no promise forbids, 0 more where the walk would find something else
 ```
 
 ## What to look at
 
-- **A push after a merge.** It is easy to forget. Line 6 of the plan says that nothing happens then, and entry 2 of `others` says the same. Without the two, `explore` says HOLE after `SomebodyMerges`.
-- **Time in between.** The fact `posted` is the time between a review and GitHub's answer to it. If the answer gets lost, the reviewer tries again, and AC5 says what happens then.
+- **A push after a merge.** It is easy to forget. The first line below `Use` says that nothing happens then, and entry 2 of `others` says the same. Without the two, `explore` says HOLE after `SomebodyMerges`.
+- **Time in between.** The fact `posted` is the time between a review and GitHub's answer. If the answer gets lost, the reviewer tries again, and AC5 says what happens then.
 - **The wrong answer that is left.** `blood run -- explore --long` shows it: an issue about a commit without a bug. The plan makes no promise about that. Would it hurt somebody? Then it needs one.
 
 ## The list and its test
 
-In `review.rules.json`, each rule has a place: `Twin`, `LeftOut` with a reason, or `Open`. `blood test` fails and names the rule or the source if a line has moved, if a numbered rule is not on the list, if a rule is open, or if no source in the data names a rule that should be in the twin.
+In `review.rules.json`, each rule has a place: `Twin`, `LeftOut` with a reason, or `Open`. A rule has a number in bold (`**AC1**`), in a heading (`### AC1`), or in the first cell of a table. Without one, it goes by its heading.
+
+`blood test` compares the list with the plan and the data. It fails and names the rule or the source if a line has moved, if a numbered rule is not on the list, if a rule is open, or if the data has no source for a rule that should be in the twin.
 
 It can't see two things, so look yourself:
 
-- A rule without a number that nobody wrote on the list.
-- A source that names the wrong line below the right heading. So give each rule a number.
+- A rule without a number that is on no list. For the test, `- AC1: The bell answers` has no number, because it isn't bold, and `**AC 1**` has none, because of the space.
+- A source that names a wrong line of the same number or heading, if this line is on the list, too.

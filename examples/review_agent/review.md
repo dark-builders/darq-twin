@@ -6,7 +6,7 @@ An AI agent reads each pull request and posts what it has found. It only gives a
 - The author pushes a new commit, and it waits for the reviewer. After the merge, a push doesn't change the pull request any more, and nothing happens.
 - Somebody merges the pull request, at any time, and only once.
 - Reading can fail, but only while the reviewer reads.
-- GitHub answers that the review is there, and the reviewer is done with this commit. Without a new review, there is nothing to answer.
+- GitHub answers that the review is there. Without a new review, there is nothing to answer.
 - The reviewer reads a commit, finds a bug or finds none, and posts its review.
 
 ## Criteria
@@ -15,11 +15,11 @@ An AI agent reads each pull request and posts what it has found. It only gives a
 - **AC3** Given a running review, when the author pushes, then the new commit gets a review, too. (P2)
 - **AC4** Given a running review, when somebody merges and the review finds a bug, then there is an issue. The same is true if it found the bug first, and somebody merges before the review is on GitHub. (P3)
 - **AC5** Given a posted review, when GitHub's answer gets lost, then the next try posts nothing again. (P4)
-  - The next try finds the review there, and the reviewer is done with this commit.
+  - When GitHub answers, or when the next try finds the review there, the reviewer is done with this commit.
 - **AC6** Given an issue about one commit, when the next commit has a bug, too, then that one gets its own issue. (P3)
 - **AC7** Given a running review, when reading fails, because the AI model or GitHub doesn't answer, then the reviewer reads again. (P2)
 - **AC8** The reviewer works on one commit at a time. (P2, P5)
-  - If a commit waits and no review is running, it reads the newest one, also after a failure or a merge. An older commit that it hasn't read gets no review.
+  - If a commit waits and no review is running, it reads the newest one, also after a failure or a merge. A bug that it finds after a merge gets an issue, as in AC4. An older commit that it hasn't read gets no review.
   - It finds a bug in the commit that it reads, or it finds none.
   - If no commit waits, or a review is running, it doesn't begin. It finds nothing without reading, and posts nothing without a finished review.
 
@@ -31,7 +31,7 @@ An AI agent reads each pull request and posts what it has found. It only gives a
 - **P5** Each commit that was read gets its review.
 
 ## Not in this plan
-- A merge in the middle of posting. To post, and to look if somebody merged, is one step here.
-- How well the AI model reads.
+- A merge or a lost answer in the middle of posting. To post the review, to look if somebody merged, and to open an issue is one step here.
+- How well the AI model reads, and the words of its review.
 - A pull request that is closed without a merge, and several pull requests at once.
 - A reviewer that crashes and forgets its work.

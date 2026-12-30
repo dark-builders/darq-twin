@@ -1,24 +1,25 @@
 /// Does the twin fit its plan? The tool never opens a plan, so only this test sees a source with a wrong line, and a rule that nobody wrote down.
-/// For another twin, copy this file. Change the namespace and the three names below it, and nothing else.
+/// For another twin, copy this file. Change the namespace and the names of the files below it, and nothing else.
+/// Every line of the plan that the data names needs its line on the list, and so does every number: in bold as `**AC1**`, in a heading as `### AC1`, or first in the row of a table.
 namespace review_agent
 
 /// Each plan with the list of its rules. Write the way from the folder of the twin, such as "../docs/plan.md", and the same text as "doc" in the data.
-priv const PLANS: [(str, str); 1] = [("review.md", "review.rules.json")]
+priv fn plans() -> Vec<(str, str)> { [("review.md", "review.rules.json")] }
 /// The data files.
-priv const DATA: [str; 1] = ["review.json"]
+priv fn data() -> Vec<str> { ["review.json"] }
 /// The folder of the twin in its workspace, with a "/" at the end. Empty: there is no workspace.
 priv const FOLDER: str = "examples/review_agent/"
 
 /// Where a rule is: in the data, left out for a reason, or open, because the plan doesn't say enough.
 @derive(Copy, Eq, std.Json)
 pub enum Place { Twin, LeftOut, Open }
-/// One rule on the list: its number or its heading, its line, the first words of this line, and its place.
+/// One line of the list: the number of the rule or its heading, its line in the plan, the first words of this line, and its place.
 @derive(std.Json)
 @std.Json(deny_unknown_fields)
 priv struct Rule { number: str, line: u64, text: str, place: Place, why: str = "" }
 
 test "each source and each rule on the list fits the plan, and no numbered rule is forgotten or open" {
-    let wrong = provide { std.sys.SystemFs } { misfits([(plan.clone(), own(plan)?, own(list)?) for (plan, list) in PLANS], [own(file)? for file in DATA])? }
+    let wrong = provide { std.sys.SystemFs } { misfits([(plan.clone(), own(plan)?, own(list)?) for (plan, list) in plans()], [own(file)? for file in data()])? }
     if !wrong.is_empty() { std.test.fail_msg("\n${std.text.join(wrong, "\n")}\n") }
 }
 
@@ -41,23 +42,29 @@ priv fn misfits(plans: Vec<(str, str, str)>, data: Vec<str>) -> Vec<str> fails {
         let placed: Vec<u64> = []
         for r in rules {
             let line = misplaced(lines, r.number, r.line)
-            let wrong = if line != "" { line } else if r.text.trim().is_empty() || !lines[r.line - 1].contains(r.text) { "is wrong: this line doesn't say \"${r.text}\"" } else { "" }
+            let wrong = if line != "" { line }
+                else if r.text.trim().is_empty() || !lines[r.line - 1].contains(r.text) { "is wrong: this line doesn't say \"${r.text}\"" }
+                else if [n for n in 1..=lines.len() if lines[n - 1].contains(r.text) && rule_at(lines, n).0 == r.number].len() > 1 { "is not clear: another line of it says \"${r.text}\", too" }
+                else if placed.contains(r.line) { "is on the list twice" }
+                else { "" }
             if wrong == "" { placed.push(r.line) } else { found.insert("The rule ${r.number} ($doc:${r.line}) $wrong") }
         }
         // The lines that the data names, and the ones where their rules begin.
         let named: Vec<u64> = []
+        let begun: Vec<u64> = []
         for s in sources {
             if s.doc != doc { continue }
             let line = misplaced(lines, s.number, s.line)
-            let start = rule_at(lines, s.line).1
-            let wrong = if line != "" { line } else if !placed.contains(s.line) && !placed.contains(start) { "belongs to no line of the list" } else { "" }
-            if wrong == "" { named.append_copy([s.line, start]) } else { found.insert("The source ${s.number} ($doc:${s.line}) $wrong") }
+            let wrong = if line != "" { line } else if !placed.contains(s.line) { "belongs to no line of the list" } else { "" }
+            if wrong != "" { found.insert("The source ${s.number} ($doc:${s.line}) $wrong") }
+            named.push(s.line)
+            begun.push(rule_at(lines, s.line).1)
         }
         for r in rules {
             if !placed.contains(r.line) { continue }
             let wrong = match r.place {
-                .Twin => if named.contains(r.line) { "" } else { "is not in the twin: no source in the data names it" },
-                .LeftOut => if r.why.trim().is_empty() { "is left out without a reason" } else { "" },
+                .Twin => if named.contains(r.line) || begun.contains(r.line) { "" } else { "is not in the twin: no source in the data names it" },
+                .LeftOut => if r.why.trim().is_empty() { "is left out without a reason" } else if named.contains(r.line) { "is left out, but a source in the data names it" } else { "" },
                 .Open => "is open",
             }
             if wrong != "" { found.insert("The rule ${r.number} ($doc:${r.line}) $wrong") }
@@ -75,8 +82,8 @@ priv fn lines_of(plan: str) -> Vec<str> {
     let lines: Vec<str> = []
     let code = false
     for line in plan.lines() {
-        // A block begins and ends with ```. A line with two of them is a block by itself.
-        if line.trim().starts_with("```") && line.split("```").len() == 2 { code = !code }
+        // A block begins and ends with ```, also behind a "-". A line with two of them is a block by itself.
+        if std.text.trim_matches(line, " -*+>.0123456789").starts_with("```") && line.split("```").len() == 2 { code = !code }
         lines.push(if code { line.replace("#", "") } else { line.clone() })
     }
     lines
@@ -99,16 +106,17 @@ priv fn rule_at(lines: Vec<str>, line: u64) -> (str, u64) {
     }
     ("no heading", line)
 }
-/// The number that a line begins with, if it has letters and digits: in bold as in `- **AC1** ...` and `**REQ-01 — Name:** ...`, in a heading as in `### AC1 — Name`, or alone in the first cell of a table.
+/// The number that a line begins with, if it has letters and digits: in bold as in `- **AC1** ...` and `**REQ-01 — Name:** ...`, in a heading as in `### AC1 — Name`, or in the first cell of a table.
 priv fn number_in(line: str) -> Option<str> {
     let text = line.trim()
     let bold = line.split("**")
-    let words = if text.starts_with("|") { text.split("|")[1] }
-        else if bold.len() > 2 && !letters(bold[0].replace("[x]", "")) { bold[1].split(" ")[0] }
-        else if text.starts_with("#") { std.text.trim_matches(text, "# ").split(" ")[0] }
+    // Only a mark such as "-", "2." or "[x]" can stand before the bold.
+    let words = if text.starts_with("|") { text.split("|")[1].clone() }
+        else if bold.len() > 2 && !letters(bold[0].replace("[x]", "").replace("[X]", "")) { bold[1].clone() }
+        else if text.starts_with("#") { text.clone() }
         else { "" }
-    let number = std.text.trim_matches(words, " *`:.")
-    if letters(number) && std.bytes.of_str(number).any(std.text.is_ascii_digit) && !number.contains(" ") { .Some(number) } else { .None }
+    let number = std.text.trim_matches(std.text.trim_matches(words, "# *`").split(" ")[0], "*`:.")
+    if letters(number) && std.bytes.of_str(number).any(std.text.is_ascii_digit) { .Some(number) } else { .None }
 }
 priv fn letters(text: str) -> bool { std.bytes.of_str(text).any(std.text.is_ascii_alpha) }
 /// Every source in this part of a data file.
@@ -117,7 +125,7 @@ priv fn sources_in(part: std.json.Value) -> Vec<darq_twin.Source> fails { std.js
     match part {
         .List { items } => { for i in 0..items.len() { found.append_move(sources_in(items[i])?) } },
         .Object { keys, values } => {
-            for i in 0..keys.len() { if keys[i] == "source" { found.push(std.json.decode<darq_twin.Source>(values[i].encode())?) } else { found.append_move(sources_in(values[i])?) } }
+            for i in 0..keys.len() { if keys[i] == "source" && values[i].get_first_view("doc").is_some() { found.push(std.json.decode<darq_twin.Source>(values[i].encode())?) } else { found.append_move(sources_in(values[i])?) } }
         },
         _ => {},
     }

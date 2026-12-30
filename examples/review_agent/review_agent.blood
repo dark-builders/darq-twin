@@ -13,7 +13,7 @@ pub struct PullRequest {
     /// The newest commit waits for the reviewer. A review that runs at the same time is about an older one.
     pub waits: bool = true,
     pub work: Work = .None,
-    /// The review of this commit is on GitHub.
+    /// The review of this commit is on GitHub, and the reviewer doesn't know it yet.
     pub posted: bool = false,
     /// There is an issue about an earlier commit.
     pub issue: bool = false,

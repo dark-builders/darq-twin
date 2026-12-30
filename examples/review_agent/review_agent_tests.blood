@@ -1,4 +1,4 @@
-/// The twin holds, and each criterion counts. Below: `misfits` of `rules_tests.blood` sees each mistake that it has to see, in a small plan that is made up for it.
+/// The twin holds, and not without one of the criteria AC1 to AC7. Below: `misfits` of `rules_tests.blood` sees each mistake that it has to see, in a small plan that is made up for it.
 namespace review_agent
 
 priv fn explored(data: str) -> (u8, str) fails { std.sys.IoError, std.Malformed } {
@@ -40,8 +40,10 @@ priv const RULES: str = """
   {"number": "Use", "line": 3, "text": "Somebody rings", "place": "Twin"},
   {"number": "Use", "line": 4, "text": "Somebody leaves", "place": "LeftOut", "why": "The bell doesn't hear it."},
   {"number": "AC1", "line": 7, "text": "The bell answers", "place": "Twin"},
+  {"number": "AC1", "line": 8, "text": "Once for each ring", "place": "Twin"},
   {"number": "D4", "line": 12, "text": "It is never loud", "place": "Twin"},
-  {"number": "AC2", "line": 16, "text": "Night", "place": "Twin"}
+  {"number": "AC2", "line": 16, "text": "Night", "place": "Twin"},
+  {"number": "AC2", "line": 17, "text": "At night it blinks", "place": "Twin"}
 ]
 """
 /// The numbers and the lines that the data of the bell names.
@@ -74,29 +76,48 @@ test "a line more at the top of the plan makes each source wrong, and two lines 
     let shifted = said("A new first line\n$BELL", RULES, named())?
     for (number, line) in named() { assert shifted.contains("The source $number (bell.md:$line)") }
     assert !shifted.contains("not on the list")
+    // A new line inside a rule: the source still belongs to the same number, but it says something else now.
+    let inside = said(BELL.replace("  - Once", "  - Twice at night.\n  - Once"), RULES, named())?
+    assert inside.contains("The source AC1 (bell.md:8) belongs to no line of the list")
     let turned = said(BELL.replace("- Somebody rings.\n- Somebody leaves.", "- Somebody leaves.\n- Somebody rings."), RULES, named())?
     assert turned.contains("The rule Use (bell.md:3) is wrong") && turned.contains("The rule Use (bell.md:4) is wrong") && turned.contains("The source Use (bell.md:3)")
 }
 test "a number of the plan that is not on the list is named: in bold, in a table, or in a heading" {
-    let more = "$BELL| D5 | It is never late. |\n**REQ-01 — Name:** It has a name.\n- [x] **AC3:** It is small.\n### AC4: Day\n#### **AC5** Noon\n"
+    let more = "$BELL| D5 | It is never late. |\n**REQ-01 — Name:** It has a name.\n- [x] **AC3:** It is small.\n- [X] **AC4** It is round.\n### AC5: Day\n#### **AC6** Noon\n\n| **D7 — Night** | It is quiet. |\n"
     let out = said(more, RULES, named())?
-    for told in ["D5 (bell.md:18)", "REQ-01 (bell.md:19)", "AC3 (bell.md:20)", "AC4 (bell.md:21)", "AC5 (bell.md:22)"] { assert out.contains("The rule $told is not on the list") }
+    for told in ["D5 (bell.md:18)", "REQ-01 (bell.md:19)", "AC3 (bell.md:20)", "AC4 (bell.md:21)", "AC5 (bell.md:22)", "AC6 (bell.md:23)", "D7 (bell.md:25)"] { assert out.contains("The rule $told is not on the list") }
     assert !out.contains("The rule AC2")
-    assert said(BELL, rules_with("\"D4\", \"line\": 12", "\"AC1\", \"line\": 8"), named())?.contains("The rule D4 (bell.md:12) is not on the list")
+    assert said(BELL, rules_with("{\"number\": \"D4\", \"line\": 12, \"text\": \"It is never loud\", \"place\": \"Twin\"},", ""), named())?.contains("The rule D4 (bell.md:12) is not on the list")
 }
 test "a rule that the list puts into the twin is named if no source names it, with a number and with only a heading" {
-    let rules: Vec<(str, u64)> = [("AC1", 7), ("Use", 3), ("AC2", 16)]
+    let rules: Vec<(str, u64)> = [("AC1", 7), ("AC1", 8), ("Use", 3), ("AC2", 16)]
     for (number, line) in rules {
         let others = named().filter({ s => s.0 != number })
-        assert said(BELL, RULES, others)? == "The rule $number (bell.md:$line) is not in the twin: no source in the data names it"
+        assert said(BELL, RULES, others)?.contains("The rule $number (bell.md:$line) is not in the twin: no source in the data names it")
     }
 }
 test "a rule that is open, or left out without a reason, is named" {
     assert said(BELL, rules_with("LeftOut", "Open"), named())? == "The rule Use (bell.md:4) is open"
     assert said(BELL, rules_with("The bell doesn't hear it.", " "), named())? == "The rule Use (bell.md:4) is left out without a reason"
 }
-test "a line of the list without its first words is named" {
+test "a line of the list without its first words, or with words that more than one line has, is named" {
     assert said(BELL, rules_with("The bell answers", ""), named())?.contains("The rule AC1 (bell.md:7) is wrong")
+    assert said(BELL, rules_with("Somebody rings", "Somebody"), named())?.contains("The rule Use (bell.md:3) is not clear")
+}
+test "a rule that is left out and still in the data, and a rule that is on the list twice, are named" {
+    let left = rules_with("\"text\": \"Somebody rings\", \"place\": \"Twin\"", "\"text\": \"Somebody rings\", \"place\": \"LeftOut\", \"why\": \"Later.\"")
+    assert said(BELL, left, named())? == "The rule Use (bell.md:3) is left out, but a source in the data names it"
+    let twice = rules_with("[\n", "[\n  {\"number\": \"AC1\", \"line\": 7, \"text\": \"The bell answers\", \"place\": \"LeftOut\", \"why\": \"Later.\"},\n")
+    assert said(BELL, twice, named())? == "The rule AC1 (bell.md:7) is on the list twice"
+}
+test "a twin can have two plans, each with its list" {
+    let rows = "[{\"number\": \"D1\", \"line\": 9, \"text\": \"It opens\", \"place\": \"Twin\"}]"
+    let source = "{\"source\": {\"doc\": \"../docs/door.md\", \"number\": \"D1\", \"line\": 9}}"
+    let two: Vec<(str, str, str)> = [("bell.md", "", "[]"), ("../docs/door.md", "\n\n\n\n\n\n\n\n- **D1** It opens.", rows)]
+    assert misfits(two, [source])?.is_empty()
+}
+test "a fact with the name source is no source" {
+    assert misfits([("bell.md", "", "[]")], ["{\"status\": {\"source\": \"Web\"}}"])?.is_empty()
 }
 test "a source whose rule is not on the list is named, and a list with a wrong word is not read" {
     assert said(BELL, rules_with("{\"number\": \"Use\", \"line\": 3, \"text\": \"Somebody rings\", \"place\": \"Twin\"},", ""), named())? == "The source Use (bell.md:3) belongs to no line of the list"
@@ -104,8 +125,9 @@ test "a source whose rule is not on the list is named, and a list with a wrong w
 }
 test "a line that begins with # in a code block is no heading, and the headings below the block still count" {
     let plan = BELL.replace("- Somebody leaves.\n", "- Somebody leaves.\n```sh\n# Criteria\n# AC9 ring twice\n```\n```ring```\n- Somebody waits.\n")
-    let rules = rules_with("\"line\": 7", "\"line\": 13").replace("\"line\": 12", "\"line\": 18").replace("\"line\": 16", "\"line\": 22")
+    let rules = rules_with("\"line\": 7", "\"line\": 13").replace("\"line\": 12", "\"line\": 18").replace("\"line\": 16", "\"line\": 22").replace("\"line\": 17", "\"line\": 23").replace("\"line\": 8", "\"line\": 14")
     let sources: Vec<(str, u64)> = [("Use", 3), ("Criteria", 10), ("AC1", 14), ("D4", 18), ("AC2", 23)]
     assert said(plan, rules, sources)? == "The source Criteria (bell.md:10) is wrong: this line belongs to Use"
     assert said("$plan### AC4: Day\n", rules, sources)?.contains("The rule AC4 (bell.md:24) is not on the list")
+    assert said("$BELL- ```sh\n  ring\n  ```\n### AC4: Day\n", RULES, named())? == "The rule AC4 (bell.md:21) is not on the list"
 }
