@@ -156,7 +156,7 @@ Run `blood run -- schema` now. It needs no data file. It prints every key of the
 - **A value can be written in more ways**, and `schema` lists all of them. In a `status`, `["Wet", "Dry"]` fits each of these values, and `{"not": "Wet"}` fits every other one. In a `next`, `{"after": "tries"}` is the value after the one that `tries` has now, and `{"as": "soil"}` is the value of another fact. A response without a part is only its name, such as `"response": "Rings"`.
 - **`answers`** in a step names every form of the response that this step can give.
 
-[The library book](../examples/library_book/) is a second complete example, with its plan, its types and its data. Both examples have more than a twin needs, such as `Eq`, `Hash`, `deny_unknown_fields`, `pub fn islands()` for their tests, and more lines in the package file. The short form of this guide is enough, and `blood run -- explore` works there, too.
+[The library book](../examples/library_book/) is a second complete example, with its plan, its types and its data. [All examples](../examples/) have more than a twin needs, such as `Eq`, `Hash`, `deny_unknown_fields`, `pub fn islands()` for their tests, and more lines in the package file. The short form of this guide is enough, and `blood run -- explore` works there, too.
 
 ## 5. Run it, and repair the plan
 

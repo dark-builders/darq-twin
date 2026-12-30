@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 368" width="760" height="368" role="img" aria-labelledby="t d">
+<title id="t">What explore says: ✖ [BREAKS] airlock: a promise can be broken</title>
+<desc id="d">✖ [BREAKS] airlock: a promise can be broken
+
+  P1 ✖ broken  promises, line 1 (airlock.md:19)
+  never  inner: Open
+  and    outer: Open
+
+  trace: the shortest way, 4 steps
+  1  SomebodyWorksInnerDoor  inner: Shut → Cleared
+  2  SomebodyWorksOuterDoor  outer: Shut → Cleared
+  3  SomebodyWorksInnerDoor  inner: Cleared → Open
+  4  SomebodyWorksOuterDoor  outer: Cleared → Open
+  ✖  now                     inner: Open
+                             outer: Open
+
+  9 situations, 0 where a type cut the walk
+  no wrong answer was tried yet</desc>
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}</style>
+<rect width="760" height="368" fill="#07090b"/>
+<text x="24.0" y="38.5" fill="#f04d4d" textLength="8.4">✖</text>
+<rect x="40.9" y="24" width="67.4" height="20" fill="#f04d4d"/>
+<text x="40.9" y="38.5" fill="#07090b" textLength="67.4" class="b">[BREAKS]</text>
+<text x="116.7" y="38.5" fill="#f2f5f2" textLength="59.0" class="b">airlock</text>
+<text x="175.7" y="38.5" fill="#f2f5f2" textLength="210.8">: a promise can be broken</text>
+<text x="40.9" y="78.5" fill="#f2f5f2" textLength="16.9" class="b">P1</text>
+<text x="66.2" y="78.5" fill="#f04d4d" textLength="67.4">✖ broken</text>
+<text x="150.4" y="78.5" fill="#8c958a" textLength="269.8">promises, line 1 (airlock.md:19)</text>
+<text x="40.9" y="98.5" fill="#8c958a" textLength="42.1">never</text>
+<text x="99.9" y="98.5" fill="#f2f5f2" textLength="92.7">inner: Open</text>
+<text x="40.9" y="118.5" fill="#8c958a" textLength="25.3">and</text>
+<text x="99.9" y="118.5" fill="#f2f5f2" textLength="92.7">outer: Open</text>
+<text x="40.9" y="158.5" fill="#8c958a" textLength="269.8">trace: the shortest way, 4 steps</text>
+<text x="40.9" y="178.5" fill="#4cc9f0" textLength="8.4">1</text>
+<text x="66.2" y="178.5" fill="#f2f5f2" textLength="252.9">SomebodyWorksInnerDoor  inner:</text>
+<text x="327.5" y="178.5" fill="#8c958a" textLength="50.6">Shut →</text>
+<text x="386.5" y="178.5" fill="#f2f5f2" textLength="59.0" class="b">Cleared</text>
+<text x="40.9" y="198.5" fill="#4cc9f0" textLength="8.4">2</text>
+<text x="66.2" y="198.5" fill="#f2f5f2" textLength="252.9">SomebodyWorksOuterDoor  outer:</text>
+<text x="327.5" y="198.5" fill="#8c958a" textLength="50.6">Shut →</text>
+<text x="386.5" y="198.5" fill="#f2f5f2" textLength="59.0" class="b">Cleared</text>
+<text x="40.9" y="218.5" fill="#4cc9f0" textLength="8.4">3</text>
+<text x="66.2" y="218.5" fill="#f2f5f2" textLength="252.9">SomebodyWorksInnerDoor  inner:</text>
+<text x="327.5" y="218.5" fill="#8c958a" textLength="75.9">Cleared →</text>
+<text x="411.8" y="218.5" fill="#f2f5f2" textLength="33.7" class="b">Open</text>
+<text x="40.9" y="238.5" fill="#4cc9f0" textLength="8.4">4</text>
+<text x="66.2" y="238.5" fill="#f2f5f2" textLength="252.9">SomebodyWorksOuterDoor  outer:</text>
+<text x="327.5" y="238.5" fill="#8c958a" textLength="75.9">Cleared →</text>
+<text x="411.8" y="238.5" fill="#f2f5f2" textLength="33.7" class="b">Open</text>
+<text x="40.9" y="258.5" fill="#f04d4d" textLength="8.4">✖</text>
+<text x="66.2" y="258.5" fill="#f04d4d" textLength="25.3">now</text>
+<text x="268.5" y="258.5" fill="#f04d4d" textLength="92.7">inner: Open</text>
+<text x="268.5" y="278.5" fill="#f04d4d" textLength="92.7">outer: Open</text>
+<text x="40.9" y="318.5" fill="#8c958a" textLength="345.6">9 situations, 0 where a type cut the walk</text>
+<text x="40.9" y="338.5" fill="#8c958a" textLength="244.5">no wrong answer was tried yet</text>
+</svg>

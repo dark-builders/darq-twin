@@ -1,0 +1,26 @@
+{
+  "island": "airlock",
+  "steps": [
+    {"name": "SomebodyWorksInnerDoor", "by": "Others", "source": {"doc": "airlock.md", "number": "Use", "line": 6}},
+    {"name": "SomebodyWorksOuterDoor", "by": "Others", "source": {"doc": "airlock.md", "number": "Use", "line": 7}}
+  ],
+  "flows": [
+    {"criterion": "AC1", "promises": ["P1"], "entries": [
+      {"n": 1, "step": "SomebodyWorksInnerDoor", "status": {"inner": "Shut", "outer": ["Shut", "Cleared"]}, "next": {"inner": "Cleared"}, "source": {"doc": "airlock.md", "number": "AC1", "line": 11}},
+      {"n": 2, "step": "SomebodyWorksInnerDoor", "status": {"inner": "Shut", "outer": "Open"}, "next": {"inner": "Shut"}, "source": {"doc": "airlock.md", "number": "AC1", "line": 12}},
+      {"n": 3, "step": "SomebodyWorksOuterDoor", "status": {"outer": "Shut", "inner": ["Shut", "Cleared"]}, "next": {"outer": "Cleared"}, "source": {"doc": "airlock.md", "number": "AC1", "line": 11}},
+      {"n": 4, "step": "SomebodyWorksOuterDoor", "status": {"outer": "Shut", "inner": "Open"}, "next": {"outer": "Shut"}, "source": {"doc": "airlock.md", "number": "AC1", "line": 12}}
+    ]},
+    {"criterion": "AC2", "entries": [
+      {"n": 1, "step": "SomebodyWorksInnerDoor", "status": {"inner": "Cleared"}, "next": {"inner": "Open"}, "source": {"doc": "airlock.md", "number": "AC2", "line": 14}},
+      {"n": 2, "step": "SomebodyWorksOuterDoor", "status": {"outer": "Cleared"}, "next": {"outer": "Open"}, "source": {"doc": "airlock.md", "number": "AC2", "line": 14}}
+    ]},
+    {"criterion": "AC3", "entries": [
+      {"n": 1, "step": "SomebodyWorksInnerDoor", "status": {"inner": "Open"}, "next": {"inner": "Shut"}, "source": {"doc": "airlock.md", "number": "AC3", "line": 16}},
+      {"n": 2, "step": "SomebodyWorksOuterDoor", "status": {"outer": "Open"}, "next": {"outer": "Shut"}, "source": {"doc": "airlock.md", "number": "AC3", "line": 16}}
+    ]}
+  ],
+  "promises": [
+    {"promise": "P1", "when": "Always", "never": {"inner": "Open", "outer": "Open"}, "source": {"doc": "airlock.md", "number": "P1", "line": 19}}
+  ]
+}

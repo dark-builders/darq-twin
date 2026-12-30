@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 388" width="760" height="388" role="img" aria-labelledby="t d">
+<title id="t">What explore says: ✓ [HOLDS] door: each promise is kept, in every order of the steps</title>
+<desc id="d">✓ [HOLDS] door: each promise is kept, in every order of the steps
+
+  P1, P2, P4 ✓ kept
+
+  5 situations, 0 where a type cut the walk
+  wrong answers tried:
+    12 that people would hear and no promise forbids
+    0 more where the walk would find something else
+
+✓ [HOLDS] screen: each promise is kept, in every order of the steps
+
+  P3 ✓ kept
+
+  1 situation, 0 where a type cut the walk, 1 case
+  wrong answers tried:
+    0 that people would hear and no promise forbids
+    0 more where the walk would find something else</desc>
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}</style>
+<rect width="760" height="388" fill="#07090b"/>
+<text x="24.0" y="38.5" fill="#a0ce29" textLength="8.4">✓</text>
+<rect x="40.9" y="24" width="59.0" height="20" fill="#a0ce29"/>
+<text x="40.9" y="38.5" fill="#07090b" textLength="59.0" class="b">[HOLDS]</text>
+<text x="108.3" y="38.5" fill="#f2f5f2" textLength="33.7" class="b">door</text>
+<text x="142.0" y="38.5" fill="#f2f5f2" textLength="429.9">: each promise is kept, in every order of the steps</text>
+<text x="40.9" y="78.5" fill="#f2f5f2" textLength="84.3" class="b">P1, P2, P4</text>
+<text x="133.6" y="78.5" fill="#a0ce29" textLength="50.6">✓ kept</text>
+<text x="40.9" y="118.5" fill="#8c958a" textLength="345.6">5 situations, 0 where a type cut the walk</text>
+<text x="40.9" y="138.5" fill="#8c958a" textLength="168.6">wrong answers tried:</text>
+<text x="57.7" y="158.5" fill="#8c958a" textLength="404.6">12 that people would hear and no promise forbids</text>
+<text x="57.7" y="178.5" fill="#8c958a" textLength="396.2">0 more where the walk would find something else</text>
+<text x="24.0" y="218.5" fill="#a0ce29" textLength="8.4">✓</text>
+<rect x="40.9" y="204" width="59.0" height="20" fill="#a0ce29"/>
+<text x="40.9" y="218.5" fill="#07090b" textLength="59.0" class="b">[HOLDS]</text>
+<text x="108.3" y="218.5" fill="#f2f5f2" textLength="50.6" class="b">screen</text>
+<text x="158.9" y="218.5" fill="#f2f5f2" textLength="429.9">: each promise is kept, in every order of the steps</text>
+<text x="40.9" y="258.5" fill="#f2f5f2" textLength="16.9" class="b">P3</text>
+<text x="66.2" y="258.5" fill="#a0ce29" textLength="50.6">✓ kept</text>
+<text x="40.9" y="298.5" fill="#8c958a" textLength="404.6">1 situation, 0 where a type cut the walk, 1 case</text>
+<text x="40.9" y="318.5" fill="#8c958a" textLength="168.6">wrong answers tried:</text>
+<text x="57.7" y="338.5" fill="#8c958a" textLength="396.2">0 that people would hear and no promise forbids</text>
+<text x="57.7" y="358.5" fill="#8c958a" textLength="396.2">0 more where the walk would find something else</text>
+</svg>

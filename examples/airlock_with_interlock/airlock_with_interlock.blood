@@ -1,0 +1,22 @@
+/// An example: the airlock from Blood's page, with its interlock. A cleared door opens only if the other door is not open. Everything that HOLDS needs is true here.
+/// The plan is `airlock.md`. Here are its types, and `airlock.json` has what each sentence says.
+/// P1: the two doors are never both open.
+/// Run it in this folder: `blood run airlock_with_interlock.main -- explore`
+namespace airlock_with_interlock
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Door { Shut, Cleared, Open }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct Airlock { pub inner: Door = .Shut, pub outer: Door = .Shut }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct AirlockNotes {}
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum AirlockStep { SomebodyWorksInnerDoor, SomebodyWorksOuterDoor }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum AirlockSays { Nothing }
+
+pub fn islands() -> Vec<darq_twin.Island> { [darq_twin.island<Airlock, AirlockNotes, AirlockStep, AirlockSays>(Airlock {}, AirlockNotes {}, "airlock.json")] }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } { darq_twin.run(islands(), std.os.args()) }

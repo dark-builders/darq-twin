@@ -1,0 +1,8 @@
+/// An example to learn from: the airlock from Blood's page, with its interlock. Its plan is `airlock.md`.
+Package {
+    name: "airlock_with_interlock"
+    version: "0.1.0"
+    entry: "airlock_with_interlock.main"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "darq_twin", source: .Path { path: "../.." }, caps: [.Fs, .Stdio] }]
+}

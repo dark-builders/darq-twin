@@ -28,6 +28,10 @@ In the twin, P4 is one line of data:
 
 The door is locked when the count of wrong codes is three. Now somebody adds a sentence to the plan, and its entry to the twin: "A wrong code also counts while the door is open." darq-twin says:
 
+![explore says BREAKS for the door: P4 is broken after four steps, one right code and three wrong ones, and now the door is locked and open](docs/assets/explore_parcel_locker_breaks.svg)
+
+<details><summary>The same as text</summary>
+
 ```text
 ✖ [BREAKS] door: a promise can be broken
 
@@ -47,6 +51,8 @@ The door is locked when the count of wrong codes is three. Now somebody adds a s
   8 situations, 0 where a type cut the walk
   no wrong answer was tried yet
 ```
+
+</details>
 
 Somebody opens the door with the right code, and then types three wrong ones. Now the door is locked, and it stands open.
 
@@ -96,7 +102,7 @@ Now the folder has the tool, and no twin yet. These are the first two lines of [
 - [How it works](docs/how-it-works.md): from the plan to the twin, to every order, to one word.
 - [Make a twin](docs/new-twin.md): the guide, from the first line to HOLDS.
 - [What HOLDS means](docs/what-holds-means.md): what it proves, and what it doesn't.
-- [The examples](examples/): the parcel locker and a library book, each with its plan.
+- [The examples](examples/): the parcel locker, a library book and an airlock, each with its plan.
 - For people who change the tool: [the architecture](docs/architecture.md), [how it uses Blood](docs/blood.md), [the spec](twin_tests/spec.md) and [AGENTS.md](AGENTS.md).
 
 [MIT licence](LICENSE)

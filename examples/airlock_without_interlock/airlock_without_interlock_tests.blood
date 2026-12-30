@@ -1,0 +1,26 @@
+/// The test runs the same island as `main`, with its own data file.
+namespace airlock_without_interlock
+
+/// Its own data file.
+priv fn own_data() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text("${up()?}examples/airlock_without_interlock/airlock.json")? }
+/// The way from the folder where `blood test` runs to the one of the workspace. In the folder of a member it runs the tests of all members.
+priv fn up() -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    for way in ["", "../"] { if std.sys.Fs.exists("${way}workspace.blood")? { return way.clone() } }
+    "../../"
+}
+priv fn explored(data: str) -> (u8, str) fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("airlock.json", data)?
+        let code = darq_twin.run(islands(), ["explore"])
+        (code, std.sys.Stdio.Capture.stdout_text()?)
+    }
+}
+test "without the interlock both doors can open after four steps, and P1 breaks with 9 situations" {
+    let data = provide { std.sys.SystemFs } { own_data()? }
+    let (code, out) = explored(data)?
+    assert code == 1
+    assert out.contains(" [BREAKS] ") && out.contains("P1 ✖ broken  promises, line 1 (airlock.md:19)")
+    for step in ["1  SomebodyWorksInnerDoor ", "2  SomebodyWorksOuterDoor ", "3  SomebodyWorksInnerDoor ", "4  SomebodyWorksOuterDoor "] { assert out.contains(step) }
+    // Each of the three states of one door with each of the other.
+    assert out.contains(" 9 situations, 0 where a type cut the walk")
+}
