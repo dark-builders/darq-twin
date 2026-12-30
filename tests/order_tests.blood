@@ -21,11 +21,13 @@ priv fn any_kettle(mut t: std.Tape) -> Draft {
     }
     d
 }
-/// The exit code, the first line of the result, and the one with the number of its situations.
-priv fn in_short(m: Machine) -> (u8, str, str) {
+/// The exit code, the first line of the result, and all of its last lines.
+priv fn in_short(m: Machine) -> (u8, str, Vec<str>) {
     let a = match try m.explore(m, 1_000) { .Ok(verdict) => verdict.shown(m, false), .Err(no_proof) => no_proof.shown(m, false) }
     let lines = painted(a.text, false).lines()
-    (a.code, lines[0].clone(), lines.find({ l => is_last(l) }) ?? "")
+    let last: Vec<str> = []
+    for l in lines { if is_last(l) || !last.is_empty() { last.push(l.clone()) } }
+    (a.code, lines[0].clone(), last)
 }
 test "the order in which the walk tries the steps changes no word and no number" (seed: u64) {
     verify.property(seed: seed, trials: 50) { mut t =>

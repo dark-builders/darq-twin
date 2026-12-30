@@ -36,7 +36,7 @@ test "the trace of a broken promise shows each step with what people hear and wh
     // The kettle shows its level, and then somebody pours it out.
     let t = told_of(.Logged, kettle_with([a_note(["KettleShows"], "", "{'noted': true}", 20)], [never("P1", "{'shown': ['Half', 'Full'], 'level': 'Empty', 'noted': {'not': false}}", 30)]))?
     assert t.word == "BREAKS"
-    assert t.never == [(0, "never  shown: Half or Full"), (0, "and    level: Empty"), (0, "and    noted: not false")]
+    assert t.never == [(0, "never shown: Half or Full"), (0, "and level: Empty"), (0, "and noted: not false")]
     assert t.traces.len() == 1 && t.traces[0].title == "the shortest way, 3 steps"
     assert t.traces[0].rows == [
         ToldRow { sign: "1", name: "SomebodyFills", says: ["level: Empty → Half"] },
@@ -51,7 +51,7 @@ test "a promise about the end says so, and its trace leads to the end" {
     let t = told_of(.Bell, d)?
     assert breaks_at(t, broken_at("P4", 33)) == "SomebodyRings · LightShows"
     // A condition that asks for another fact shows both.
-    assert t.never == [(0, "in the end never  shown: the same as rung"), (0, "and               rung: Once")]
+    assert t.never == [(0, "in the end never shown: the same as rung"), (0, "and rung: Once")]
     let rows = t.traces[0].rows.clone()
     assert rows[rows.len() - 1] == ToldRow { sign: "✖", name: "the end", says: ["shown: Once", "rung: Once"] }
 }
@@ -71,13 +71,64 @@ test "a single case that breaks a promise is a trace of one step" {
         ToldRow { sign: "✖", name: "now", says: ["wrong_blink: true"] },
     ]
 }
+test "a single case that says nothing and breaks a promise shows its silence" {
+    let d = bell()
+    d.notes.push(a_note(["LightBlinks"], "'response': 'Nothing'", "{'wrong_blink': true}", 22))
+    d.cases = [a_case("LightBlinks", "'Nothing'", 40, ["P3"])]
+    let r = explored([(.Bell, d)])?
+    assert r.code == 1
+    assert r.told[0].word == "BREAKS"
+    assert r.told[0].breaks[0].cases == [ToldCase { name: case_at(1, 40), step: "LightBlinks", response: "Nothing" }]
+    assert r.told[0].traces[0].rows[0] == ToldRow { sign: "1", name: "LightBlinks", says: ["answers Nothing", "wrong_blink: false → true"] }
+}
+test "a promise that breaks shows the number of its source, if that isn't the name of the promise" {
+    // A plan can number its sentences in another way than the data names its promises.
+    let named = never("P1", "{'level': 'Empty'}", 30)
+    let numbered = named.replace("\"number\":\"P1\"", "\"number\":\"REQ-42\"")
+    assert numbered != named
+    let t = told_of(.Logged, kettle_with([], [numbered.clone()]))?
+    assert t.breaks.len() == 1 && t.breaks[0].line == "P1 (kettle.md:30, REQ-42)"
+    // The same with two lines in the data. The second one names P1, and that is no news.
+    let two = told_of(.Logged, kettle_with([], [numbered, never("P1", "{'hot': false}", 31)]))?
+    assert two.breaks.len() == 2 && two.breaks[0].line == "promises, line 1, P1 (kettle.md:30, REQ-42)" && two.breaks[1].line == promise_at("P1", 2, 31)
+}
+/// Two values that differ only in their quotes and in a slash.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum QuotedValue { @std.Json(rename: "a\"\"b") Quotes, @std.Json(rename: "a\\b") Slash }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct QuotedLook { pub mark: QuotedValue = .Quotes }
+test "two values of a type never look the same in a trace" {
+    let d = when_asked(small([]), "'next': {'mark': {'after': 'mark'}}")
+    d.promises = [never("P1", "WHAT", 30).replace("WHAT", r#"{"mark": "a\\b"}"#)]
+    let t = told_of(.QuotedLook, d)?
+    assert t.word == "BREAKS"
+    assert t.traces[0].rows == [
+        ToldRow { sign: "1", name: "SomebodyAsks", says: [r#"mark: a\"\"b → a\\b"#] },
+        ToldRow { sign: "✖", name: "now", says: [r#"mark: a\\b"#] },
+    ]
+}
+test "a long trace shows each of its steps, also behind the hundredth" {
+    // No small twin has such a way, so this one is made by hand: somebody fills the kettle and pours it out, again and again.
+    let m = a_machine(file_of(kettle_with([], [never("P1", "{'level': 'Empty'}", 30)])))?
+    let both: Vec<u64> = [m.steps().find({ s => m.step_name(s) == name }) ?? 0 for name in ["SomebodyFills", "SomebodyPours"]]
+    for n in [99u64, 100] {
+        let way: Vec<u64> = [both[i % 2] for i in 0..n]
+        let found = Finding { found: .Breaks([Break { line: 0, proof: .Way(way) }]), counts: Counts { situations: 15, cut: 0, cases: 0, limit: .None }, left_out: .None }
+        let told = seam_read(painted(Verdict.Finds(found).shown(m, false).text, false))
+        assert told.len() == 1
+        let rows = told[0].traces[0].rows.clone()
+        assert rows.len() == n + 1
+        for i in 0..n { assert rows[i] == ToldRow { sign: "${i + 1}", name: ["SomebodyFills", "SomebodyPours"][i % 2].clone(), says: [["level: Empty → Half", "level: Half → Empty"][i % 2].clone()] } }
+        assert rows[n].sign == "✖" && rows[n].name == "now"
+    }
+}
 test "the trace of a hole ends with the step that has no entry, and with the values that no entry covers" {
     let t = told_of(.Kettle, kettle_with_a_hole())?
     assert t.holes == [the_hole()]
     let rows = t.traces[0].rows.clone()
-    let last = rows[rows.len() - 1].clone()
-    assert last.sign == "○" && last.name == the_hole().step
-    assert last.says[0] == "no entry for" && last.says.len() > 1
+    // The kettle at the hole, and not at the start, where it is empty and cold.
+    assert rows[rows.len() - 1] == ToldRow { sign: "○", name: the_hole().step, says: ["no entry for", "level: Half", "hot: true"] }
     // Each step before it stands there with its number.
     assert names_of(rows) == the_hole().way
     // A step without any entry has no value that decides.

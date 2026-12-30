@@ -141,7 +141,7 @@ Somebody opens the door with the right code, and then types three wrong ones. No
 
 ### DISAGREE: two sentences say different things
 
-Go back to the plan as it is in the example, and let AC2 lose its condition: "A wrong code is refused and counted." Now AC2 and AC5 both fit a wrong code at the open door.
+Go back to the plan as it is in the example, and let AC2 forget that the door has to be closed: "If the door is not locked, it refuses a wrong code and counts it." In the data, take `"open": false` out of the entry of AC2. Now AC2 and AC5 both fit a wrong code at the open door.
 
 ```text
 ≠ [DISAGREE] door: two parts of the plan say different things

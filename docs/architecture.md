@@ -102,7 +102,7 @@ A limit is kept in three ways. The walk of the data keeps what it found before i
 The compiler doesn't see the next ones. Only tests do:
 
 - **A doubt that nobody adds.** `without_doubt` knows only the doubts that `explore` gives it. The spec has [ten points](../twin_tests/spec.md#when-may-explore-say-good) for HOLDS, and `tests/points_tests.blood` breaks them one at a time and asks for the right word and exit code. Point 8 is about saved paths. The tool saves none today, so there is nothing to check for it.
-- **The printed word.** The seal protects the value `Holds`, and not the word. With `Word.Holds` in a wrong row of `src/layout.blood::Finding.shown`, `blood check` and `blood lint` find nothing, and a door with a broken promise prints HOLDS with exit code 0. Then 77 of the 454 tests fail.
+- **The printed word.** The seal protects the value `Holds`, and not the word. With `Word.Holds` in a wrong row of `src/layout.blood::Finding.shown`, `blood check` and `blood lint` find nothing, and a door with a broken promise prints HOLDS with exit code 0. Then 82 of the 460 tests fail.
 - **A second file with the namespace `darq_twin.holds`.** It compiles, and it can build a `Holds`. So there must be none.
 - **The order of the situations.** The first way to a problem is the shortest one only because `verify` gives the situations in the order of their distance. `tests/walk_tests.blood::a second, simple walk finds the same situations at the same distance` checks that with a walk of its own.
 - **The words of `schema`.** `src/layout.blood::WRITTEN` says how a condition and a new value are written, and `cond_of` and `put_of` in `machine.blood` read them. Nothing compares the two.

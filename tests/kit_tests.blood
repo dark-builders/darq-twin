@@ -355,7 +355,7 @@ priv fn from(line: u64) -> str { if line == 0 { "" } else { " (kettle.md:$line)"
 
 /// The types of an island. Those behind `Switches` are the kettle, and the last one is the lamp, with one thing changed.
 @derive(Copy, Eq)
-priv enum Types { Kettle, Lamp, HotKettle, Switches, NumberFact, FieldsFact, NumberNote, TextPart, LoudSilence, EnumFacts, EnumNotes, StructSays, PlainSays, NoFacts, SameValues, OtherOrder, SharedName, OwnStart, MoodNote, OwnMoodNote, TagFact, TagSays, TagSteps, OwnJson, Quoted, OwnSteps, UnitFact, OneLevelFact, FlatFacts, LampHotNote, Logged, Late, Cased, LateCased, Mailbox, Bell, Small }
+priv enum Types { Kettle, Lamp, HotKettle, Switches, NumberFact, FieldsFact, NumberNote, TextPart, LoudSilence, EnumFacts, EnumNotes, StructSays, PlainSays, NoFacts, SameValues, OtherOrder, SharedName, OwnStart, MoodNote, OwnMoodNote, TagFact, TagSays, TagSteps, OwnJson, Quoted, OwnSteps, UnitFact, OneLevelFact, FlatFacts, LampHotNote, Logged, Late, Cased, LateCased, Mailbox, Bell, Small, QuotedLook }
 /// One island in the `main` of a twin: its types and its data file. Its start is what the struct of its facts says, such as `Kettle {}`.
 priv struct Sample { priv types: Types, priv file: str }
 
@@ -526,6 +526,7 @@ priv fn an_island(i: Sample) -> Island {
         .MoodNote => island<Bell, MoodLog, BellStep, BellSays>(Bell {}, MoodLog {}, i.file),
         .OwnMoodNote => island<Bell, OwnMoodLog, BellStep, BellSays>(Bell {}, OwnMoodLog {}, i.file),
         .Small => island<Small, KettleNotes, SmallStep, SmallSays>(Small {}, KettleNotes {}, i.file),
+        .QuotedLook => island<QuotedLook, KettleNotes, SmallStep, SmallSays>(QuotedLook {}, KettleNotes {}, i.file),
     }
 }
 /// Runs the tool as the `main` of a twin does. `limit`: the most situations of one walk, or the tool's own limit.
@@ -597,14 +598,14 @@ priv fn numbers_in(last: str, word: str) -> Option<ToldNumbers> {
     }
 }
 
-/// The lines of the text, where a sentence that goes on in the next line is one line. The counts stay as they are.
+/// The lines of the text, where a sentence that goes on in the next line is one line. A trace and the counts stay as they are: each of their lines is one by itself, wherever it begins.
 priv fn unfolded(out: str) -> Vec<str> {
     let lines: Vec<str> = []
-    let counts = false
+    let whole = false
     for l in out.lines() {
-        if l.trim() == "" { counts = false }
-        if !counts && l.starts_with("    ") && !l.starts_with("     ") && !lines.is_empty() { lines[lines.len() - 1].push(" ${l.trim()}") } else { lines.push(l.clone()) }
-        if is_last(l) { counts = true }
+        if l.trim() == "" { whole = false }
+        if !whole && l.starts_with("    ") && !l.starts_with("     ") && !lines.is_empty() { lines[lines.len() - 1].push(" ${l.trim()}") } else { lines.push(l.clone()) }
+        if is_last(l) || l.trim().starts_with("trace: ") { whole = true }
     }
     lines
 }
@@ -621,6 +622,16 @@ priv fn a_row_of(line: str) -> Option<ToldRow> {
 /// The names of the steps in the rows with a number, or in those with this sign.
 priv fn names_of(rows: Vec<ToldRow>, sign: str = "") -> Vec<str> { [r.name.clone() for r in rows if if sign == "" { !SIGNS.contains(r.sign) } else { r.sign == sign }] }
 
+/// The word of an island, if this is its first line. Only a sign stands in front of it, so a name with a tag in it is no word.
+priv fn word_of(line: str) -> Option<str> { WORDS.find({ w => line.contains(" [$w] ") && !line.split(" [$w] ")[0].contains(" ") }) }
+/// Is this one of the last lines about the wrong answers?
+priv fn is_about_tries(line: str) -> bool {
+    let l = line.trim()
+    l == "$NONE_TRIED yet" || l == "wrong answers tried:" || [HEARD, OTHER, " that $SOME_STOPPED"].any({ words => l.ends_with(words) && number_of(l, words).is_some() })
+}
+/// A line of the text with one space between its parts, so that no test looks at a column.
+priv fn in_one_row(line: str) -> str { std.text.join([w.trim() for w in line.split("  ") if w.trim() != ""], " ") }
+
 /// Reads stdout: what it says about each island, in the order of the text. Nothing, if there is a line that it doesn't know.
 priv fn seam_read(out: str) -> Vec<Told> {
     let all: Vec<Told> = []
@@ -629,16 +640,22 @@ priv fn seam_read(out: str) -> Vec<Told> {
     while n < lines.len() {
         let line = lines[n]
         n += 1
-        if WORDS.find({ w => line.contains(" [$w] ") && !line.starts_with(" ") }) is .Some(word) {
+        if word_of(line) is .Some(word) {
             all.push(Told { island: between(line, "[$word] ", ": "), word, breaks: [], holes: [], clashes: [], whys: [], differs: [], last: "", cases: 0, stopped: false, means: between(line, ": ", "") })
             continue
         }
         if line.trim() == "" { continue }
         if all.is_empty() { return [] }
         let t = all.len() - 1
+        // Behind its last lines, an island says nothing more.
+        if all[t].last != "" { return [] }
         if is_last(line) {
             let last = line.clone()
-            while n < lines.len() && lines[n].trim() != "" { last.push("\n${lines[n]}"); n += 1 }
+            while n < lines.len() && lines[n].trim() != "" {
+                if !is_about_tries(lines[n]) { return [] }
+                last.push("\n${lines[n]}")
+                n += 1
+            }
             all[t].last = last.clone()
             all[t].cases = number_of(last, " case") ?? 0
             all[t].stopped = last.contains("stopped at its limit")
@@ -652,9 +669,9 @@ priv fn seam_read(out: str) -> Vec<Told> {
             let promise = before(line, " ✖ broken")
             let place = between(line, "✖ broken  ", "")
             all[t].breaks.push(ToldBreak { line: if place.starts_with("promises, line ") { place.replace(" (", ", $promise (") } else { "$promise ($place)" }, way: .None, cases: [] })
-        } else if line.contains("never  ") || line.trim().starts_with("and ") {
+        } else if ["never ", "in the end never ", "and "].any({ w => line.trim().starts_with(w) }) {
             if all[t].breaks.is_empty() { return [] }
-            all[t].never.push((all[t].breaks.len() - 1, line.trim()))
+            all[t].never.push((all[t].breaks.len() - 1, in_one_row(line)))
         } else if line.starts_with("  trace: ") {
             let rows: Vec<ToldRow> = []
             while n < lines.len() && lines[n].trim() != "" {
@@ -1043,6 +1060,17 @@ test "the exit code and the text have to agree, or the helper of these tests say
     assert mismatch(2, [], "HOLE", why) != ""
     assert mismatch(2, [], "", "") != ""
     assert mismatch(3, ["UNSURE"], "UNSURE", "") != ""
+}
+test "the reader of these tests knows only the tag at the front, and no line below the counts gets past it" {
+    let d = bell()
+    let out = explored([(.Bell, d.clone())])?.out
+    assert seam_read(out).len() == 1
+    for line in ["✖ [BREAKS] bell: a promise can be broken", "  P1 ✖ broken  bell.md:30", "  4 that nobody explains", "", "  4 that nobody explains"] { out.push("$line\n"); if line != "" { assert seam_read(out).is_empty() } }
+    // A name can look like a tag.
+    d.name = "bell [HOLDS] trial"
+    d.promises.push(never("P4", "{'rung': 'Often'}", 33))
+    let t = told_of(.Bell, d)?
+    assert t.word == "BREAKS" && t.island == "bell [HOLDS] trial"
 }
 
 // ---------- `schema`, and an output that nobody can write to

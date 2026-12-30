@@ -34,7 +34,7 @@ Each line of this file ends with `\r\n`. Take the `\r` away, and don't commit th
 |---|---|
 | no colour | `#f2f5f2` |
 | `1` | bold |
-| `38;5;246`, grey | `#8c958a` |
+| `90`, grey | `#8c958a` |
 | `31`, or `48;5;203` behind a tag: red, a broken promise | `#f04d4d` |
 | `32`, or `48;5;148` behind a tag: green, a kept promise | `#a0ce29` |
 | `33`, or `48;5;214` behind a tag: amber, a question to the plan | `#ffb000` |

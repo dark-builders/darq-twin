@@ -28,3 +28,8 @@ test "the right bell holds, and its copy with a promise that can't break is unsu
     assert doubt == 1
     assert text.contains(" [UNSURE] ") && text.contains("P4")
 }
+test "a package that uses the tool can still ask for the text of the counts" {
+    let counts = darq_twin.Counts { situations: 8, cut: 0, cases: 1, limit: .None }
+    assert counts.text(.None) == "8 situations, 1 case\nno wrong answer was tried yet"
+    assert counts.text(.Some(darq_twin.Tried { heard: [], others: 2, stopped: 0 })) == "8 situations, 1 case\nwrong answers tried:\n  2 where the walk would find something else"
+}
