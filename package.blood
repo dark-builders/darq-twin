@@ -1,7 +1,7 @@
 /// `darq_twin`: a small twin of your product, as types and data. It tries every possible order of its steps.
 Package {
     name: "darq_twin"
-    version: "0.2.0"
+    version: "0.2.1"
     caps: [.Fs, .Stdio]
     deps: [Dep { name: "verify", source: .Blood }]
 }

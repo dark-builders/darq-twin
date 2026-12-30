@@ -1,0 +1,82 @@
+/// Tests of the first place: the first step of the types and the first entry of the file. A loop that starts one too late misses exactly these.
+namespace darq_twin
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct FirstLamp { pub on: bool = false, pub lit: bool = false }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub struct FirstNotes { pub wrong: bool = false }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum FirstStep { LampLights, LampGoesDark, SomebodyPresses }
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum LastStep { SomebodyPresses, LampLights, LampGoesDark }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum FirstColor { White, Red }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum FirstSays { Nothing, Lights { color: FirstColor = .White }, Dark }
+
+priv fn blinking() -> str {
+    json("{'island':'first lamp','steps':[
+{'name':'SomebodyPresses','by':'Others','source':${lamp_md("Use", 3)}},
+{'name':'LampLights','by':'Product','answers':['Lights'],'source':${lamp_md("Use", 4)}},
+{'name':'LampGoesDark','by':'Product','answers':['Dark'],'source':${lamp_md("Use", 5)}}],
+'others':[{'n':1,'step':'SomebodyPresses','next':{'on':true},'source':${lamp_md("Use", 3)}}],
+'flows':[{'criterion':'AC1','promises':['P1'],'entries':[
+{'n':1,'step':'LampLights','status':{'on':true,'lit':false},'response':{'Lights':{'color':'White'}},'next':{'lit':true},'source':${lamp_md("AC1", 10)}},
+{'n':2,'step':'LampLights','status':{'on':false},'source':${lamp_md("AC1", 11)}},
+{'n':3,'step':'LampLights','status':{'on':true,'lit':true},'source':${lamp_md("AC1", 12)}}]},
+{'criterion':'AC2','entries':[
+{'n':1,'step':'LampGoesDark','status':{'lit':true},'response':'Dark','next':{'lit':false},'source':${lamp_md("AC2", 13)}},
+{'n':2,'step':'LampGoesDark','status':{'lit':false},'source':${lamp_md("AC2", 14)}}]}],
+'notes':[{'steps':['LampLights'],'response':{'Lights':{'color':{'not':'White'}}},'next':{'wrong':true},'source':${lamp_md("P1", 20)}}],
+'promises':[{'promise':'P1','when':'Always','never':{'wrong':true},'source':${lamp_md("P1", 20)}}]}")
+}
+priv fn first_said(move i: Island, text: str) -> (u8, str) fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("/lamp.json", text)?
+        let code = run([move i], ["explore"])
+        (code, "${std.sys.Stdio.Capture.stdout_text()?}${std.sys.Stdio.Capture.stderr_text()?}")
+    }
+}
+test "work that goes round through the first step of the types never ends" {
+    let first = first_said(island<FirstLamp, FirstNotes, FirstStep, FirstSays>(FirstLamp {}, FirstNotes {}, "/lamp.json"), blinking())?
+    let last = first_said(island<FirstLamp, FirstNotes, LastStep, FirstSays>(FirstLamp {}, FirstNotes {}, "/lamp.json"), blinking())?
+    assert first.0 == 1 && first.1.contains(" NEVER ENDS ")
+    assert last.0 == 1 && last.1.contains(" NEVER ENDS ")
+}
+
+/// The same lamp, and `steps` has no line for this step.
+priv fn without_line(step: str) -> str {
+    let kept: Vec<str> = [l.clone() for l in blinking().split("\n") if !l.starts_with("{\"name\":\"$step\"")]
+    let text = std.text.join(kept, "\n")
+    text.replace("},\n\"others\"", "}],\n\"others\"").replace("}]],", "}],")
+}
+test "the first step of the types without a line in steps is refused" {
+    let r = first_said(island<FirstLamp, FirstNotes, FirstStep, FirstSays>(FirstLamp {}, FirstNotes {}, "/lamp.json"), without_line("LampLights"))?
+    assert r.0 == 2 && r.1.contains("LampLights") && r.1.contains("no line in steps")
+}
+/// A lamp that lights once. Its press is an answer of a criterion, so the list of what others do is empty, and the first entry of the file belongs to a flow.
+priv fn lights_once() -> str {
+    json("{'island':'first lamp','steps':[
+{'name':'SomebodyPresses','by':'Others','source':${lamp_md("Use", 3)}},
+{'name':'LampLights','by':'Product','answers':['Lights'],'source':${lamp_md("Use", 4)}},
+{'name':'LampGoesDark','by':'Product','answers':['Dark'],'source':${lamp_md("Use", 5)}}],
+'flows':[{'criterion':'AC1','promises':['P1'],'entries':[
+{'n':1,'step':'LampLights','status':{'on':true,'lit':false},'response':{'Lights':{'color':'White'}},'next':{'lit':true},'source':${lamp_md("AC1", 10)}},
+{'n':2,'step':'LampLights','status':{'on':false},'source':${lamp_md("AC1", 11)}},
+{'n':3,'step':'LampLights','status':{'on':true,'lit':true},'source':${lamp_md("AC1", 12)}}]},
+{'criterion':'AC2','entries':[{'n':1,'step':'LampGoesDark','source':${lamp_md("AC2", 13)}}]},
+{'criterion':'AC3','entries':[{'n':1,'step':'SomebodyPresses','next':{'on':true},'source':${lamp_md("AC3", 14)}}]}],
+'notes':[{'steps':['LampLights'],'response':{'Lights':{'color':{'not':'White'}}},'next':{'wrong':true},'source':${lamp_md("P1", 20)}}],
+'promises':[{'promise':'P1','when':'Always','never':{'wrong':true},'source':${lamp_md("P1", 20)}}]}")
+}
+test "the first entry of the first step of the types has its wrong answers too" {
+    let r = first_said(island<FirstLamp, FirstNotes, FirstStep, FirstSays>(FirstLamp {}, FirstNotes {}, "/lamp.json"), lights_once())?
+    assert r.0 == 0
+}
+test "the first entry of the file that nothing uses is a reason" {
+    let d = bell()
+    d.others = [an_entry(1, "SomebodyRings", "'status': {'rung': 'Never', 'shown': 'Often'}, $RINGS", bell_md("Use", 6)), an_entry(2, "SomebodyRings", RINGS, bell_md("Use", 3))]
+    let r = explored([(.Bell, d)])?
+    assert r.told[0].word == "UNSURE"
+    assert r.told[0].unused == ["others, entry 1 (bell.md:6)"]
+}

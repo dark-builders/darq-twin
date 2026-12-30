@@ -353,3 +353,17 @@ test "a refusal that can't be written still ends with 2" {
         assert std.sys.Stdio.Capture.stderr_text()? == ""
     }
 }
+/// A reader that is gone. The write that can end the program by signal fails in another way here, so a tool that takes it shows a wrong exit code.
+priv layer GoneReader: std.sys.Stdio needs { std.sys.Stdio } {
+    fn write_out(bytes: [u8]) fails { std.sys.IoError } { let _ = bytes; fail std.sys.io_of(std.os.ENOSPC, "<stdout>") }
+    fn write_out_no_sigpipe(bytes: [u8]) fails { std.sys.IoError } { let _ = bytes; fail std.sys.io_of(std.os.EPIPE, "<stdout>") }
+    ..
+}
+test "the result goes out with the write that no signal ends" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text(KETTLE_FILE, file_of(kettle_with_a_hole()))?
+        let kettle_only: Vec<Sample> = [Sample { types: .Kettle, file: KETTLE_FILE }]
+        assert provide { GoneReader } { seam_run(kettle_only, ["explore"], .None) } == 1
+        assert provide { GoneReader } { seam_run(kettle_only, ["schema"], .None) } == 0
+    }
+}

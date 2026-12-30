@@ -1,0 +1,61 @@
+# Runs the checks of AGENTS.md on Linux, with the version of Blood that workspace.blood names.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Tests, check, lint and the twins
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BLOOD_VERSION: "0.0.26"
+      # From SHA256SUMS.txt of that release of anomalyco/blood.
+      BLOOD_SHA256: "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6"
+      # Use the Blood that this job installs, and ask nobody.
+      BLOOD_TOOLCHAIN: "local"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Blood
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="blood-$BLOOD_VERSION-linux-x86_64.tar.gz"
+          archive="$RUNNER_TEMP/$name"
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$archive" "https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION/$name"
+          printf '%s  %s\n' "$BLOOD_SHA256" "$archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/blood"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/blood"
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/blood/blood" --version
+
+      - name: Tests, check and lint
+        shell: bash
+        run: |
+          set -euo pipefail
+          blood test
+          blood check
+          blood lint
+
+      - name: The twins hold
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd twin_tests && blood run -- explore)
+          (cd examples/library_book && blood run -- explore)
+          (cd examples/parcel_locker && blood run -- explore)

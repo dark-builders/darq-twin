@@ -1,0 +1,38 @@
+/// Tests with kettles that are made by chance. The order in which the walk tries the steps says nothing about the product, so it changes no word and no number.
+namespace darq_twin
+
+/// A kettle by chance: who does each step, what the step does at each level, hot or cold, and what must not be true in the end.
+priv fn any_kettle(mut t: std.Tape) -> Draft {
+    let nexts: Vec<str> = ["", ", 'next': {'level': 'Empty'}", ", 'next': {'level': {'after': 'level'}}", ", 'next': {'hot': true}", ", 'next': {'hot': false}", ", 'next': {'shown': {'as': 'level'}}"]
+    let steps: Vec<str> = ["SomebodyFills", "SomebodyPours", "KettleHeats", "KettleShows"]
+    let d = kettle_with([], [in_the_end("P1", "{'level': '${["Empty", "Half", "Full"][t.pick(3)]}', 'hot': ${t.pick(2) == 1}}", 30)])
+    d.steps = []
+    d.others = []
+    d.flows = []
+    for s in 0..steps.len() {
+        let own = t.pick(4) != 0
+        d.steps.push(a_step(steps[s], if own { "Product" } else { "Others" }, [], kettle_md("Use", s + 3)))
+        let first = if own { 0 } else { d.others.len() }
+        let entries: Vec<str> = []
+        for level in ["Empty", "Half", "Full"] {
+            for hot in [false, true] { entries.push(an_entry(first + entries.len() + 1, steps[s], "'status': {'level': '$level', 'hot': $hot}${nexts[t.pick(nexts.len())]}", kettle_md("Use", s + 3))) }
+        }
+        if own { d.flows.push(DraftFlow { criterion: "AC${s + 1}", entries }) } else { d.others.append_cloned(entries) }
+    }
+    d
+}
+/// The exit code, and the first and the last line of the result.
+priv fn in_short(m: Machine) -> (u8, str, str) {
+    let a = match try m.explore(m, 1_000) { .Ok(verdict) => verdict.shown(m, false), .Err(no_proof) => no_proof.shown(m, false) }
+    let lines = painted(a.text, false).lines()
+    (a.code, lines[0].clone(), lines[lines.len() - 1].clone())
+}
+test "the order in which the walk tries the steps changes no word and no number" (seed: u64) {
+    verify.property(seed: seed, trials: 50) { mut t =>
+        let m = try { a_machine(file_of(any_kettle(mut t)), .Logged)? } catch { Unfit { .. } => return false }
+        let turned = m.clone()
+        turned.walked.reverse()
+        turned.own.reverse()
+        in_short(m) == in_short(turned)
+    }
+}

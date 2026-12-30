@@ -2,39 +2,31 @@
 
 This guide goes from a plan in words to a twin that you can check. The product is a flower pot that waters its plant and asks a person to fill its tank. Its plan sounds right, but it forgets two things, and darq-twin finds both. Paste each block as it stands. Then do the same with your own plan.
 
-You don't have to know Blood: a twin is a list of names, one data file, and a few lines that you copy.
+You don't have to know Blood: a twin is a list of names, one data file, and a few lines that you copy. In the data, the software that you plan is called the product.
+
+If a coding agent writes the twin for you, give it this:
+
+```
+Read https://github.com/dark-builders/darq-twin/blob/main/docs/new-twin.md and follow it.
+Make a twin of the plan in PLAN.md, in a new folder. Give every entry its line in the plan.
+If the plan says nothing about something, ask me, and don't make up a rule.
+Show me each change to the plan before you write it.
+```
 
 ## 1. Set up
 
-You need Git and [Blood](https://github.com/anomalyco/blood#get-started). Make one folder for the tool and your twin, side by side:
+You need [Blood](https://github.com/anomalyco/blood#get-started), the programming language that darq-twin is written in. These two lines make a folder for your twin and add the tool to it:
 
 ```sh
-blood toolchain install 0.0.25
-mkdir -p twins/flower-pot && cd twins
-git clone https://github.com/dark-builders/darq-twin
+blood new flower_pot && cd flower_pot
+blood pkg add github:dark-builders/darq-twin --branch main --name darq_twin --caps Fs,Stdio
 ```
 
-Two small files tell Blood where everything is. The first one is `twins/workspace.blood`:
-
-```blood
-Workspace { members: ["darq-twin", "flower-pot"], toolchain: "0.0.25" }
-```
-
-The second one is `twins/flower-pot/package.blood`. The tool may read files and print, and nothing else:
-
-```blood
-Package { name: "flower_pot", entry: "flower_pot.main", deps: [Dep { name: "darq_twin", caps: [.Fs, .Stdio] }] }
-```
-
-Then run this once. It needs the network, and it writes `twins/package.lock`. Stay in this folder for every command below, because the tool reads the data file from there.
-
-```sh
-cd flower-pot && blood pkg lock
-```
+The second line needs the network. It writes the tool into `package.blood`, and gives it the files and the output, and nothing else. The tool only reads your data file. `blood new` also made a `main.blood`, and you replace it in part 3. Stay in this folder for every command below, because the tool reads the data file from there.
 
 ## 2. From the plan to the parts
 
-This is the plan, `twins/flower-pot/pot.md`. Yours can look different, but number its criteria and promises, because the data names the line of each sentence.
+This is the plan. Save it as `pot.md` in your folder. Yours can look different, but number its criteria and promises, because the data names the line of each sentence.
 
 ```md
 # The flower pot
@@ -71,7 +63,7 @@ Go through your plan with these questions:
 
 ## 3. The types
 
-The types are the list of names. This is `twins/flower-pot/flower_pot.blood`:
+The types are the list of names. Put this in the place of `main.blood`:
 
 ```blood
 namespace flower_pot
@@ -113,7 +105,7 @@ An `enum` is a list of values, and a `struct` is a list of names, each with its 
 
 ## 4. The data
 
-`blood run -- schema` prints every key of the data file, and at its end your own names with their values. All rules stand in this file, `twins/flower-pot/pot.json`:
+Run `blood run -- schema` now. It needs no data file. It prints every key of the data file with one sentence, every way to write a value, and at its end your own names with their values. Keep it open while you write the data. All rules stand in this file, `pot.json`:
 
 ```json
 {
@@ -157,10 +149,12 @@ An `enum` is a list of values, and a `struct` is a list of names, each with its 
 
 - **`status`** says when an entry fits, and **`next`** which facts change. What an entry doesn't name stays as it is.
 - **Every step needs an entry for each situation**, also if nothing happens. Then it has no `response` and no `next`, such as entry 2 of `others`. Never write "nothing happens" as a change to the same value. It is something else if the product answers and the plan says what stays as it is: see the garage door in part 6.
-- **`others`** says what the steps of others change by themselves. What your product does or answers stands in **`flows`**, under its criterion. `promises` there names the promises that this criterion serves.
-- **`notes`** write down what a promise needs, each time a step fits. **`never`** is what a promise forbids: all of it at the same time.
+- **`others`** says what the steps of others change by themselves. What your product does or answers stands in **`flows`**, under its criterion. `promises` there names the promises that this criterion serves: the ones that would break if this criterion were wrong or missing.
+- **`notes`** write down what a promise needs, each time a step fits. A line of the notes can look at facts and at other notes in its `status`, and at what the product says in its `response`. **`never`** is what a promise forbids: all of it at the same time.
 - **`Always`** counts in every situation. **`InTheEnd`** counts only where the product has no work left.
-- **`source`** is the sentence that says so. If you find none, don't make up a rule: ask the owner of the plan.
+- **`source`** is the sentence that says so: its document, its `number`, and its line. The `number` is the name of the criterion or the promise, or the heading of its part, such as `Use`. A note and a line of a promise name the sentence of their promise. If you find none, don't make up a rule: ask the owner of the plan.
+- **A value can be written in more ways**, and `schema` lists all of them. In a `status`, `["Wet", "Dry"]` fits each of these values, and `{"not": "Wet"}` fits every other one. In a `next`, `{"after": "tries"}` is the value after the one that `tries` has now, and `{"as": "soil"}` is the value of another fact. A response without a part is only its name, such as `"response": "Rings"`.
+- **`answers`** in a step names every form of the response that this step can give.
 
 [The library book](../examples/library_book/) is a second complete example, with its plan, its types and its data. Both examples have more than a twin needs, such as `Eq`, `Hash`, `deny_unknown_fields`, `pub fn islands()` for their tests, and more lines in the package file. The short form of this guide is enough, and `blood run -- explore` works there, too.
 
@@ -178,7 +172,7 @@ blood run -- explore
 
 Read the way as a story. The tank runs out, the pot asks, and the person fills the tank. Then the tank runs out again, and the pot stays silent, because it asked already. No single sentence of the plan is wrong. Only the order shows the mistake.
 
-Repair the plan first. Add this to the end of line 11, AC2: `When the person fills the tank, it may ask again.` Then the data: put these two lines in the place of entry 3 of AC2.
+Repair the plan first. Add this to the end of line 11, AC2: `When the person fills the tank, it may ask again.` A sentence at the end of its line moves no other line, so every source stays right. Then the data: put these two lines in the place of entry 3 of AC2.
 
 ```json
       {"n": 3, "step": "PotAsks", "status": {"tank": "Empty", "asked": true}, "source": {"doc": "pot.md", "number": "AC2", "line": 11}},
@@ -225,7 +219,8 @@ The usual reasons of an UNSURE:
 - **`AC1 names P2, and this promise breaks for no wrong answer of AC1`**: either the criterion has nothing to do with this promise, or it serves it only by staying silent. An entry that says "nothing happens" gives no value that could be wrong. Take the name away in both cases: the promise still counts in every situation. Give it to the criterion whose answer or `next` leads there, if there is one. If the plan says that the product answers there, write the entry or the value that is missing.
 - **`nobody would notice that AC3 is gone`**: no promise needs this criterion. Find the promise that it serves, or see if another criterion says the same.
 - **`nothing uses AC1, flow 1, entry 4`**: its `status` never comes true. Look for a wrong value, or for a step that nobody wrote down.
-- **`asks for the value after the last one`**: a list is too short. The reason says what to add.
+- **`asks for the value after the last one`**: a count came to the end of its list. The reason says what to add. If the plan names no limit, ask its owner how far it counts.
+- **`no way changes a note with notes, line 2`**: this line of the notes never writes. Nothing fits its steps, its status and its response, or it writes the value that the note has already.
 - **`stopped at its limit`**: there are too many situations. Take out a value that changes nothing, or make two islands.
 
 **A promise that is right, and still UNSURE.** A garage door promises: "The door never closes on a car." The data forbids `{"door": "Closed", "car": true}`, and no wrong answer breaks it. This is the entry for somebody who presses the button while a car stands in the doorway, without its `n`, `step` and `source`:
@@ -237,7 +232,13 @@ after   "status": {"door": "Open", "car": true}, "response": {"Beeps": {"sound":
 
 A wrong answer changes a value that an entry gives in its `response` or its `next`. It never changes a `status`, and it never adds a value. Before, no entry says anything about the door while a car is there. But the plan does: "It stays open and beeps." After, the entry says so, too. The tool tries `Closed` in its place, and the promise breaks. Repair the entry like this, and leave the promise as it is. If you write it about what the door says, it doesn't see a door that closes on a car without a beep.
 
-**A promise that the product stays silent.** Try it before you drop it, because a wrong `next` can bring the product to speak again. Put this one in the place of P2: "The pot never asks again while the person knows." First add `pub asked_again: bool = false` to `PotNotes`. The promise is `{"promise": "P2", "when": "Always", "never": {"asked_again": true}}`, and its note is `{"steps": ["PotAsks"], "status": {"knows": true}, "response": {"Asks": {}}, "next": {"asked_again": true}}`. The pot sets `asked` itself, so the tool tries a copy with `false` there. In this copy the pot asks again and the promise breaks, so it proves something, and your twin HOLDS. Such a promise stays UNSURE if its note looks at the same fact as the entry, here `asked`, or if only others change this fact, such as the tank. It also stays UNSURE if another promise always breaks first, as P2 does if you keep both. So let the note remember what people heard before. If that doesn't help, leave the sentence to a criterion: its entry "nothing happens" disagrees with every entry that speaks there.
+**A promise that the product stays silent, such as "never X after Y".** An app sends messages later. Its plan says: "If the member has left, the app doesn't send the message, and deletes it." P1 says: "The app never writes in the name of somebody who has left." The plan is right, and P1 is UNSURE. The entry for a member who has left gives no answer, so the tool finds nothing there that it could make wrong. One of these helps:
+
+- **Let the product say what it did.** Give the response a part, such as `Handles { posted: bool }`. Now the entry says `"response": {"Handles": {"posted": false}}`, and the note looks for `{"Handles": {"posted": true}}` after the member has left. The tool tries `true`, and the promise breaks. The locked door of [the parcel locker](../examples/parcel_locker/) does the same with `counted`.
+- **Let a fact change earlier, if the plan says so.** "When a member leaves, the app deletes the message" is an entry with `"next": {"message": "None"}`. The tool keeps the message there, the app sends it, and the promise breaks. Name the promise at this criterion, and not at the one that sends.
+- **Let the note remember what people heard.** Try it with the flower pot. Put this one in the place of P2: "The pot never asks again while the person knows." First add `pub asked_again: bool = false` to `PotNotes`. The promise is `{"promise": "P2", "when": "Always", "never": {"asked_again": true}}`, and its note is `{"steps": ["PotAsks"], "status": {"knows": true}, "response": {"Asks": {}}, "next": {"asked_again": true}}`. The pot sets `asked` itself, so the tool tries a copy with `false` there. In this copy the pot asks again, and the promise breaks. But the note has to look at `knows`. If it looks at `asked`, the promise stays UNSURE.
+
+If none of them fits your plan, leave the sentence to a criterion: its entry "nothing happens" disagrees with every entry that speaks there.
 
 The exit code is 0 for HOLDS, 1 for every other word, and 2 if nothing was checked. Then you read why, such as a place in the data that doesn't fit.
 
@@ -245,6 +246,7 @@ The exit code is 0 for HOLDS, 1 for every other word, and 2 if nothing was check
 
 A plan that forgets something can still hold. Go through these after each HOLDS:
 
+- Run `blood run -- explore --long`. It lists each wrong answer that people would hear and no promise forbids, with the shortest way to it. The flower pot has none, and the parcel locker has 12. For each line, ask if that answer would hurt somebody. If it would, write a promise against it: a promise about what people get, with a note that remembers it, as P2 of the flower pot does.
 - For each step that takes time: what can happen before it is done? If something can, add a value for the time in between, and make the end a step of its own.
 - For each step of others: what do people hear from the product, in each situation?
 - For each promise: which step can lead to what it forbids? Does it look at every answer where people can see it go wrong?
@@ -260,4 +262,6 @@ A plan that forgets something can still hold. Go through these after each HOLDS:
 1. Change the plan, and then each entry whose sentence changed. If lines moved, change the `line` in the sources, too: the tool never opens your document. [This test](../tests/examples_tests.blood) shows how to check the sources.
 2. If there is a new value, step or answer, add it to the types first, and then to the data. When a step leads to a new value, `explore` shows a HOLE for each step that has no entry for it yet.
 3. If a criterion goes, delete its flows and its cases. If a promise goes, delete its lines, its notes and its name in the flows and the cases.
-4. Run `explore` again. Keep the twin next to the plan, and let your build run it: every exit code but 0 stops it. On another computer, `blood pkg fetch` comes first.
+4. Run `explore` again. Keep the twin next to the plan, and let your build run it: every exit code but 0 stops it.
+
+If a run takes longer than a second, use `blood run --release -- explore`. It prints the same, several times faster.

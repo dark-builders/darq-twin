@@ -1,6 +1,6 @@
 # What HOLDS means
 
-You ran `explore` in [the parcel locker](../examples/parcel_locker/), and it says:
+In [the parcel locker](../examples/parcel_locker/), `explore` says:
 
 ```text
 ✔ HOLDS       door
@@ -36,10 +36,10 @@ Write a promise about a part of an answer only for silence. A promise about fact
 ## What the numbers say
 
 - **5 situations:** a situation is every fact and every note at one moment. The door came to five: closed after none, one, two and three wrong codes, and open. This shows how big the island is, and not how good.
-- **0 where a type cut the walk:** no step asked for a value after the end of a list. If a door bell counts "never, once, often", the list ends there, and nobody tried one more ring. An island can hold with a higher number here, if an entry in `"others"` asks for that value. Then ask if your list is long enough. If only an entry of a flow asks for it, you read UNSURE, also at a step of others.
+- **0 where a type cut the walk:** no step asked for a value after the end of a list. If a door bell counts "never, once, often", the list ends there, and nobody tried one more ring. An island can hold with a higher number here, if an entry in `"others"` asks for that value. Then ask if your list is long enough. If only an entry of a flow asks for it, you read UNSURE, also at a step of others. Don't move an entry into `"others"` only to see HOLDS: what your product remembers or answers belongs to a flow.
 - **1 case:** an answer where no order matters. It was tried once, alone, at the start.
 - **12 that people would hear and no promise forbids:** the tool made up these wrong answers, and they are not in your data. With each of them people hear something else than your plan says, and no promise breaks. The number alone is not good or bad, because some wrong answers do little harm.
-- **0 more:** no promise breaks for these either, but the tool would find something else, such as a hole.
+- **0 more:** no promise breaks for these either, but the tool would find something else, such as a hole. `explore --long` doesn't list these.
 
 `explore --long` shows each of the 12, with the shortest way to hear it. This is one of them:
 

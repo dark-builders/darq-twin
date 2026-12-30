@@ -1,10 +1,8 @@
 .blood/
 .out/
 
-# Tools of one computer. Only the Blood skill belongs to the project.
+# Tools of one computer.
 /_*/
 /skills-lock.json
 /.agents/skills/*
-!/.agents/skills/blood/
 /.claude/skills/*
-!/.claude/skills/blood/

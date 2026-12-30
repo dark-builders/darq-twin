@@ -1,12 +1,14 @@
 # For coding agents
 
-darq-twin is a small tool, written only in Blood 0.0.25. It tries every order of steps in a twin, which is a model of a product as types and data, and says if its promises hold. People trust its HOLDS, so **a false pass is the worst mistake here**.
+darq-twin is a tool written only in Blood 0.0.26. It tries every order of the steps in a twin, which is a model of planned software as types and data, and says if its promises hold. People trust its HOLDS, so **a false pass is the worst mistake here**.
+
+**To make a twin of your own software, read [docs/new-twin.md](docs/new-twin.md).** The rest of this file is for a change to the tool.
 
 ## Read first
 
 - Before any change: [twin_tests/spec.md](twin_tests/spec.md). It says what the tool has to do. Its promises (P1) and criteria (AC1) have numbers.
 - Before you change a file in `src/`: [docs/architecture.md](docs/architecture.md). It says what each file does and must never do, and where a new reason, refusal, key or command goes.
-- Before you touch a `.blood` file: [.agents/skills/blood/SKILL.md](.agents/skills/blood/SKILL.md). For one topic, `blood guide effects` or `blood guide testing` fits your version.
+- Before you touch a `.blood` file: run `blood guide`. For one topic, `blood guide effects` or `blood guide testing`. They fit your version of Blood. [docs/blood.md](docs/blood.md) shows how this code uses Blood, and how it is tested.
 - Before you write a twin or a data file: [docs/new-twin.md](docs/new-twin.md).
 
 ## Where things are
@@ -16,7 +18,6 @@ darq-twin is a small tool, written only in Blood 0.0.25. It tries every order of
 | `src/` | The tool |
 | `tests/` | Normal tests of the code, by topic. `kit_tests.blood` has what they share. The folders are small twins, each with one thing to show. |
 | `twin_tests/` | The tool's own spec, `spec.md`, and the same as a twin: the types in `twin.blood`, the rules in `plan.json` |
-| `checks/` | Counts how many wrong copies of that twin still hold |
 | `examples/` | Two twins to learn from, each with its plan |
 
 ## Change something
@@ -27,20 +28,20 @@ darq-twin is a small tool, written only in Blood 0.0.25. It tries every order of
 4. Change the code.
 
 ```sh
-blood pkg fetch                                        # once in a fresh clone. Without it, Blood refuses the rest
+export BLOOD_TOOLCHAIN=0.0.26                          # only if your Blood refuses the version in workspace.blood
+blood pkg fetch                                        # once in a fresh clone, while you are online
 blood test                                             # while you work. It runs the tests of every folder
 blood check && blood lint                              # at the end, both without a finding
 (cd twin_tests && blood run -- explore)                # has to say HOLDS
-(cd checks && blood run --release checks.main)         # has to end with exit code 0
 (cd examples/library_book && blood run -- explore)     # has to say HOLDS
 (cd examples/parcel_locker && blood run -- explore)    # has to say HOLDS, twice
 ```
 
-- **Run a twin and the checks in their own folder,** because they read their data from the folder where you are. From the root they end with exit code 2.
-- **The lines of the spec are cited.** A new line in the middle moves all lines below it, and then the sources in `plan.json` and in `checks/wrong_twins.json` are wrong. Put a new criterion at the end.
-- **`checks/wrong_twins.json` changes pieces of `plan.json`.** If the checks say that a wrong twin is refused or doesn't fit any more, repair that twin, and keep its mistake.
+- **Run a twin in its own folder,** because it reads its data from the folder where you are. From the root it ends with exit code 2.
+- **The lines of the spec are cited.** A new line in the middle moves all lines below it, and then the sources in `plan.json` are wrong. Put a new criterion at the end.
+- **GitHub runs the same commands** for each push to `main` and each pull request: `.github/workflows/check.yml`.
+- **A new version of Blood has four places:** `workspace.blood`, `package.lock` (with `blood pkg update`), the version and its checksum in `.github/workflows/check.yml`, and the lines of this file that name it.
 - **Two numbers in `twin_tests/twin_tests.blood` count wrong answers.** If they change, look at each new one with `explore --long` before you write the new number.
-- **`MAY_PASS` in `checks/checks.blood` only goes down.**
 
 ## Rules for the code
 
@@ -62,5 +63,3 @@ blood check && blood lint                              # at the end, both withou
 - Never make a promise, a criterion or a test weaker so that something passes.
 - Ask before you add a dependency.
 - Commit, push or publish only when the owner asks for it.
-
-The Blood skill is an unchanged copy from [anomalyco/blood](https://github.com/anomalyco/blood/tree/f633e7fdc6ec084b62e7e15b15af549bb844a50b/skills/blood) under its [MIT licence](.agents/skills/blood/LICENSE). Its links to `docs/`, `compiler/` and `pkg/` belong to that repository. Claude Code reads the same skill from `.claude/skills/blood`. That is a real copy and not a link, because Blood doesn't install a package with a link in it. Always update both: `diff -r .agents/skills/blood .claude/skills/blood` has to show nothing.
