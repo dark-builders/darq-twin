@@ -9,17 +9,14 @@ A small, complete twin: a library that reminds a member about a late book. Here 
 
 ![explore says HOLDS for the library book: P1 and P2 are kept, in every order of the steps](../../docs/assets/explore_library_book.svg)
 
-<details><summary>The same as text</summary>
+<details><summary>The same as text, to select and copy</summary>
 
 ```text
 ✓ [HOLDS] library book: each promise is kept, in every order of the steps
 
   P1, P2 ✓ kept
 
-  4 situations, 0 where a type cut the walk
-  wrong answers tried:
-    0 that people would hear and no promise forbids
-    0 more where the walk would find something else
+  4 situations
 ```
 
 </details>

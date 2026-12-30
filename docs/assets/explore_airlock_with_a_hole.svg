@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 528" width="760" height="528" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 508" width="760" height="508" role="img" aria-labelledby="t d">
 <title id="t">What explore says: ○ [HOLE] airlock: the plan doesn&#x27;t say what happens here</title>
 <desc id="d">○ [HOLE] airlock: the plan doesn&#x27;t say what happens here
 
@@ -22,10 +22,9 @@
                              inner: Cleared
                              outer: Open
 
-  8 situations, 0 where a type cut the walk
-  no wrong answer was tried yet</desc>
+  8 situations</desc>
 <style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}</style>
-<rect width="760" height="528" fill="#07090b"/>
+<rect width="760" height="508" fill="#07090b"/>
 <text x="24.0" y="38.5" fill="#ffb000" textLength="8.4">○</text>
 <rect x="40.9" y="24" width="50.6" height="20" fill="#ffb000"/>
 <text x="40.9" y="38.5" fill="#07090b" textLength="50.6" class="b">[HOLE]</text>
@@ -71,6 +70,5 @@
 <text x="268.5" y="398.5" fill="#ffb000" textLength="101.2">no entry for</text>
 <text x="268.5" y="418.5" fill="#ffb000" textLength="118.0">inner: Cleared</text>
 <text x="268.5" y="438.5" fill="#ffb000" textLength="92.7">outer: Open</text>
-<text x="40.9" y="478.5" fill="#8c958a" textLength="345.6">8 situations, 0 where a type cut the walk</text>
-<text x="40.9" y="498.5" fill="#8c958a" textLength="244.5">no wrong answer was tried yet</text>
+<text x="40.9" y="478.5" fill="#8c958a" textLength="101.2">8 situations</text>
 </svg>

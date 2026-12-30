@@ -159,7 +159,7 @@ test "a note whose type has JSON code of its own and that starts with a value th
     // With an ordinary type, P3 is broken at the start.
     let plain = told_of(.MoodNote, d)?
     assert plain.word == "BREAKS"
-    assert breaks_at(plain, promise_at("P3", 3, 32)) == "the start"
+    assert breaks_at(plain, broken_at("P3", 32)) == "the start"
     // Here nobody knows that. A tool that takes the first value of the type says that the bell is right.
     assert not_refused_for(explored([(.OwnMoodNote, d)])?, [["the note \"wrong_blink\" starts with a value that its type doesn't list", "the shape of its JSON"]]) == ""
 }

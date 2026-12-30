@@ -151,11 +151,13 @@ pub fn Part.list(p: Part, key: str) -> Vec<Part> {
     found
 }
 /// The document and the line, as in ` (locker.md:13)`. Empty: the source doesn't have both.
-pub fn Part.where_from(p: Part) -> str {
+pub fn Part.where_from(p: Part) -> str { p.sentence().map_or("", { move place => " ($place)" }) }
+/// The place of its sentence in the plan, such as `bell.md:10`. `.None`: its source doesn't say it.
+pub fn Part.sentence(p: Part) -> Option<str> {
     let source = Part { at: "", v: p.value("source") ?? .Null }
     match (source.text("doc"), source.value("line")) {
-        (.Some(doc), .Some(line)) if doc != "" => " ($doc:${line.encode()})",
-        _ => "",
+        (.Some(doc), .Some(line)) if doc != "" => .Some("$doc:${line.encode()}"),
+        _ => .None,
     }
 }
 

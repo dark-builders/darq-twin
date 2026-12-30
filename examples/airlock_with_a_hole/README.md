@@ -15,7 +15,7 @@ This sentence is missing:
 
 ![explore says HOLE for the airlock: each door has no entry in one situation, where it is cleared and the other door is open](../../docs/assets/explore_airlock_with_a_hole.svg)
 
-<details><summary>The same as text</summary>
+<details><summary>The same as text, to select and copy</summary>
 
 ```text
 ○ [HOLE] airlock: the plan doesn't say what happens here
@@ -40,8 +40,7 @@ This sentence is missing:
                              inner: Cleared
                              outer: Open
 
-  8 situations, 0 where a type cut the walk
-  no wrong answer was tried yet
+  8 situations
 ```
 
 </details>

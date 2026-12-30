@@ -24,6 +24,6 @@ test "the forgotten kettle is unsure because nothing uses an entry of AC2, with 
         let out = std.sys.Stdio.Capture.stdout_text()?
         assert out.contains(" [UNSURE] ")
         assert out.contains("nothing uses AC2, flow 1, entry 2 (kettle.md:13)")
-        assert out.contains(" 3 situations, 0 where a type cut the walk")
+        assert out.contains(" 3 situations\n")
     }
 }

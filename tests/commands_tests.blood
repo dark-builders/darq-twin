@@ -262,7 +262,7 @@ test "a name with a line break or a control character stays in its line" {
         let file = file_of(d)
         let r = ran([Sample { types: .Lamp, file: "/lamp.json" }], [("/lamp.json", file.clone())], ["explore"], .None)?
         assert r.code == 1
-        assert full_lines(r.out) == 6
+        assert full_lines(r.out) == 5
         assert r.out.split("�").len() == 3
         // The same in the list of what doesn't fit.
         let wrong = file.replace("\"color\": \"Red\"", "\"color\": \"Rad\"")

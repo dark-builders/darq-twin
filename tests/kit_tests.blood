@@ -346,6 +346,8 @@ priv fn file_of(d: Draft) -> str {
 // The names of the new parts, in a result and in a refusal. `line` 0: the part has no source.
 priv fn note_at(place: u64, line: u64) -> str { "notes, line $place${from(line)}" }
 priv fn promise_at(promise: str, place: u64, line: u64) -> str { "promises, line $place, $promise${from(line)}" }
+/// The same for a promise that breaks and has only this line in the data: the text doesn't need its place there.
+priv fn broken_at(promise: str, line: u64) -> str { "$promise${from(line)}" }
 priv fn case_at(place: u64, line: u64) -> str { "cases, line $place${from(line)}" }
 priv fn from(line: u64) -> str { if line == 0 { "" } else { " (kettle.md:$line)" } }
 
@@ -418,11 +420,11 @@ priv struct ToldHeard { priv wrong: ToldWrong, priv way: Vec<str> }
 /// What the last lines say about the wrong answers that break no promise.
 @derive(Copy, Eq)
 priv enum ToldNumbers {
-    /// They say neither of the two below, or both.
+    /// Something is wrong already, and they say nothing about wrong answers.
     Unsaid,
     /// No wrong answer was tried.
     NoneTried,
-    /// People can hear so many, and for so many the walk finds something else.
+    /// People can hear so many, and for so many the walk finds something else. A number that isn't there is 0.
     Counted { heard: u64, other: u64 },
 }
 /// What the result says about one island.
@@ -565,13 +567,35 @@ priv const NOT_FOR_ITS: (str, str) = (" names ", ", and this promise breaks for 
 priv const UNUSED_NOTE: (str, str) = ("no way changes a note with ", ": ")
 /// The last lines: the words behind each of the two numbers, the words for none, and the words for walks that stopped.
 priv const HEARD: str = " that people would hear and no promise forbids"
-priv const OTHER: str = " more where the walk would find something else"
+priv const OTHER: str = " where the walk would find something else"
 priv const NONE_TRIED: str = "no wrong answer was tried"
 priv const SOME_STOPPED: str = "stopped at the limit"
 /// One line of the long list: what stands in front of the part or the fact, in front of its value, or in front of the fact with the same value, and in front of the way. A case has no way.
 priv const LISTED: (str, str, str, str, str) = (" with \"", "\" = ", "\" the same as \"", ": after ", ": at once")
 /// The line above the long list.
 priv const LIST: str = "No promise forbids these wrong answers, and people would hear them:"
+
+/// The words for the situations where a type cut the walk.
+priv const CUT: str = " where a type cut the walk"
+/// Do the last lines of an island begin here, such as `  8 situations`?
+priv fn is_last(line: str) -> bool {
+    let words = line.trim().split(" ")
+    let number: Option<u64> = try std.num.parse_u64(words[0])
+    number.is_some() && words.len() > 1 && words[1].starts_with("situation")
+}
+/// The words of a finding: something is wrong already, so no wrong answer was tried.
+priv const FINDINGS: Vec<str> = ["BREAKS", "HOLE", "DISAGREE", "NEVER ENDS"]
+/// What the last lines say about the wrong answers. `.None`: a 0 that nobody needs to read, or two things that can't be true together.
+priv fn numbers_in(last: str, word: str) -> Option<ToldNumbers> {
+    match (number_of(last, HEARD), number_of(last, OTHER), last.contains(NONE_TRIED)) {
+        (.Some(0), _, _) => .None,
+        (_, .Some(0), _) => .None,
+        (.None, .None, true) => .Some(.NoneTried),
+        (.None, .None, false) if FINDINGS.contains(word) => .Some(.Unsaid),
+        (heard, other, false) => .Some(.Counted { heard: heard ?? 0, other: other ?? 0 }),
+        _ => .None,
+    }
+}
 
 /// The lines of the text, where a sentence that goes on in the next line is one line. The counts stay as they are.
 priv fn unfolded(out: str) -> Vec<str> {
@@ -580,7 +604,7 @@ priv fn unfolded(out: str) -> Vec<str> {
     for l in out.lines() {
         if l.trim() == "" { counts = false }
         if !counts && l.starts_with("    ") && !l.starts_with("     ") && !lines.is_empty() { lines[lines.len() - 1].push(" ${l.trim()}") } else { lines.push(l.clone()) }
-        if l.contains(" where a type cut the walk") { counts = true }
+        if is_last(l) { counts = true }
     }
     lines
 }
@@ -612,24 +636,22 @@ priv fn seam_read(out: str) -> Vec<Told> {
         if line.trim() == "" { continue }
         if all.is_empty() { return [] }
         let t = all.len() - 1
-        if line.contains(" where a type cut the walk") {
+        if is_last(line) {
             let last = line.clone()
             while n < lines.len() && lines[n].trim() != "" { last.push("\n${lines[n]}"); n += 1 }
             all[t].last = last.clone()
             all[t].cases = number_of(last, " case") ?? 0
             all[t].stopped = last.contains("stopped at its limit")
             all[t].some_stopped = last.contains(SOME_STOPPED)
-            all[t].numbers = match (number_of(last, HEARD), number_of(last, OTHER), last.contains(NONE_TRIED)) {
-                (.Some(heard), .Some(other), false) => .Counted { heard, other },
-                (.None, .None, true) => .NoneTried,
-                _ => .Unsaid,
-            }
+            let .Some(numbers) = numbers_in(last, all[t].word) else { return [] }
+            all[t].numbers = numbers
         } else if line.ends_with(" ✓ kept") {
             all[t].kept = before(line, " ✓ kept")
-        } else if line.contains(" ✖ broken  promises, line ") {
-            // The other texts name the same line as `promises, line 1, P1 (kettle.md:30)`.
-            let place = between(line, "✖ broken  ", "").split(" (")
-            all[t].breaks.push(ToldBreak { line: "${place[0]}, ${before(line, " ✖ broken")}${if place.len() > 1 { " (${place[1]}" } else { "" }}", way: .None, cases: [] })
+        } else if line.contains(" ✖ broken  ") {
+            // A promise with one line in the data: `P1 ✖ broken  kettle.md:30`. With more than one, its line stands there, too: `P1 ✖ broken  promises, line 1 (kettle.md:30)`.
+            let promise = before(line, " ✖ broken")
+            let place = between(line, "✖ broken  ", "")
+            all[t].breaks.push(ToldBreak { line: if place.starts_with("promises, line ") { place.replace(" (", ", $promise (") } else { "$promise ($place)" }, way: .None, cases: [] })
         } else if line.contains("never  ") || line.trim().starts_with("and ") {
             if all[t].breaks.is_empty() { return [] }
             all[t].never.push((all[t].breaks.len() - 1, line.trim()))
@@ -863,7 +885,7 @@ priv fn unsaid(t: Told, out: str) -> str {
     let words: Vec<str> = [t.island.clone(), t.word.clone(), t.last.clone()]
     for b in t.breaks {
         // The text names the promise first, and then the place of its line.
-        for part in b.line.split(", ") { words.push(part.split(" (")[0].clone()) }
+        for part in b.line.split(", ") { for piece in part.split(" (") { words.push(piece.replace(")", "")) } }
         for step in b.way ?? [] { words.push(step.clone()) }
         for c in b.cases { words.append_cloned([c.name.clone(), c.step.clone(), c.response.clone()]) }
     }
@@ -952,9 +974,9 @@ priv fn name_of(w: Why) -> str {
 }
 /// The reasons that come from the wrong answers. With one of them, or with HOLDS, wrong answers were tried, if there are any.
 priv const AFTER_TRYING: Vec<Why> = [.StoppedWrong, .StoppedHearing, .WrongDiffers, .NeverBreaks, .NotForIts, .UnusedNote]
-/// What is wrong with the numbers in the last lines. Each island has two numbers or says that no wrong answer was tried, and it never has numbers if something came before the wrong answers.
+/// What is wrong with the numbers in the last lines. Without a number that isn't 0, HOLDS and UNSURE have to say it if no wrong answer was tried. And no island has numbers if something came before the wrong answers.
 priv fn miscounted(t: Told) -> str {
-    if t.numbers == .Unsaid { return "the last lines say nothing about wrong answers: ${t.last}" }
+    if FINDINGS.contains(t.word) { return if t.numbers == .Unsaid { "" } else { "something is wrong already, and the last lines speak of wrong answers: ${t.last}" } }
     let tried = t.word == "HOLDS" || t.whys.any({ w => AFTER_TRYING.contains(w) })
     if !tried && t.numbers != .NoneTried { return "${said_by(t)}, and there are numbers: ${t.last}" }
     ""
@@ -993,9 +1015,9 @@ priv fn a_hole(step: str, way: Vec<str>, places: u64) -> ToldHole { ToldHole { s
 priv fn shows(t: Told, one: str, other: str, about: str) -> bool {
     t.clashes.any({ c => c.about == about && (c.one == one && c.other == other || c.one == other && c.other == one) })
 }
-/// What the last lines say: the number of situations, and the number of those where a type cut the walk. Empty: they don't say both.
+/// What the last lines say: the number of situations, and the number of those where a type cut the walk. Without the second one it is 0. Empty: they don't say the first one, or they show a 0.
 priv fn counts(t: Told) -> Vec<u64> {
-    if number_of(t.last, " situation") is .Some(all) && number_of(t.last, " where a type cut the walk") is .Some(cut) { [all, cut] } else { [] }
+    if number_of(t.last, " situation") is .Some(all) && number_of(t.last, CUT) != .Some(0) { [all, number_of(t.last, CUT) ?? 0] } else { [] }
 }
 /// The number right in front of these words.
 priv fn number_of(text: str, words: str) -> Option<u64> {

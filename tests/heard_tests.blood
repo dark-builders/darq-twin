@@ -55,10 +55,11 @@ test "an island where every point is right holds, with exit code 0 and no reason
     assert [t.word.clone() for t in r.told] == ["HOLDS"]
     assert r.told[0].island == "bell"
     assert r.told[0].whys.is_empty()
-    // The last lines show the 3 places where a type cut a step of others, and both numbers, also if they are 0.
+    // The last lines show the 3 places where a type cut a step of others. Both numbers for wrong answers are 0, so they aren't there.
     assert counts(r.told[0]) == [6, 3]
     assert r.told[0].cases == 1
     assert r.told[0].numbers == .Counted { heard: 0, other: 0 }
+    assert !r.out.contains("wrong answer")
     assert r.err == ""
 }
 test "an island that holds next to one that is unsure is no pass, in both orders" {
@@ -132,16 +133,16 @@ test "a wrong answer of a case where two lines of the notes disagree is counted 
     assert not_right(t) == ""
     assert t.numbers == .Counted { heard: 0, other: 1 }
 }
-test "without a try, the last lines say that no wrong answer was tried: for an island with a reason that comes before, and for one with a finding" {
+test "without a try, the last lines of an island with a reason that comes before say that no wrong answer was tried, and those of one with a finding say nothing about it" {
     let hole = bell()
     hole.flows[0] = shows_for("AC1", ["P1"], [SHOWS], 10)
     let unused = bell()
     unused.flows[0] = shows_for("AC1", ["P1"], [SHOWS, SHOWN, "'status': {'rung': 'Never', 'shown': 'Often'}"], 10)
-    let islands: Vec<(Draft, str)> = [(hole, "HOLE"), (unused, "UNSURE"), (tries_again(), "UNSURE"), (flashes_too_often(), "UNSURE")]
-    for (d, word) in islands {
+    let islands: Vec<(Draft, str, ToldNumbers)> = [(hole, "HOLE", .Unsaid), (unused, "UNSURE", .NoneTried), (tries_again(), "UNSURE", .NoneTried), (flashes_too_often(), "UNSURE", .NoneTried)]
+    for (d, word, numbers) in islands {
         let t = told_of(.Bell, d)?
         assert t.word == word
-        assert t.numbers == .NoneTried
+        assert t.numbers == numbers
     }
 }
 test "an island that is unsure because of a wrong answer still shows both numbers" {
@@ -159,6 +160,20 @@ test "if walks for wrong answers stopped, the two numbers count the others, and 
     assert r.told[0].numbers == .Counted { heard: 2, other: 0 }
     // With a limit that is big enough, none stops.
     assert !told_of(.Bell, switches_off())?.some_stopped
+}
+
+test "the last lines leave out each number that is 0, and no other one" {
+    // One break, and no type cuts the walk before it.
+    let broken = kettle_with([], [never("P1", "{'level': 'Half', 'shown': 'Empty'}", 30)])
+    // A second line of the notes disagrees with the first one, but only for a wrong answer of the case.
+    let one = bell()
+    one.notes.push(a_note(["LightBlinks"], "'response': {'Blinks': {'times': {'not': 'Never'}}}", "{'wrong_blink': false, 'flashes': 'Once'}", 22))
+    let islands: Vec<(Types, Draft, Vec<str>)> = [
+        (.Logged, broken, ["2 situations"]),
+        (.Bell, bell(), ["6 situations, 3 where a type cut the walk, 1 case"]),
+        (.Bell, one, ["6 situations, 3 where a type cut the walk, 1 case", "wrong answers tried:", "1 where the walk would find something else"]),
+    ]
+    for (types, d, last) in islands { assert [l.trim() for l in told_of(types, d)?.last.lines()] == last }
 }
 
 // ---------- A doubt about what people hear

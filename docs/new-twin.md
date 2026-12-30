@@ -166,13 +166,13 @@ blood run -- explore
 ```text
 ✖ [BREAKS] flower pot: a promise can be broken
 
-  P2 ✖ broken  promises, line 2 (pot.md:15)
+  P2 ✖ broken  pot.md:15
   in the end never  tank: Empty
   and               knows: false
 
   trace: the shortest way, 4 steps
   1  TankRunsOut      tank: Full → Empty
-  2  PotAsks          answers Asks {"for_water":true}
+  2  PotAsks          answers Asks, for_water: true
                       asked: false → true
                       knows: false → true
   3  PersonFillsTank  tank: Empty → Full
@@ -181,8 +181,7 @@ blood run -- explore
   ✖  the end          tank: Empty
                       knows: false
 
-  12 situations, 0 where a type cut the walk
-  no wrong answer was tried yet
+  12 situations
 ```
 
 Read the trace as a story. The tank runs out, the pot asks, and the person fills the tank. Then the tank runs out again, and the pot stays silent, because it asked already. No single sentence of the plan is wrong. Only the order shows the mistake.
@@ -208,8 +207,7 @@ Now two entries fit `PersonFillsTank`, and together they fill the tank and let t
                   soil: Dry
                   tank: Empty
 
-  8 situations, 0 where a type cut the walk
-  no wrong answer was tried yet
+  8 situations
 ```
 
 The soil is dry and the tank is empty, and the plan doesn't say what the pot does. Add to the end of line 10, AC1: `If the soil is dry and the tank is empty, it waits.` Put these two lines in the place of entry 2 of AC1:
@@ -224,10 +222,7 @@ The soil is dry and the tank is empty, and the plan doesn't say what the pot doe
 
   P1, P2 ✓ kept
 
-  8 situations, 0 where a type cut the walk
-  wrong answers tried:
-    0 that people would hear and no promise forbids
-    0 more where the walk would find something else
+  8 situations
 ```
 
 ## 6. What each word asks of you

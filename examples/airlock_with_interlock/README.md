@@ -16,17 +16,14 @@ Only the rule for a cleared door, AC2, is different. That is the interlock:
 
 ![explore says HOLDS for the airlock: P1 is kept, in every order of the steps](../../docs/assets/explore_airlock_with_interlock.svg)
 
-<details><summary>The same as text</summary>
+<details><summary>The same as text, to select and copy</summary>
 
 ```text
 ✓ [HOLDS] airlock: each promise is kept, in every order of the steps
 
   P1 ✓ kept
 
-  8 situations, 0 where a type cut the walk
-  wrong answers tried:
-    0 that people would hear and no promise forbids
-    0 more where the walk would find something else
+  8 situations
 ```
 
 </details>

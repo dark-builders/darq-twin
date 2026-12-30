@@ -25,7 +25,7 @@ priv fn any_kettle(mut t: std.Tape) -> Draft {
 priv fn in_short(m: Machine) -> (u8, str, str) {
     let a = match try m.explore(m, 1_000) { .Ok(verdict) => verdict.shown(m, false), .Err(no_proof) => no_proof.shown(m, false) }
     let lines = painted(a.text, false).lines()
-    (a.code, lines[0].clone(), lines.find({ l => l.contains(" where a type cut the walk") }) ?? "")
+    (a.code, lines[0].clone(), lines.find({ l => is_last(l) }) ?? "")
 }
 test "the order in which the walk tries the steps changes no word and no number" (seed: u64) {
     verify.property(seed: seed, trials: 50) { mut t =>

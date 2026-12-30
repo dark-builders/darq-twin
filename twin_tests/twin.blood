@@ -60,6 +60,7 @@ pub enum Step {
     ToolExploresAValueNextToTheOneAfterTheLast, ToolExploresATypeThatStopsAnEntry,
     ToolExploresALineThatNeverBreaks, ToolExploresAPromiseThatBreaksForAnotherCriterion,
     ToolCountsTheWrongAnswers, ToolTriesNoWrongAnswer, ToolShowsTheLongList, ToolShowsATrace,
+    ToolExploresWithoutACut, ToolHasNoWrongAnswerToCount,
     ToolShowsTheSchema,
     ToolGetsAWrongCommand, ToolGetsAnUnreadableFile, ToolGetsNoIsland,
     ToolGetsUnfitData, ToolGetsAWrongName, ToolGetsAWrongType,
@@ -80,7 +81,7 @@ pub enum Reason { Nothing, Why, EveryPlace, ThePart }
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
 pub enum ExitCode { NoCode, Zero, One, Two }
 
-/// What the last lines say about the wrong answers: both numbers, or that none was tried.
+/// What the last lines say about the wrong answers: both numbers, or that none was tried. `Unsaid`: both numbers are 0, or something is wrong already.
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
 pub enum WrongAnswers { Unsaid, BothNumbers, NoneTried }
 
@@ -90,7 +91,7 @@ pub enum Answer {
     Nothing,
     /// What `explore` says about an island.
     Verdict { word: Word = .NoWord, proof: Proof = .Nothing, exit_code: ExitCode = .NoCode },
-    /// The last lines of an island. True: they count the situations, and those where a type cut the walk.
+    /// The last lines of an island. True: they count the situations, and those where a type cut the walk. The second number is left out if it is 0.
     LastLines { situations: bool = false, cut_by_a_type: bool = false, wrong_answers: WrongAnswers = .Unsaid },
     /// What `explore --long` adds to it: each wrong answer that people can hear, and the shortest way to it.
     LongList { each_wrong_answer: bool = false, shortest_way: bool = false },

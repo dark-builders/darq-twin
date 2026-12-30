@@ -23,10 +23,10 @@ test "the beeping kettle breaks P1 in the walk and P2 with its case, with 4 situ
         assert darq_twin.run(islands(), ["explore"]) == 1
         let out = std.sys.Stdio.Capture.stdout_text()?
         assert out.contains(" [BREAKS] ")
-        assert out.contains("P1 ✖ broken  promises, line 1 (kettle.md:20)")
+        assert out.contains("P1 ✖ broken  kettle.md:20")
         for step in ["1  SomebodyFills ", "2  KettleHeats ", "3  SomebodyPours "] { assert out.contains(step) }
-        assert out.contains("P2 ✖ broken  promises, line 2 (kettle.md:21)")
+        assert out.contains("P2 ✖ broken  kettle.md:21")
         assert out.contains("cases, line 1 (kettle.md:14)")
-        assert out.contains(" 4 situations, 0 where a type cut the walk, 1 case\n")
+        assert out.contains(" 4 situations, 1 case\n")
     }
 }

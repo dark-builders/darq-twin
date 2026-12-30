@@ -31,9 +31,9 @@ test "the door only answers and holds with 5 situations, the screen holds with i
     assert code == 0
     // The closed door after 0, 1, 2 and 3 wrong codes, and the open one.
     let of_door = about(out, "door")
-    assert of_door.contains(" [HOLDS] ") && of_door.contains(" 5 situations, 0 where a type cut the walk")
+    assert of_door.contains(" [HOLDS] ") && of_door.contains(" 5 situations\n")
     let of_screen = about(out, "screen")
-    assert of_screen.contains(" [HOLDS] ") && of_screen.contains(" 1 situation, 0 where a type cut the walk, 1 case")
+    assert of_screen.contains(" [HOLDS] ") && of_screen.contains(" 1 situation, 1 case")
     let copy = door.replace("\"counted\": false", "\"counted\": true")
     assert copy != door
     let (wrong, text) = explored(copy, screen)?

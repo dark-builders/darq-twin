@@ -7,19 +7,15 @@ In [the parcel locker](../examples/parcel_locker/), `explore` says:
 
   P1, P2, P4 ✓ kept
 
-  5 situations, 0 where a type cut the walk
+  5 situations
   wrong answers tried:
     12 that people would hear and no promise forbids
-    0 more where the walk would find something else
 
 ✓ [HOLDS] screen: each promise is kept, in every order of the steps
 
   P3 ✓ kept
 
-  1 situation, 0 where a type cut the walk, 1 case
-  wrong answers tried:
-    0 that people would hear and no promise forbids
-    0 more where the walk would find something else
+  1 situation, 1 case
 ```
 
 This page says what you can believe now, and what you still have to look at yourself.
@@ -48,11 +44,14 @@ Write a promise about a part of an answer only for silence. A promise about fact
 
 ## What the numbers say
 
+A number that is 0 is left out. So the door and the screen show only some of these.
+
 - **5 situations:** a situation is every fact and every note at one moment. The door came to five: closed after none, one, two and three wrong codes, and open. This shows how big the island is, and not how good.
-- **0 where a type cut the walk:** no step asked for a value after the end of a list. If a door bell counts "never, once, often", the list ends there, and nobody tried one more ring. An island can hold with a higher number here, if an entry in `"others"` asks for that value. Then ask if your list is long enough. If only an entry of a flow asks for it, you read UNSURE, also at a step of others. Don't move an entry into `"others"` only to see HOLDS: what your product remembers or answers belongs to a flow.
+- **3 where a type cut the walk:** in 3 situations, a step asked for a value after the end of a list. The door and the screen have none. If a door bell counts "never, once, often", the list ends there, and nobody tried one more ring. An island can hold with this number, if an entry in `"others"` asks for that value. Then ask if your list is long enough. If only an entry of a flow asks for it, you read UNSURE, also at a step of others. Don't move an entry into `"others"` only to see HOLDS: what your product remembers or answers belongs to a flow.
 - **1 case:** an answer where no order matters. It was tried once, alone, at the start.
 - **12 that people would hear and no promise forbids:** the tool made up these wrong answers, and they are not in your data. With each of them people hear something else than your plan says, and no promise breaks. The number alone is not good or bad, because some wrong answers do little harm.
-- **0 more:** no promise breaks for these either, but the tool would find something else, such as a hole. `explore --long` doesn't list these.
+- **16 where the walk would find something else:** no promise breaks for these wrong answers either, but the tool would find something else, such as a hole. The door and the screen have none, and [the tool's own spec](../twin_tests/) has 16. `explore --long` doesn't list these.
+- **No wrong answer was tried yet:** this stands in place of the two numbers. With HOLDS it means that there is nothing to make wrong: no flow and no single case gives a part of an answer or a new value. With UNSURE, a reason came before. The other words say nothing about wrong answers, because something is wrong already.
 
 `explore --long` shows each of the 12, with the shortest way to hear it. This is one of them:
 

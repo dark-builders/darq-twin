@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 388" width="760" height="388" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 368" width="760" height="368" role="img" aria-labelledby="t d">
 <title id="t">What explore says: ✖ [BREAKS] door: a promise can be broken</title>
 <desc id="d">✖ [BREAKS] door: a promise can be broken
 
-  P4 ✖ broken  promises, line 3 (locker.md:23)
+  P4 ✖ broken  locker.md:23
   never  wrong: Three
   and    open: true
 
   trace: the shortest way, 4 steps
-  1  SomebodyTypesRightCode  answers Opens {&quot;for_right_code&quot;:true}
+  1  SomebodyTypesRightCode  answers Opens, for_right_code: true
                              open: false → true
   2  SomebodyTypesWrongCode  wrong: None → One
   3  SomebodyTypesWrongCode  wrong: One → Two
@@ -15,10 +15,9 @@
   ✖  now                     wrong: Three
                              open: true
 
-  8 situations, 0 where a type cut the walk
-  no wrong answer was tried yet</desc>
+  8 situations</desc>
 <style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}</style>
-<rect width="760" height="388" fill="#07090b"/>
+<rect width="760" height="368" fill="#07090b"/>
 <text x="24.0" y="38.5" fill="#f04d4d" textLength="8.4">✖</text>
 <rect x="40.9" y="24" width="67.4" height="20" fill="#f04d4d"/>
 <text x="40.9" y="38.5" fill="#07090b" textLength="67.4" class="b">[BREAKS]</text>
@@ -26,7 +25,7 @@
 <text x="150.4" y="38.5" fill="#f2f5f2" textLength="210.8">: a promise can be broken</text>
 <text x="40.9" y="78.5" fill="#f2f5f2" textLength="16.9" class="b">P4</text>
 <text x="66.2" y="78.5" fill="#f04d4d" textLength="67.4">✖ broken</text>
-<text x="150.4" y="78.5" fill="#8c958a" textLength="261.3">promises, line 3 (locker.md:23)</text>
+<text x="150.4" y="78.5" fill="#8c958a" textLength="101.2">locker.md:23</text>
 <text x="40.9" y="98.5" fill="#8c958a" textLength="42.1">never</text>
 <text x="99.9" y="98.5" fill="#f2f5f2" textLength="101.2">wrong: Three</text>
 <text x="40.9" y="118.5" fill="#8c958a" textLength="25.3">and</text>
@@ -35,7 +34,7 @@
 <text x="40.9" y="178.5" fill="#4cc9f0" textLength="8.4">1</text>
 <text x="66.2" y="178.5" fill="#f2f5f2" textLength="185.5">SomebodyTypesRightCode</text>
 <text x="268.5" y="178.5" fill="#8c958a" textLength="59.0">answers</text>
-<text x="335.9" y="178.5" fill="#f2f5f2" textLength="244.5">Opens {&quot;for_right_code&quot;:true}</text>
+<text x="335.9" y="178.5" fill="#f2f5f2" textLength="227.6">Opens, for_right_code: true</text>
 <text x="268.5" y="198.5" fill="#f2f5f2" textLength="42.1">open:</text>
 <text x="319.1" y="198.5" fill="#8c958a" textLength="59.0">false →</text>
 <text x="386.5" y="198.5" fill="#f2f5f2" textLength="33.7" class="b">true</text>
@@ -55,6 +54,5 @@
 <text x="66.2" y="278.5" fill="#f04d4d" textLength="25.3">now</text>
 <text x="268.5" y="278.5" fill="#f04d4d" textLength="101.2">wrong: Three</text>
 <text x="268.5" y="298.5" fill="#f04d4d" textLength="84.3">open: true</text>
-<text x="40.9" y="338.5" fill="#8c958a" textLength="345.6">8 situations, 0 where a type cut the walk</text>
-<text x="40.9" y="358.5" fill="#8c958a" textLength="244.5">no wrong answer was tried yet</text>
+<text x="40.9" y="338.5" fill="#8c958a" textLength="101.2">8 situations</text>
 </svg>

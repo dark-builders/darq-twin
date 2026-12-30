@@ -124,9 +124,9 @@ test "a step of the product that only writes a note, again and again, is no work
     assert t.circle.is_none()
     // It is an end, with each value of the note.
     d.promises = [in_the_end("P1", "{'hot': true, 'noted': false}", 30)]
-    assert breaks_at(told_of(.Logged, d)?, promise_at("P1", 1, 30)) == "SomebodyFills · KettleHeats"
+    assert breaks_at(told_of(.Logged, d)?, broken_at("P1", 30)) == "SomebodyFills · KettleHeats"
     d.promises = [in_the_end("P1", "{'hot': true, 'noted': true}", 30)]
-    assert breaks_at(told_of(.Logged, d)?, promise_at("P1", 1, 30)) == "SomebodyFills · KettleHeats · KettleHeats"
+    assert breaks_at(told_of(.Logged, d)?, broken_at("P1", 30)) == "SomebodyFills · KettleHeats · KettleHeats"
 }
 
 // ---------- The word, the limit, and playing it again

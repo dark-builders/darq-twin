@@ -19,8 +19,8 @@ test "without the interlock both doors can open after four steps, and P1 breaks 
     let data = provide { std.sys.SystemFs } { own_data()? }
     let (code, out) = explored(data)?
     assert code == 1
-    assert out.contains(" [BREAKS] ") && out.contains("P1 ✖ broken  promises, line 1 (airlock.md:19)")
+    assert out.contains(" [BREAKS] ") && out.contains("P1 ✖ broken  airlock.md:19")
     for step in ["1  SomebodyWorksInnerDoor ", "2  SomebodyWorksOuterDoor ", "3  SomebodyWorksInnerDoor ", "4  SomebodyWorksOuterDoor "] { assert out.contains(step) }
     // Each of the three states of one door with each of the other.
-    assert out.contains(" 9 situations, 0 where a type cut the walk")
+    assert out.contains(" 9 situations\n")
 }

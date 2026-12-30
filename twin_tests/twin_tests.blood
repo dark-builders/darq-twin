@@ -19,14 +19,14 @@ priv const HOLE: str = "Hole"
 priv const P5_NOTE: str = "wrong_exit_code"
 /// The wrong answers that people would hear and no promise forbids, and those where the walk would find something else. They change with the data.
 /// If a part of an answer is forgotten in the data, one of them is another one. So look at each new one with `explore --long`, before you write its number here.
-priv const NO_PROMISE_FORBIDS: u64 = 206
+priv const NO_PROMISE_FORBIDS: u64 = 223
 priv const SOMETHING_ELSE: u64 = 16
 
 // ---------- The words of the result
 
 /// The words behind the two numbers for wrong answers in the last lines.
 priv const HEARD: str = " that people would hear and no promise forbids"
-priv const OTHER: str = " more where the walk would find something else"
+priv const OTHER: str = " where the walk would find something else"
 /// The number in front of these words. `.None`: the text doesn't have them.
 priv fn number_before(text: str, words: str) -> Option<u64> {
     let parts = text.split(words)
@@ -53,7 +53,7 @@ priv fn told_of(data: str) -> Told fails { std.sys.IoError, std.Malformed } {
 priv fn why_lines(out: str) -> Vec<str> {
     let lines: Vec<str> = []
     for l in out.lines()[1..] {
-        if l.contains(" where a type cut the walk") { break }
+        if l.contains(" situations") && is_count(l.trim().split(" ")[0]) { break }
         if l.trim() == "" { continue }
         if l.starts_with("    ") && !l.starts_with("     ") && !lines.is_empty() { lines[lines.len() - 1].push(" ${l.trim()}") } else { lines.push(l.trim()) }
     }

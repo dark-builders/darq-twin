@@ -156,14 +156,14 @@ An `Option` is for "nothing there". The `status` of an entry is an `Option<std.j
 
 - **Copies.** Blood has no hidden reference counts, and a view can't leave its loop or its function. So the code copies what goes on: `.clone()` stands 102 times in `src/`, and 47 times in `machine.blood`. `Machine.without` and `Machine.with` copy the whole machine for each criterion and each wrong answer, and `src/search.blood::Reached.at` copies each situation that the walk looks at. These lists are small: a situation is one number for each fact and each note.
 - **Names are checked late.** Rules are data, so a wrong name of a fact is found when the twin runs, and not by `blood check`.
-- **The seal of HOLDS is half compiler and half tests.** Blood refuses a `Holds { ... }` outside `darq_twin.holds`: `privacy_violation: priv struct literal is sealed to its own package and namespace`. But a second file with that namespace compiles, and it can build one. And the seal protects the value, not the printed word: with `Word.Holds` in a wrong row of `layout.blood`, `blood check` and `blood lint` find nothing, and 76 of the 453 tests fail.
+- **The seal of HOLDS is half compiler and half tests.** Blood refuses a `Holds { ... }` outside `darq_twin.holds`: `privacy_violation: priv struct literal is sealed to its own package and namespace`. But a second file with that namespace compiles, and it can build one. And the seal protects the value, not the printed word: with `Word.Holds` in a wrong row of `layout.blood`, `blood check` and `blood lint` find nothing, and 77 of the 454 tests fail.
 - **Files are no modules.** Eight files share one namespace, and nothing declares who may use whom. Five of them use each other, as [the picture](architecture.md#who-uses-whom) shows. Only a `priv fn` on a type, such as `Machine.walk`, is for its file alone: `wrong.blood` can't call it.
 - **One limit.** Each walk and each search has 200,000 situations, `src/commands.blood::LIMIT`. Above that the answer is UNSURE, also for a plan that is right. Only what the walk of the data found before its limit stays.
 - **One walk after the other.** The tool walks the island once for each criterion and once for each wrong answer, and it starts no task. A big island feels that first.
 
 ## Testing
 
-The worst mistake of darq-twin is a false HOLDS. This section shows how its tests look for one. `blood test` runs 453 tests: 431 in `tests/`, 9 in five small twins, 8 in `twin_tests/` and 5 in `examples/`.
+The worst mistake of darq-twin is a false HOLDS. This section shows how its tests look for one. `blood test` runs 454 tests: 432 in `tests/`, 9 in five small twins, 8 in `twin_tests/` and 5 in `examples/`.
 
 ### Tests change the layer, and most of them call `run`
 
@@ -187,7 +187,7 @@ Each run checks more than the test asks for. `mismatch`: the exit code and the w
 
 For an output that fails, the tests have four layers of their own: `FullOutput` in the kit, and `DeniedFile`, `FullErrors` and `GoneReader` in `tests/commands_tests.blood`. `FullOutput` wraps the captured output and changes only the writes to stdout. So `tests/commands_tests.blood::a verdict that can't be written counts as nothing checked, and the reason is on stderr` can still read stderr. 19 tests take `std.sys.SystemFs`, and only to read a file of the repository. Where the tool runs, it gets this text in memory, so in no test does the tool read a real file.
 
-`seam_run` calls `run`, the function that the `main` of each twin calls. A test with a lower limit calls `run_within`, the private function behind it. 391 of the 453 tests run a command through one of the two, and read its text and its exit code. The gain: code in the core can move or get a new name, and no test changes. In 15 of the 21 topic files in `tests/`, no function and no type of the tool is named. There are two costs. `seam_read` has to know the words of the result, so it changes when a sentence of the tool changes. And a failing test shows a wrong word, and not the function that made it. 57 tests ask the core directly, where a command can't show the thing: what one step does in one situation, in `tests/machine_tests.blood`, or a proof that a second machine plays again with another result.
+`seam_run` calls `run`, the function that the `main` of each twin calls. A test with a lower limit calls `run_within`, the private function behind it. 392 of the 454 tests run a command through one of the two, and read its text and its exit code. The gain: code in the core can move or get a new name, and no test changes. In 15 of the 21 topic files in `tests/`, no function and no type of the tool is named. There are two costs. `seam_read` has to know the words of the result, so it changes when a sentence of the tool changes. And a failing test shows a wrong word, and not the function that made it. 57 tests ask the core directly, where a command can't show the thing: what one step does in one situation, in `tests/machine_tests.blood`, or a proof that a second machine plays again with another result.
 
 ### A test name is a sentence that says what is right
 
@@ -213,9 +213,9 @@ The spec has ten points, and `explore` may say HOLDS only if all of them are tru
 
 1. Change one line in `src/`.
 2. Run `blood test`, and read which tests fail.
-3. Put the line back, and run `blood test` again. It has to say 453 passed.
+3. Put the line back, and run `blood test` again. It has to say 454 passed.
 
-One example. In `src/walk.blood::Machine.walk`, the list of the entries that nothing used yet starts with all of them: `unused: [e for e in 0..m.rules.len()]`. With `1..` in place of `0..`, the first entry of the file is never in that list. Then 452 of the 453 tests still pass. The one that fails is `tests/first_place_tests.blood::the first entry of the file that nothing uses is a reason`, and it prints `"HOLDS" != "UNSURE"`. That is a false pass, and exactly one test finds it. The test of point 6 doesn't, because its unused entry is never the first one. A test that never fails proves nothing, and this method shows that a test can fail. But it only finds the mistakes that somebody thinks of.
+One example. In `src/walk.blood::Machine.walk`, the list of the entries that nothing used yet starts with all of them: `unused: [e for e in 0..m.rules.len()]`. With `1..` in place of `0..`, the first entry of the file is never in that list. Then 453 of the 454 tests still pass. The one that fails is `tests/first_place_tests.blood::the first entry of the file that nothing uses is a reason`, and it prints `"HOLDS" != "UNSURE"`. That is a false pass, and exactly one test finds it. The test of point 6 doesn't, because its unused entry is never the first one. A test that never fails proves nothing, and this method shows that a test can fail. But it only finds the mistakes that somebody thinks of.
 
 ### Two tests with kettles made by chance
 
@@ -237,7 +237,7 @@ The older one is `tests/walk_tests.blood::a second, simple walk finds the same s
 
 Five folders in `tests/` are small twins, each a package with its types, its data and a `main`, as a user writes it. Each shows one thing: `right_bell` HOLDS, `beeping_kettle` BREAKS, `two_islands` HOLE for its kettle and DISAGREE for its lamp, `restless_kettle` NEVER ENDS, and `forgotten_kettle` UNSURE. So each of the six words has a twin that a reader can run. A test there reads the real data file and calls `darq_twin.run(islands(), ["explore"])`, with the same `islands()` as `main`. It doesn't call `main` itself.
 
-The tool's own spec is a twin too: `twin_tests/plan.json` is `twin_tests/spec.md` as data, and it holds. Its tests plant mistakes in a copy in memory. `twin_tests/twin_tests.blood::if explore said HOLDS in place of any other word, P1 would break` changes one answer of the plan to HOLDS at a time, for 8 entries and 13 cases, and each time P1, "No false pass", has to break. `twin_tests/twin_tests.blood::each source of the data names a line of the spec with its number, and each number of the spec has its part in the data` reads all 113 sources. The tool never opens the spec, so only this test sees a source with a wrong line. It also plants five mistakes and asks that its own check names each one. And two numbers count the wrong answers that break no promise: `NO_PROMISE_FORBIDS: u64 = 206` and `SOMETHING_ELSE: u64 = 16`. A test asks for exactly these. If one of them changes, a person looks at each new wrong answer with `explore --long`, and only then writes the new number.
+The tool's own spec is a twin too: `twin_tests/plan.json` is `twin_tests/spec.md` as data, and it holds. Its tests plant mistakes in a copy in memory. `twin_tests/twin_tests.blood::if explore said HOLDS in place of any other word, P1 would break` changes one answer of the plan to HOLDS at a time, for 8 entries and 13 cases, and each time P1, "No false pass", has to break. `twin_tests/twin_tests.blood::each source of the data names a line of the spec with its number, and each number of the spec has its part in the data` reads all 117 sources. The tool never opens the spec, so only this test sees a source with a wrong line. It also plants five mistakes and asks that its own check names each one. And two numbers count the wrong answers that break no promise: `NO_PROMISE_FORBIDS: u64 = 223` and `SOMETHING_ELSE: u64 = 16`. A test asks for exactly these. If one of them changes, a person looks at each new wrong answer with `explore --long`, and only then writes the new number.
 
 ### What the tests can't see
 
@@ -246,7 +246,7 @@ They can't see a sentence of the spec that somebody read in a wrong way: the cod
 ### The commands
 
 ```sh
-blood test                                 # all 453 tests
+blood test                                 # all 454 tests
 blood test tests/points_tests.blood        # one file
 blood test -k "point 6"                    # the tests with this text in their name
 blood test --skip-tag slow                 # all but one: it walks 200,000 situations and takes most of the time

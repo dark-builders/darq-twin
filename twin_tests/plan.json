@@ -43,7 +43,9 @@
     {"name": "ToolCountsTheWrongAnswers", "by": "Product", "answers": ["LastLines"], "source": {"doc": "spec.md", "number": "AC37", "line": 51}},
     {"name": "ToolTriesNoWrongAnswer", "by": "Product", "answers": ["LastLines"], "source": {"doc": "spec.md", "number": "AC37", "line": 51}},
     {"name": "ToolShowsTheLongList", "by": "Product", "answers": ["LongList"], "source": {"doc": "spec.md", "number": "AC38", "line": 52}},
-    {"name": "ToolShowsATrace", "by": "Product", "answers": ["Trace"], "source": {"doc": "spec.md", "number": "AC39", "line": 53}}
+    {"name": "ToolShowsATrace", "by": "Product", "answers": ["Trace"], "source": {"doc": "spec.md", "number": "AC39", "line": 53}},
+    {"name": "ToolExploresWithoutACut", "by": "Product", "answers": ["LastLines"], "source": {"doc": "spec.md", "number": "AC29", "line": 48}},
+    {"name": "ToolHasNoWrongAnswerToCount", "by": "Product", "answers": ["LastLines"], "source": {"doc": "spec.md", "number": "AC37", "line": 51}}
   ],
   "others": [
     {"n": 1, "step": "AuthorWritesAPromiseThatBreaks", "next": {"promises": "Broken"}, "source": {"doc": "spec.md", "number": "AC2", "line": 33}},
@@ -148,6 +150,8 @@
     {"criterion": "AC37", "promises": ["P1"], "step": "ToolCountsTheWrongAnswers", "response": {"LastLines": {"situations": true, "cut_by_a_type": true, "wrong_answers": "BothNumbers"}}, "source": {"doc": "spec.md", "number": "AC37", "line": 51}},
     {"criterion": "AC37", "promises": ["P1"], "step": "ToolTriesNoWrongAnswer", "response": {"LastLines": {"situations": true, "cut_by_a_type": true, "wrong_answers": "NoneTried"}}, "source": {"doc": "spec.md", "number": "AC37", "line": 51}},
     {"criterion": "AC38", "step": "ToolShowsTheLongList", "response": {"LongList": {"each_wrong_answer": true, "shortest_way": true}}, "source": {"doc": "spec.md", "number": "AC38", "line": 52}},
-    {"criterion": "AC39", "step": "ToolShowsATrace", "response": {"Trace": {"plain_words": true, "each_step": true, "what_changes": true, "what_is_wrong": true}}, "source": {"doc": "spec.md", "number": "AC39", "line": 53}}
+    {"criterion": "AC39", "step": "ToolShowsATrace", "response": {"Trace": {"plain_words": true, "each_step": true, "what_changes": true, "what_is_wrong": true}}, "source": {"doc": "spec.md", "number": "AC39", "line": 53}},
+    {"criterion": "AC29", "promises": ["P1"], "step": "ToolExploresWithoutACut", "response": {"LastLines": {"situations": true, "cut_by_a_type": false, "wrong_answers": "BothNumbers"}}, "source": {"doc": "spec.md", "number": "AC29", "line": 48}},
+    {"criterion": "AC37", "promises": ["P1"], "step": "ToolHasNoWrongAnswerToCount", "response": {"LastLines": {"situations": true, "cut_by_a_type": true, "wrong_answers": "Unsaid"}}, "source": {"doc": "spec.md", "number": "AC37", "line": 51}}
   ]
 }

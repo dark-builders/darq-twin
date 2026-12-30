@@ -40,7 +40,7 @@ test "the trace of a broken promise shows each step with what people hear and wh
     assert t.traces.len() == 1 && t.traces[0].title == "the shortest way, 3 steps"
     assert t.traces[0].rows == [
         ToldRow { sign: "1", name: "SomebodyFills", says: ["level: Empty → Half"] },
-        ToldRow { sign: "2", name: "KettleShows", says: ["answers Shows {\"level\":\"Half\",\"hot\":false}", "shown: Empty → Half", "noted: false → true"] },
+        ToldRow { sign: "2", name: "KettleShows", says: ["answers Shows, level: Half, hot: false", "shown: Empty → Half", "noted: false → true"] },
         ToldRow { sign: "3", name: "SomebodyPours", says: ["level: Half → Empty"] },
         ToldRow { sign: "✖", name: "now", says: ["shown: Half", "level: Empty", "noted: true"] },
     ]
@@ -49,7 +49,7 @@ test "a promise about the end says so, and its trace leads to the end" {
     let d = bell()
     d.promises.push(in_the_end("P4", "{'shown': {'as': 'rung'}, 'rung': 'Once'}", 33))
     let t = told_of(.Bell, d)?
-    assert breaks_at(t, promise_at("P4", 4, 33)) == "SomebodyRings · LightShows"
+    assert breaks_at(t, broken_at("P4", 33)) == "SomebodyRings · LightShows"
     // A condition that asks for another fact shows both.
     assert t.never == [(0, "in the end never  shown: the same as rung"), (0, "and               rung: Once")]
     let rows = t.traces[0].rows.clone()
@@ -57,7 +57,7 @@ test "a promise about the end says so, and its trace leads to the end" {
 }
 test "a promise that breaks at the start has a trace without a step" {
     let t = told_of(.Logged, kettle_with([], [never("P1", "{'level': 'Empty'}", 30)]))?
-    assert breaks_at(t, promise_at("P1", 1, 30)) == "the start"
+    assert breaks_at(t, broken_at("P1", 30)) == "the start"
     assert t.traces == [ToldTrace { about: 0, title: "at the start", rows: [ToldRow { sign: "✖", name: "now", says: ["level: Empty"] }] }]
 }
 test "a single case that breaks a promise is a trace of one step" {
@@ -67,7 +67,7 @@ test "a single case that breaks a promise is a trace of one step" {
     assert t.word == "BREAKS"
     assert t.traces.len() == 1 && t.traces[0].title == "${case_at(1, 40)}, alone at the start"
     assert t.traces[0].rows == [
-        ToldRow { sign: "1", name: "LightBlinks", says: ["answers Blinks {\"times\":\"Often\",\"loud\":false}", "wrong_blink: false → true"] },
+        ToldRow { sign: "1", name: "LightBlinks", says: ["answers Blinks, times: Often, loud: false", "wrong_blink: false → true"] },
         ToldRow { sign: "✖", name: "now", says: ["wrong_blink: true"] },
     ]
 }

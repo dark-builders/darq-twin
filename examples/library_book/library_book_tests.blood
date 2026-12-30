@@ -21,7 +21,7 @@ test "the library book holds with 4 situations, and a reminder that doesn't go t
     assert code == 0
     assert out.contains(" [HOLDS] ")
     // The book on its shelf, out, and late without and with a reminder.
-    assert out.contains(" 4 situations, 0 where a type cut the walk")
+    assert out.contains(" 4 situations\n")
     let copy = data.replace("\"to_member\": true", "\"to_member\": false")
     assert copy != data
     let (wrong, text) = explored(copy)?

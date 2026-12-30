@@ -236,7 +236,7 @@ priv fn always_once(writes: str) -> Draft {
 }
 test "a line of the notes that fits and changes no note is named with its source" {
     // Line 3 sees the wrong number. If it writes that, P1 breaks.
-    assert breaks_at(told_of(.Bell, always_once("{'wrong_number': true}"))?, promise_at("P1", 1, 30)) == "SomebodyRings · SomebodyRings · LightShows"
+    assert breaks_at(told_of(.Bell, always_once("{'wrong_number': true}"))?, broken_at("P1", 30)) == "SomebodyRings · SomebodyRings · LightShows"
     for writes in ["{'wrong_number': false}", "{}", "{'wrong_number': {'as': 'wrong_number'}}"] {
         let r = explored([(.Bell, always_once(writes))])?
         assert r.code == 1

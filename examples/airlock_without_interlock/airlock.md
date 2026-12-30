@@ -1,6 +1,6 @@
 # The airlock
 
-An airlock has two doors, an inner door and an outer door. Each door is shut, cleared or open. At the start, both doors are shut.
+An airlock has two doors, an inner door and an outer door. Each door is shut, cleared or open. A cleared door is ready to open, but it is not open yet. At the start, both doors are shut.
 
 ## Use
 - Somebody works the inner door.

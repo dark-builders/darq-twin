@@ -1,6 +1,6 @@
 # The parcel locker
 
-A locker that opens with a code. It is the example of [the README](../../README.md) and of [How it works](../../docs/how-it-works.md).
+A locker that opens with a code. It is the example of [How it works](../../docs/how-it-works.md).
 
 It has two islands, because the door and the screen share no fact. The door only answers what people do, and the screen greets.
 
@@ -11,26 +11,22 @@ It has two islands, because the door and the screen share no fact. The door only
 
 ![explore says HOLDS for the door, with P1, P2 and P4 kept, and HOLDS for the screen, with P3 kept](../../docs/assets/explore_parcel_locker.svg)
 
-<details><summary>The same as text</summary>
+<details><summary>The same as text, to select and copy</summary>
 
 ```text
 ✓ [HOLDS] door: each promise is kept, in every order of the steps
 
   P1, P2, P4 ✓ kept
 
-  5 situations, 0 where a type cut the walk
+  5 situations
   wrong answers tried:
     12 that people would hear and no promise forbids
-    0 more where the walk would find something else
 
 ✓ [HOLDS] screen: each promise is kept, in every order of the steps
 
   P3 ✓ kept
 
-  1 situation, 0 where a type cut the walk, 1 case
-  wrong answers tried:
-    0 that people would hear and no promise forbids
-    0 more where the walk would find something else
+  1 situation, 1 case
 ```
 
 </details>
@@ -49,17 +45,17 @@ It says that a wrong code also counts while the door is open. Run `explore` agai
 
 ![explore says BREAKS for the door: P4 is broken after four steps, one right code and three wrong ones, and now the door is locked and open](../../docs/assets/explore_parcel_locker_breaks.svg)
 
-<details><summary>The same as text</summary>
+<details><summary>The same as text, to select and copy</summary>
 
 ```text
 ✖ [BREAKS] door: a promise can be broken
 
-  P4 ✖ broken  promises, line 3 (locker.md:23)
+  P4 ✖ broken  locker.md:23
   never  wrong: Three
   and    open: true
 
   trace: the shortest way, 4 steps
-  1  SomebodyTypesRightCode  answers Opens {"for_right_code":true}
+  1  SomebodyTypesRightCode  answers Opens, for_right_code: true
                              open: false → true
   2  SomebodyTypesWrongCode  wrong: None → One
   3  SomebodyTypesWrongCode  wrong: One → Two
@@ -67,8 +63,7 @@ It says that a wrong code also counts while the door is open. Run `explore` agai
   ✖  now                     wrong: Three
                              open: true
 
-  8 situations, 0 where a type cut the walk
-  no wrong answer was tried yet
+  8 situations
 ```
 
 </details>

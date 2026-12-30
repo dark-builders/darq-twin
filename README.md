@@ -14,59 +14,71 @@ In the picture, a capability is a step, and the world is all facts at one moment
 
 ## A first look
 
-A plan says what the software does (its criteria, AC) and what must never be (its promises, P). This one is for [a parcel locker](examples/parcel_locker/) that opens with a code:
+A plan says what the software does (its criteria, AC) and what must never be (its promises, P). This one is for [an airlock](examples/airlock_without_interlock/), with an inner door and an outer door. Both start shut. A cleared door is ready to open, but it is not open yet. It is the airlock from [Blood's page](https://blood-lang.org/#verify), written here as a plan:
 
-> - **AC3** Three wrong codes lock the door, and it stays locked.
-> - **P4** A locked door is never open.
+> - **AC1** A shut door is cleared. (P1)
+>   - If the door is shut and the other door is not open, it becomes cleared.
+>   - If the door is shut and the other door is open, it stays shut.
+> - **AC2** A cleared door is opened.
+>   - If the door is cleared, it becomes open.
+> - **P1** The two doors are never both open.
 
-In the twin, P4 is one line of data:
+In the twin, P1 is a few lines of data:
 
 ```json
-{"promise": "P4", "when": "Always", "never": {"wrong": "Three", "open": true},
- "source": {"doc": "locker.md", "number": "P4", "line": 23}}
+{
+  "promise": "P1",
+  "when": "Always",
+  "never": { "inner": "Open", "outer": "Open" },
+  "source": { "doc": "airlock.md", "number": "P1", "line": 19 }
+}
 ```
 
-The door is locked when the count of wrong codes is three. Now somebody adds a sentence to the plan, and its entry to the twin: "A wrong code also counts while the door is open." darq-twin says:
+darq-twin says:
 
-![explore says BREAKS for the door: P4 is broken after four steps, one right code and three wrong ones, and now the door is locked and open](docs/assets/explore_parcel_locker_breaks.svg)
+![explore says BREAKS for the airlock: P1 is broken after four steps, and now the inner and the outer door are open](docs/assets/explore_airlock_without_interlock.svg)
 
-<details><summary>The same as text</summary>
+<details><summary>The same as text, to select and copy</summary>
 
 ```text
-✖ [BREAKS] door: a promise can be broken
+✖ [BREAKS] airlock: a promise can be broken
 
-  P4 ✖ broken  promises, line 3 (locker.md:23)
-  never  wrong: Three
-  and    open: true
+  P1 ✖ broken  airlock.md:19
+  never  inner: Open
+  and    outer: Open
 
   trace: the shortest way, 4 steps
-  1  SomebodyTypesRightCode  answers Opens {"for_right_code":true}
-                             open: false → true
-  2  SomebodyTypesWrongCode  wrong: None → One
-  3  SomebodyTypesWrongCode  wrong: One → Two
-  4  SomebodyTypesWrongCode  wrong: Two → Three
-  ✖  now                     wrong: Three
-                             open: true
+  1  SomebodyWorksInnerDoor  inner: Shut → Cleared
+  2  SomebodyWorksOuterDoor  outer: Shut → Cleared
+  3  SomebodyWorksInnerDoor  inner: Cleared → Open
+  4  SomebodyWorksOuterDoor  outer: Cleared → Open
+  ✖  now                     inner: Open
+                             outer: Open
 
-  8 situations, 0 where a type cut the walk
-  no wrong answer was tried yet
+  9 situations
 ```
 
 </details>
 
-Somebody opens the door with the right code, and then types three wrong ones. Now the door is locked, and it stands open.
+Both doors are cleared before either one opens. The inner door opens first. Then the outer door opens, because nobody checks the other door again. Now both doors stand open, and P1 breaks.
 
-So the plan gets the opposite sentence: "If somebody types a wrong code while the door is open, and not locked, nothing happens." Now the word is HOLDS.
+So the plan gets an interlock. Only AC2 changes: a cleared door checks the other door again before it opens.
 
-The last lines count what was tried. [What HOLDS means](docs/what-holds-means.md#what-the-numbers-say) explains each number.
+> - **AC2** A cleared door is opened. (P1)
+>   - If the door is cleared and the other door is not open, it becomes open.
+>   - If the door is cleared and the other door is open, it stays cleared.
+
+With the same four steps, the outer door now stays cleared. [The airlock with its interlock](examples/airlock_with_interlock/) tries all 8 situations, and the word is HOLDS.
+
+The last line of the output counts what was tried. [What HOLDS means](docs/what-holds-means.md#what-the-numbers-say) explains each number.
 
 ## Why before you build
 
-Each sentence of a plan can sound right, and the plan can still be wrong, because the mistake can be in the order in which things happen. Nobody can think through every order. A test checks only the orders that somebody thought of, and only after the code exists. Here the repair was one sentence. After the build, it is a change to code that is already written.
+Each sentence of a plan can sound right, and the plan can still be wrong, because the mistake can be in the order in which things happen. Nobody can think through every order. A test checks only the orders that somebody thought of, and only after the code exists. Here the repair was one rule. After the build, it is a change to code that is already written.
 
 ## What it can catch
 
-Each part of the software is an **island**, such as the door and the screen of the locker. Each island gets one word:
+Each part of the software is an **island**, such as the airlock. Parts that share no fact are separate islands, such as the door and the screen of [the parcel locker](examples/parcel_locker/). Each island gets one word:
 
 | Word | What it says |
 |---|---|
@@ -77,14 +89,14 @@ Each part of the software is an **island**, such as the door and the screen of t
 | UNSURE | Nothing wrong was found, but HOLDS would say too much. It names the reason, such as a sentence that nothing uses. |
 | HOLDS | Every order was tried, and none of the five was found. |
 
-"Not checked" never looks like HOLDS. The exit code is 0 only if every island holds, or if you asked for the schema. It is 1 if something is wrong or nobody knows, and 2 if nothing was checked, such as when the data doesn't fit the types. [How it works](docs/how-it-works.md) shows each word on the locker.
+"Not checked" never looks like HOLDS. The exit code is 0 only if every island holds, or if you asked for the schema. It is 1 if something is wrong or nobody knows, and 2 if nothing was checked, such as when the data doesn't fit the types. [How it works](docs/how-it-works.md#one-word-for-each-island) shows each word on the parcel locker.
 
 ## What it asks of you, and what it can't do
 
-- **Somebody writes the twin.** Today that is you or your coding agent: a few types in the language Blood (38 lines for the locker), and one data file for each island (16 entries for the door: its steps, its rules and its promises). [The guide](docs/new-twin.md) goes through it.
+- **Somebody writes the twin.** Today that is you or your coding agent: a few types in the language Blood (22 lines for the airlock), and one data file for each island (11 entries for the airlock: its 2 steps, its 8 rules and its 1 promise). [The parcel locker](examples/parcel_locker/) is a fuller example: 38 lines of types, and 16 entries for its door. [The guide](docs/new-twin.md) goes through it.
 - **It checks the twin, and nothing else.** It doesn't read your plan, and it doesn't look at the finished software. Only you can see if the twin and the plan say the same.
 - **It can't see what nobody wrote down.** [What HOLDS means](docs/what-holds-means.md) shows plans that hold although something is missing.
-- **It is narrow, so that it can try every order.** A fact is yes or no, or one value of a short list. There are no numbers and no time, only order: the locker counts to three with a list. It tries up to 200,000 situations.
+- **It is narrow, so that it can try every order.** A fact is yes or no, or one value of a short list. There are no numbers and no time, only order: the door of the parcel locker counts to three with a list. It tries up to 200,000 situations.
 
 ## Start
 
@@ -95,14 +107,14 @@ blood new flower_pot && cd flower_pot
 blood pkg add github:dark-builders/darq-twin --branch main --name darq_twin --caps Fs,Stdio
 ```
 
-Now the folder has the tool, and no twin yet. These are the first two lines of [the guide](docs/new-twin.md). It gives you a twin to paste, a flower pot, and its first word is BREAKS. Then you do the same with your own plan.
+Now the folder has the tool, and no twin yet. These are the two commands that start [the guide](docs/new-twin.md#1-set-up). It gives you a twin to paste, a flower pot, and its first word is BREAKS. Then you do the same with your own plan.
 
 ## Read on
 
-- [How it works](docs/how-it-works.md): from the plan to the twin, to every order, to one word.
+- [How it works](docs/how-it-works.md): from the plan to the twin, to every order, to one word, with the parcel locker.
 - [Make a twin](docs/new-twin.md): the guide, from the first line to HOLDS.
 - [What HOLDS means](docs/what-holds-means.md): what it proves, and what it doesn't.
-- [The examples](examples/): the parcel locker, a library book and an airlock, each with its plan.
+- [The examples](examples/): an airlock in three versions, the parcel locker and a library book, each with its plan.
 - For people who change the tool: [the architecture](docs/architecture.md), [how it uses Blood](docs/blood.md), [the spec](twin_tests/spec.md) and [AGENTS.md](AGENTS.md).
 
 [MIT licence](LICENSE)

@@ -27,7 +27,7 @@ test "a case that breaks a promise is shown as the proof, with its step, its res
     assert [t.word.clone() for t in r.told] == ["BREAKS"]
     assert r.told[0].breaks.len() == 1
     let broken = r.told[0].breaks[0]
-    assert broken.line == promise_at("P1", 1, 30)
+    assert broken.line == broken_at("P1", 30)
     assert broken.way.is_none()
     assert [c.name.clone() for c in broken.cases] == [case_at(1, 40)]
     assert broken.cases[0].step == "KettleBeeps"
@@ -50,7 +50,7 @@ test "each case is tried alone, with the facts and the notes of the start, in ev
         ]
         d.cases = cases.clone()
         let t = told_of(.Cased, d)?
-        assert breaks_at(t, promise_at("P1", 1, 30)) == "only a case"
+        assert breaks_at(t, broken_at("P1", 30)) == "only a case"
         assert t.breaks.len() == 1 && t.breaks[0].cases.len() == 1
         assert t.breaks[0].cases[0].name.contains("kettle.md:40")
         lasts.push(t.last.clone())
@@ -63,7 +63,7 @@ test "a case starts from the facts and the notes that the twin gives, and not fr
     d.notes = [a_note(["KettleBeeps"], "'status': {'level': 'Full', 'hot': true, 'times': 'Once'}, 'response': {'Shows': {'level': 'Full'}}", "{'told': 'Half'}", 20)]
     d.promises = [never("P1", "{'told': 'Half', 'noted': true, 'times': 'Once', 'level': 'Full', 'hot': true}", 30)]
     d.cases[0] = a_case("KettleBeeps", "{'Shows': {'level': {'as': 'level'}}}", 40)
-    assert breaks_at(told_of(.LateCased, d)?, promise_at("P1", 1, 30)) == "only a case"
+    assert breaks_at(told_of(.LateCased, d)?, broken_at("P1", 30)) == "only a case"
 }
 test "a line of the notes whose status doesn't fit at the start writes nothing at a case" {
     let d = beeps(HOT_BEEP)
@@ -76,8 +76,8 @@ test "each case that breaks a line stands under it, and so does the way of the w
     d.notes.push(a_note(["KettleHeats"], "'status': {'level': 'Full'}", "{'noted': true}", 21))
     let t = told_of(.Cased, d)?
     // The second line is about the end. The walk breaks it too, and no case stands under it.
-    assert [b.line.clone() for b in t.breaks] == [promise_at("P1", 1, 30), promise_at("P2", 2, 31)]
-    assert breaks_at(t, promise_at("P1", 1, 30)) == "SomebodyFills · SomebodyFills · KettleHeats"
+    assert [b.line.clone() for b in t.breaks] == [broken_at("P1", 30), broken_at("P2", 31)]
+    assert breaks_at(t, broken_at("P1", 30)) == "SomebodyFills · SomebodyFills · KettleHeats"
     assert [c.name.clone() for c in t.breaks[0].cases] == [case_at(1, 40), case_at(3, 42)]
     assert t.breaks[1].cases.is_empty()
 }
@@ -85,12 +85,12 @@ test "a case that breaks two lines stands under both" {
     let d = beeps(HOT_BEEP)
     d.promises.push(never("P3", "{'noted': true, 'level': 'Empty'}", 32))
     let t = told_of(.Cased, d)?
-    assert [b.line.clone() for b in t.breaks] == [promise_at("P1", 1, 30), promise_at("P3", 3, 32)]
+    assert [b.line.clone() for b in t.breaks] == [broken_at("P1", 30), broken_at("P3", 32)]
     for b in t.breaks { assert [c.name.clone() for c in b.cases] == [case_at(1, 40)] }
 }
 test "a case is also tried if the walk stops at its limit" {
     let r = explored_within([(.Cased, beeps(HOT_BEEP))], .Some(2))?
-    assert breaks_at(r.told[0], promise_at("P1", 1, 30)) == "only a case"
+    assert breaks_at(r.told[0], broken_at("P1", 30)) == "only a case"
     assert r.told[0].stopped
 }
 test "the walk leaves out the step of a case, and that is no hole" {
@@ -109,7 +109,7 @@ test "a case that breaks a promise hides a hole of the walk" {
     let r = explored([(.Cased, d.clone())])?
     assert r.code == 1
     assert [t.word.clone() for t in r.told] == ["BREAKS"]
-    assert breaks_at(r.told[0], promise_at("P1", 1, 30)) == "only a case"
+    assert breaks_at(r.told[0], broken_at("P1", 30)) == "only a case"
     assert r.told[0].holes.is_empty()
     d.cases = kettle_with_cases().cases.clone()
     let right = told_of(.Cased, d)?
@@ -122,8 +122,8 @@ test "one line broken by a case and another one broken by the walk are both show
     let t = told_of(.Cased, d)?
     assert t.word == "BREAKS"
     assert t.breaks.len() == 2
-    assert breaks_at(t, promise_at("P1", 1, 30)) == "only a case"
-    assert breaks_at(t, promise_at("P3", 3, 32)) == "SomebodyFills · KettleHeats"
+    assert breaks_at(t, broken_at("P1", 30)) == "only a case"
+    assert breaks_at(t, broken_at("P3", 32)) == "SomebodyFills · KettleHeats"
 }
 test "a case breaks no line about the end" {
     let d = beeps(HOT_BEEP)
@@ -140,7 +140,7 @@ test "a case breaks no line about the end, also if the start is an end" {
     d.promises = [in_the_end("P1", "{'noted': true}", 30), in_the_end("P2", "{'level': 'Empty'}", 31)]
     let both = told_of(.Cased, d)?
     assert both.word == "BREAKS"
-    assert both.breaks == [ToldBreak { line: promise_at("P2", 2, 31), way: .Some([]), cases: [] }]
+    assert both.breaks == [ToldBreak { line: broken_at("P2", 31), way: .Some([]), cases: [] }]
     d.promises = [d.promises[0].clone()]
     assert not_only(told_of(.Cased, d)?, [.NotForIts]) == ""
 }
@@ -151,9 +151,9 @@ test "a case isn't shown for a line that the start breaks already, and it is sti
     let t = told_of(.Cased, d)?
     assert t.word == "BREAKS"
     assert t.breaks.len() == 2
-    assert breaks_at(t, promise_at("P1", 1, 30)) == "the start"
+    assert breaks_at(t, broken_at("P1", 30)) == "the start"
     assert t.breaks[0].cases.is_empty()
-    assert breaks_at(t, promise_at("P2", 2, 31)) == "only a case"
+    assert breaks_at(t, broken_at("P2", 31)) == "only a case"
     assert [c.name.clone() for c in t.breaks[1].cases] == [case_at(1, 40)]
 }
 test "two lines of the notes that write different values at the step of a case disagree" {
@@ -223,7 +223,7 @@ test "a case that breaks no promise when it is tried again is unsure, and nothin
     let broken = file_of(beeps(HOT_BEEP))
     let same = seam_judged(broken, broken, 1_000, .Cased)
     assert same.word == "BREAKS"
-    assert breaks_at(same, promise_at("P1", 1, 30)) == "only a case"
+    assert breaks_at(same, broken_at("P1", 30)) == "only a case"
     let t = seam_judged(broken, file_of(kettle_with_cases()), 1_000, .Cased)
     assert t.word == "UNSURE"
     assert t.whys.contains(.Differs)

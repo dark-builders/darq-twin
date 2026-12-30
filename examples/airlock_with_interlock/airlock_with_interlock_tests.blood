@@ -21,7 +21,7 @@ test "with the interlock the airlock holds with 8 situations, and a cleared door
     assert code == 0
     assert out.contains(" [HOLDS] ")
     // Each of the three states of one door with each of the other, but for both doors open.
-    assert out.contains(" 8 situations, 0 where a type cut the walk")
+    assert out.contains(" 8 situations\n")
     let copy = data.replace("\"status\": {\"inner\": \"Cleared\", \"outer\": \"Open\"}, \"next\": {\"inner\": \"Cleared\"}", "\"status\": {\"inner\": \"Cleared\", \"outer\": \"Open\"}, \"next\": {\"inner\": \"Open\"}")
     assert copy != data
     let (wrong, text) = explored(copy)?

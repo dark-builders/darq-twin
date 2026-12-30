@@ -24,6 +24,6 @@ test "the work of the restless kettle never ends, with 4 situations" {
         let out = std.sys.Stdio.Capture.stdout_text()?
         assert out.contains(" [NEVER ENDS] ")
         for step in ["↺  KettleHeats ", "↺  KettleSavesPower "] { assert out.contains(step) }
-        assert out.contains(" 4 situations, 0 where a type cut the walk")
+        assert out.contains(" 4 situations\n")
     }
 }

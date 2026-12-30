@@ -99,9 +99,8 @@ pub fn Verdict.shown(v: Verdict, m: Machine, long: bool) -> Answer {
             let lines: Vec<Vec<Piece>> = [[toned(l, .Strong)] for l in names]
             lines[lines.len() - 1].push(Piece { text: " ✓ kept", tone: .Good })
             if long { lines.append_cloned(m.heard_lines(h.tried())) }
-            block(.Holds, m.name(), lines, h.counts().text(h.tried()))
+            block(.Holds, m.name(), lines, h.counts().with_tried(h.tried()))
         },
-        // No wrong answer was tried here.
         .Finds(finding) => finding.shown(m),
     }
 }
@@ -154,14 +153,20 @@ priv fn Finding.shown(v: Finding, m: Machine) -> Answer {
             Word.NeverEnds
         },
     }
-    block(word, m.name(), lines, v.counts.text(.None))
+    // Something is wrong already, so no wrong answer was tried, and the last lines say nothing about them.
+    block(word, m.name(), lines, [v.counts.text()])
 }
 /// More words for a way, if a shorter one can lead through a step that the walk left out. Such a way has one step more than `left_out`, or longer.
 priv fn Finding.as_found(v: Finding, way: Vec<u64>) -> str { if v.left_out.map_or(false, { move steps => way.len() > steps + 1 }) { " that the walk found" } else { "" } }
-/// The promise, the place of its line, and what this line forbids.
+/// The promise, its sentence in the plan, and what this line forbids. If the promise has more than one line in the data, the place of this one stands there, too.
 priv fn Machine.promise_lines(m: Machine, line: u64) -> Vec<Vec<Piece>> {
     let p = m.promises[line]
-    let lines: Vec<Vec<Piece>> = [[toned(p.promise, .Strong), Piece { text: " ✖ broken", tone: .Bad }, quiet("  promises, line ${line + 1}${p.source}")]]
+    let in_data = "promises, line ${line + 1}"
+    let place = match p.source {
+        .Some(sentence) => if m.promises.filter({ q => q.promise == p.promise }).len() == 1 { sentence.clone() } else { "$in_data ($sentence)" },
+        .None => in_data,
+    }
+    let lines: Vec<Vec<Piece>> = [[toned(p.promise, .Strong), Piece { text: " ✖ broken", tone: .Bad }, quiet("  $place")]]
     let never = match p.when { .Always => "never  ", .InTheEnd => "in the end never  " }
     for i in 0..p.never.len() { lines.push([quiet(if i == 0 { never } else { "and${spaces(letters(never) - 3)}" }), plain(m.cond_text(p.never[i]))]) }
     lines
@@ -225,11 +230,12 @@ priv fn Machine.proof_lines(m: Machine, b: Break, v: Finding) -> Vec<Vec<Piece>>
     lines.append_cloned(table(rows))
     lines
 }
-/// A response: its form, and its parts with their values as they stand in the data.
+/// A response: its form, and its parts with their values, such as `Shows, level: Half, hot: false`.
 priv fn Machine.response(m: Machine, form: u64, parts: Vec<u64>) -> str {
     let f = m.shape.forms[form]
-    if parts.is_empty() { return f.name.clone() }
-    "${f.name} {${std.text.join(["\"${f.parts[i].name}\":${f.parts[i].values[parts[i]]}" for i in 0..parts.len()], ",")}}"
+    let said: Vec<str> = [f.name.clone()]
+    for i in 0..parts.len() { said.push("${f.parts[i].name}: ${bare(f.parts[i].values[parts[i]])}") }
+    std.text.join(said, ", ")
 }
 priv fn Machine.way_text(m: Machine, way: Vec<u64>) -> str { std.text.join([m.step_name(s) for s in way], " · ") }
 /// The long list: each wrong answer that people would hear and no promise forbids, and the shortest way to hear it.
@@ -276,7 +282,7 @@ pub fn NoProof.shown(p: NoProof, m: Machine, long: bool) -> Answer {
     let shown: Vec<Vec<Piece>> = []
     for why in lines { shown.append_cloned(signed("?", .Care, why)) }
     if long { shown.append_cloned(m.heard_lines(p.tried)) }
-    block(.Unsure, m.name(), shown, p.counts.text(p.tried))
+    block(.Unsure, m.name(), shown, p.counts.with_tried(p.tried))
 }
 priv fn Machine.not_for_its(m: Machine, named: u64) -> str {
     let (criterion, promise) = m.named[named]
@@ -284,18 +290,22 @@ priv fn Machine.not_for_its(m: Machine, named: u64) -> str {
     "$name names $promise, and this promise breaks for no wrong answer of $name, and also not when $name is gone"
 }
 priv fn wrong_answers(n: u64) -> str { if n == 1 { "1 wrong answer" } else { "$n wrong answers" } }
-/// The last lines. `tried`: `.None` if no wrong answer was tried.
-pub fn Counts.text(c: Counts, tried: Option<Tried>) -> Vec<str> {
-    let end = match c.limit { .Some(limit) => ", and the walk stopped at its limit of $limit", .None => "" }
+/// What the walk reached. A number that is 0 is left out, and only that.
+priv fn Counts.text(c: Counts) -> str {
+    let cut = if c.cut == 0 { "" } else { ", ${c.cut} where a type cut the walk" }
     let cases = if c.cases == 0 { "" } else if c.cases == 1 { ", 1 case" } else { ", ${c.cases} cases" }
-    let lines: Vec<str> = ["${situations(c.situations)}, ${c.cut} where a type cut the walk$cases$end"]
-    match tried {
-        .None => lines.push("no wrong answer was tried yet"),
-        .Some(t) => {
-            lines.append_cloned(["wrong answers tried:", "  ${t.heard.len()} that people would hear and no promise forbids", "  ${t.others} more where the walk would find something else"])
-            if t.stopped > 0 { lines.push("  ${t.stopped} that stopped at the limit") }
-        },
-    }
+    let end = match c.limit { .Some(limit) => ", and the walk stopped at its limit of $limit", .None => "" }
+    "${situations(c.situations)}$cut$cases$end"
+}
+/// The last lines of HOLDS and of UNSURE. `tried`: `.None` if no wrong answer was tried. That always stands there, because without it these lines mean that each of the numbers is 0.
+priv fn Counts.with_tried(c: Counts, tried: Option<Tried>) -> Vec<str> {
+    let lines: Vec<str> = [c.text()]
+    let .Some(t) = tried else { lines.push("no wrong answer was tried yet"); return lines }
+    let numbers: Vec<str> = []
+    if !t.heard.is_empty() { numbers.push("  ${t.heard.len()} that people would hear and no promise forbids") }
+    if t.others > 0 { numbers.push("  ${t.others} where the walk would find something else") }
+    if t.stopped > 0 { numbers.push("  ${t.stopped} that stopped at the limit") }
+    if !numbers.is_empty() { lines.push("wrong answers tried:"); lines.append_cloned(numbers) }
     lines
 }
 priv fn situations(n: u64) -> str { if n == 1 { "1 situation" } else { "$n situations" } }

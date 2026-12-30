@@ -1,6 +1,6 @@
 # The airlock without its interlock
 
-An airlock has two doors, and they must never both be open. Each sentence of this plan sounds right, and still both doors can open.
+An airlock has two doors, and they must never both be open. A cleared door is ready to open, but it is not open yet. Each sentence of this plan sounds right, and still both doors can open.
 
 ![Four steps. The inner door is cleared, the outer door is cleared, the inner door opens, and the outer door opens too: both are open](../../docs/assets/airlock_without_interlock.svg)
 
@@ -16,12 +16,12 @@ The airlock is the one from [Blood's page](https://blood-lang.org/#verify), writ
 
 ![explore says BREAKS for the airlock: P1 is broken after four steps, and now the inner and the outer door are open](../../docs/assets/explore_airlock_without_interlock.svg)
 
-<details><summary>The same as text</summary>
+<details><summary>The same as text, to select and copy</summary>
 
 ```text
 ✖ [BREAKS] airlock: a promise can be broken
 
-  P1 ✖ broken  promises, line 1 (airlock.md:19)
+  P1 ✖ broken  airlock.md:19
   never  inner: Open
   and    outer: Open
 
@@ -33,8 +33,7 @@ The airlock is the one from [Blood's page](https://blood-lang.org/#verify), writ
   ✖  now                     inner: Open
                              outer: Open
 
-  9 situations, 0 where a type cut the walk
-  no wrong answer was tried yet
+  9 situations
 ```
 
 </details>

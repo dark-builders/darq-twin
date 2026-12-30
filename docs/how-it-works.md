@@ -42,12 +42,17 @@ pub enum DoorSays { Nothing, Opens { for_right_code: bool = false }, Refuses { c
 
 The second line is what people can hear from the door. Its first value is silence.
 
-**What follows, and what must never be: the rules.** They are in one data file, and each sentence of the plan becomes an **entry**. This is the entry for AC2, on three lines. In the file, each value has its own line.
+**What follows, and what must never be: the rules.** They are in one data file, and each sentence of the plan becomes an **entry**. This is the entry for AC2. The file has the same on a few more lines.
 
 ```json
-{"n": 1, "step": "SomebodyTypesWrongCode", "status": {"wrong": ["None", "One", "Two"], "open": false},
- "response": {"Refuses": {"counted": true}}, "next": {"wrong": {"after": "wrong"}},
- "source": {"doc": "locker.md", "number": "AC2", "line": 13}}
+{
+  "n": 1,
+  "step": "SomebodyTypesWrongCode",
+  "status": { "wrong": ["None", "One", "Two"], "open": false },
+  "response": { "Refuses": { "counted": true } },
+  "next": { "wrong": { "after": "wrong" } },
+  "source": { "doc": "locker.md", "number": "AC2", "line": 13 }
+}
 ```
 
 Read it beside AC2. "Closed and not locked" is `status`: the door is not open, and the count is below three. "Refuses and says that this try counted" is `response`. "One more wrong code" is `next`: the count goes to the value after it. `source` is the line of the sentence.
@@ -55,8 +60,12 @@ Read it beside AC2. "Closed and not locked" is `status`: the door is not open, a
 A promise is shorter:
 
 ```json
-{"promise": "P4", "when": "Always", "never": {"wrong": "Three", "open": true},
- "source": {"doc": "locker.md", "number": "P4", "line": 23}}
+{
+  "promise": "P4",
+  "when": "Always",
+  "never": { "wrong": "Three", "open": true },
+  "source": { "doc": "locker.md", "number": "P4", "line": 23 }
+}
 ```
 
 ## Every order
@@ -94,17 +103,16 @@ Take AC5 away. Now somebody can type a wrong code while the door is open, and no
   SomebodyTypesWrongCode has no entry in 1 situation
 
   trace: the way to the nearest one, 1 step
-  1  SomebodyTypesRightCode  answers Opens {"for_right_code":true}
+  1  SomebodyTypesRightCode  answers Opens, for_right_code: true
                              open: false → true
   ○  SomebodyTypesWrongCode  no entry for
                              wrong: None
                              open: true
 
-  5 situations, 0 where a type cut the walk
-  no wrong answer was tried yet
+  5 situations
 ```
 
-Next to each word stands what it means. The **trace** is the way there: each step, what people hear, and what it changes. The last lines count what was tried. HOLDS, below, explains them.
+Next to each word stands what it means. The **trace** is the way there: each step, what people hear, and what it changes. The last line counts the situations that the tool came to.
 
 ### BREAKS: a promise breaks in some order
 
@@ -113,12 +121,12 @@ Fill the hole with a sentence that sounds fine: "A wrong code also counts while 
 ```text
 ✖ [BREAKS] door: a promise can be broken
 
-  P4 ✖ broken  promises, line 3 (locker.md:23)
+  P4 ✖ broken  locker.md:23
   never  wrong: Three
   and    open: true
 
   trace: the shortest way, 4 steps
-  1  SomebodyTypesRightCode  answers Opens {"for_right_code":true}
+  1  SomebodyTypesRightCode  answers Opens, for_right_code: true
                              open: false → true
   2  SomebodyTypesWrongCode  wrong: None → One
   3  SomebodyTypesWrongCode  wrong: One → Two
@@ -126,8 +134,7 @@ Fill the hole with a sentence that sounds fine: "A wrong code also counts while 
   ✖  now                     wrong: Three
                              open: true
 
-  8 situations, 0 where a type cut the walk
-  no wrong answer was tried yet
+  8 situations
 ```
 
 Somebody opens the door with the right code, and then types three wrong ones. Now the door is locked, and it stands open. No single sentence is wrong. Only the order shows the mistake.
@@ -143,8 +150,7 @@ Go back to the plan as it is in the example, and let AC2 lose its condition: "A 
   ≠ AC2, flow 1, entry 1 (locker.md:13)
   ≠ AC5, flow 1, entry 1 (locker.md:18)
 
-  5 situations, 0 where a type cut the walk
-  no wrong answer was tried yet
+  5 situations
 ```
 
 ### NEVER ENDS: the software's own work goes round
@@ -158,8 +164,7 @@ Give the screen two steps of its own, each from a sentence that sounds fine alon
   ↺  ScreenTurnsOn   lit: false → true
   ↺  ScreenTurnsOff  lit: true → false
 
-  2 situations, 0 where a type cut the walk, 1 case
-  no wrong answer was tried yet
+  2 situations, 1 case
 ```
 
 The tool calls your software the product.
@@ -174,7 +179,7 @@ Add a sentence under AC3, about something that can never be: "If somebody closes
   ? nothing uses AC3, flow 1, entry 3 (locker.md:17): no way comes to it, or
     its step never happens where it fits
 
-  5 situations, 0 where a type cut the walk
+  5 situations
   no wrong answer was tried yet
 ```
 
@@ -189,10 +194,9 @@ The plan as it is in the example:
 
   P1, P2, P4 ✓ kept
 
-  5 situations, 0 where a type cut the walk
+  5 situations
   wrong answers tried:
     12 that people would hear and no promise forbids
-    0 more where the walk would find something else
 ```
 
 The last lines count what was tried. The tool made up 12 wrong answers that people would hear, such as a door that locks after the first wrong code, and no promise forbids them. The number alone is not good or bad. For each one, ask if it would hurt somebody. If it would, write a promise against it.

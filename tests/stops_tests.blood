@@ -83,7 +83,7 @@ test "with one entry for the last value, the promise about the end is checked be
     nothing.flows = [shows_for("AC1", ["P1"], ["'status': {$more}, $shows", SHOWN, "'status': {$last}"], 10), shows_for("AC1", ["P2"], ["'status': {$more}, 'next': {'tries': {'after': 'tries'}}"], 13)]
     let t = told_of(.Bell, nothing)?
     assert t.word == "BREAKS"
-    assert breaks_at(t, promise_at("P2", 2, 31)) == "SomebodyRings · LightShows · LightShows"
+    assert breaks_at(t, broken_at("P2", 31)) == "SomebodyRings · LightShows · LightShows"
     // The last try helps.
     let helps = bell()
     helps.flows[1] = shows_for("AC1", ["P2"], ["'status': {$more}, 'next': {'tries': {'after': 'tries'}}", "'status': {$last}, 'next': {'shown': {'as': 'rung'}}"], 12)
@@ -163,7 +163,7 @@ test "a promise about a step of others breaks behind the last value, as soon as 
     assert t.stops == ["SomebodyRings"]
     let answered = told_of(.Bell, sounds(["'status': {'rung': {'not': 'Often'}}, $sound, $RINGS", "'status': {'rung': 'Often'}, $sound"]))?
     assert answered.word == "BREAKS"
-    assert breaks_at(answered, promise_at("P4", 4, 33)) == "SomebodyRings · SomebodyRings · SomebodyRings"
+    assert breaks_at(answered, broken_at("P4", 33)) == "SomebodyRings · SomebodyRings · SomebodyRings"
 }
 
 // ---------- A type that stops a line of the notes
