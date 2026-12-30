@@ -40,13 +40,11 @@ In `review.rules.json`, each rule has a place: `Twin`, `LeftOut` with a reason, 
 
 `blood test` compares the list with the plan and the data. It fails and names the rule or the source if a line has moved, if a numbered rule or a point below it is not on the list, if a rule is open, if a reason or a question is missing, or if the data has no source for a rule that should be in the twin. For a rule with a number, that has to be the source of an entry, a case or a promise. A source at a step or a note isn't enough. Each line needs its own, and only a number in a heading is also covered by a line below it.
 
-It can't see everything, so look yourself:
+It can't see everything. It knows a number only as the first word of such a place, with a letter and a digit in it, and a point below a number only if it begins with `-`, `*`, `+`, `1.` or `1)` and a space. Everything else needs your own eyes, and so do these:
 
-- A rule without a number that is on no list, if it isn't a point below a number. For the test, `- AC1: The bell answers` has no number, because it isn't bold, `**AC 1**` has none, because of the space, and `### 3. Members` has none, because it has no letter.
-- The second number in one place, such as FR4 in `| FR3, FR4 | ... |`. The line goes by FR3.
+- A second rule in one line. It needs its own row and its own source, and the test doesn't notice if one is missing.
 - A sentence that changes behind the words that the list has.
 - A source that names a wrong line of the same number or heading, if this line is on the list, too.
-- Two rules in one line, if only one of them has a source.
 - A promise that only an entry names, and nothing in `promises`.
-- A table without `|` at its edges, a code block with four marks, and a heading with spaces before it.
+- A table without `|` at its edges, a code block with `~~~` or four marks, and a heading with spaces before it.
 - A file with the same name in another folder, if the twin's own is missing.

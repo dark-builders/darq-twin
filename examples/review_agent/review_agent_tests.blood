@@ -126,6 +126,8 @@ test "a source is named if its line is not there, is empty, or belongs to anothe
         sources.push((number.clone(), line))
         assert said(BELL, RULES, sources)?.contains("The source $number (bell.md:$line) is wrong")
     }
+    // AC10 begins with AC1, and is another number.
+    assert said("$BELL- **AC10** It is old.\n", RULES, [("AC1", 18)])?.contains("The source AC1 (bell.md:18) is wrong: this line belongs to AC10")
     let elsewhere = misfits([("bell.md", BELL.clone(), RULES.clone())], ["{\"source\": {\"doc\": \"door.md\", \"number\": \"AC1\", \"line\": 7}}"])?
     assert elsewhere.any({ w => w.starts_with("The source AC1 (door.md:7) is wrong") })
 }
@@ -144,6 +146,7 @@ test "a number of the plan that is not on the list is named: in bold, in a table
     let out = said(more, RULES, named())?
     for told in ["D5 (bell.md:18)", "REQ-01 (bell.md:19)", "AC3 (bell.md:20)", "AC4 (bell.md:21)", "AC5 (bell.md:22)", "AC6 (bell.md:23)", "D7 (bell.md:25)"] { assert out.contains("The rule $told is not on the list") }
     assert !out.contains("The rule AC2")
+    assert said("- **AC1** It rings.\n", "[]", [])? == "The rule AC1 (bell.md:1) is not on the list"
     // Two numbers in one place: the first one counts, without its comma.
     let two = "$BELL\n| D8, D9 | It is loud. |\n| D10, 11 | It is late. |\n- **AC7, AC8** It is old.\n"
     assert said(two, RULES, named())? == "The rule D8 (bell.md:19) is not on the list\nThe rule D10 (bell.md:20) is not on the list\nThe rule AC7 (bell.md:21) is not on the list"
@@ -201,7 +204,8 @@ test "a rule that is open, also without its question, or left out without a reas
     }
     assert said(BELL, rules_with("The bell doesn't hear it.", " "), named())? == "The rule Use (bell.md:4) is left out without a reason"
 }
-test "a line of the list without its first words, or with words that more than one line has, is named" {
+test "a line of the list with a wrong number, without its first words, or with words that more than one line has, is named" {
+    assert said(BELL, rules_with("\"D4\"", "\"D5\""), named())?.contains("The rule D5 (bell.md:12) is wrong: this line belongs to D4")
     assert said(BELL, rules_with("The bell answers", ""), named())?.contains("The rule AC1 (bell.md:7) is wrong")
     assert said(BELL, rules_with("Somebody rings", "Somebody"), named())?.contains("The rule Use (bell.md:3) is not clear")
 }
