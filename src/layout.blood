@@ -258,7 +258,7 @@ priv fn Machine.wrong_text(m: Machine, w: Wrong) -> str {
         .Next { entry, at } => (m.entry_name(entry), m.shape.facts[m.rules[entry].next[at].slot].clone()),
         .Case { case, at } => (m.case_name(case), m.shape.forms[m.cases[case].form].parts[m.cases[case].parts[at].slot].clone()),
     }
-    "$who with \"${slot.name}\" ${match w.put { .Value(v) => "= ${slot.values[v]}", .Same(f) => "the same as \"${m.shape.facts[f].name}\"", .After(f) => "the one after \"${m.shape.facts[f].name}\"" }}"
+    "$who with \"${slot.name}\" ${match w.put { .Value(v) => "= ${in_message(slot.values[v])}", .Same(f) => "the same as \"${m.shape.facts[f].name}\"", .After(f) => "the one after \"${m.shape.facts[f].name}\"" }}"
 }
 /// Why nobody knows about this island. `long`: as for a verdict.
 pub fn NoProof.shown(p: NoProof, m: Machine, long: bool) -> Answer {
@@ -326,13 +326,6 @@ pub fn Machine.about(m: Machine, about: About) -> str {
     }
 }
 
-/// Characters that nobody can see: they move the cursor, turn the reading direction, have no width, or look like a normal space. Each pair is the first and the last one of a range.
-priv const UNSEEN: Vec<(u32, u32)> = [
-    (0, 0x1f), (0x7f, 0xa0), (0xad, 0xad), (0x34f, 0x34f), (0x61c, 0x61c), (0x115f, 0x1160), (0x1680, 0x1680), (0x17b4, 0x17b5), (0x180b, 0x180f),
-    (0x2000, 0x200f), (0x2028, 0x202f), (0x205f, 0x206f), (0x2800, 0x2800), (0x3000, 0x3000), (0x3164, 0x3164), (0xfe00, 0xfe0f), (0xfeff, 0xfeff),
-    (0xffa0, 0xffa0), (0xfff0, 0xfffb), (0x13430, 0x1343f), (0x1bca0, 0x1bca3), (0x1d173, 0x1d17a), (0xe0000, 0xe0fff),
-]
-priv fn is_unseen(c: u32) -> bool { UNSEEN.any({ range => c >= range.0 && c <= range.1 }) }
 /// The number of a character as JSON writes it, such as `\u000a` for a line break. One above 0xffff has two.
 priv fn number_text(c: u32) -> str {
     if c > 0xffff { return "${number_text(0xd800 + (c - 0x10000) / 0x400)}${number_text(0xdc00 + (c - 0x10000) % 0x400)}" }

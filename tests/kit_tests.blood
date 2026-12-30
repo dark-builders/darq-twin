@@ -1095,10 +1095,12 @@ test "the reader of these tests refuses each last line that can't be true for th
     assert seam_read(hole).len() == 1
     for more in [tried, stopped, other, "$NONE_TRIED yet", "$tried\n$other"] { assert seam_read("${hole.trim()}\n$more\n").is_empty() }
     // The same for the line with the situations.
-    for (from, to) in [(", 1 case", ", 0 cases"), (", 1 case", ", 1 case, and nobody knows why"), (", 1 case", ", 1 case, and the walk stopped at its limit of 9"), ("6 situations", "6 situation"), ("6 situations, 3 where", "0 situations, 3 where"), ("6 situations, 3 where", "2 situations, 3 where")] {
+    for (from, to) in [(", 1 case", ", 0 cases"), (", 1 case", ", 1 case, and nobody knows why"), (", 1 case", ", 1 case, and the walk stopped at its limit of 9"), ("6 situations", "6 situation"), ("6 situations, 3 where a type cut the walk", "0 situations"), ("3 where", "7 where"), ("6 situations, 3 where", "2 situations, 3 where")] {
         assert holds.contains(from)
         assert seam_read(holds.replace(from, to)).is_empty()
     }
+    // A type can cut the walk in each of its situations.
+    assert seam_read(holds.replace("3 where", "6 where")).len() == 1
 }
 test "the reader of these tests needs only one space between the parts of a line" {
     let circle = bell_then([("'glow': 'Bright'", "'next': {'glow': 'Dim'}"), ("'glow': {'not': 'Bright'}", "'next': {'glow': 'Bright'}")])

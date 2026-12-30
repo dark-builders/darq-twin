@@ -302,7 +302,7 @@ priv fn said_of(shape: Shape, p: Part, form: Option<u64>, target: Slot, name: st
         if p.value("response").is_none() { wrong.push("${p.at}: \"said\" needs a response with its form in this line") }
         return .None
     }
-    let .Some(text) = name.as_str() else { wrong.push("${p.at}: \"${target.name}\" needs the name of a part, and not ${name.encode()}"); return .None }
+    let .Some(text) = name.as_str() else { wrong.push("${p.at}: \"${target.name}\" needs the name of a part, and not ${in_message(name.encode())}"); return .None }
     let .Some(part) = part_named(p.at, shape.forms[f], text, mut wrong) else { return .None }
     if same_values(p.at, target, shape.forms[f].parts[part], mut wrong) { .Some(part) } else { .None }
 }
@@ -339,7 +339,7 @@ priv fn answer_in(shape: Shape, line: Option<Line>, p: Part, mut wrong: Vec<str>
 /// The names of a status, a next status or a `never`, with what stands behind each one.
 priv fn names_in(p: Part, key: str, mut wrong: Vec<str>) -> Vec<(str, std.json.Value)> {
     let .Some(v) = p.value(key) else { return [] }
-    if !v.is_object() { wrong.push("${p.at}: \"$key\" needs names with their values, such as {\"NAME\": VALUE}, and not ${v.encode()}") }
+    if !v.is_object() { wrong.push("${p.at}: \"$key\" needs names with their values, such as {\"NAME\": VALUE}, and not ${in_message(v.encode())}") }
     pairs(v)
 }
 /// The conditions of a status or a `never`.
@@ -355,7 +355,7 @@ priv fn response_in(shape: Shape, p: Part, mut wrong: Vec<str>) -> Option<(u64, 
     let .Some(v) = p.value("response") else { return .None }
     let all = pairs(v)
     let (name, given): (str, std.json.Value) = if v.as_str() is .Some(form) { (form.clone(), .Null) } else if all.len() == 1 && all[0].1.is_object() { all[0].clone() } else {
-        wrong.push("${p.at}: a response is one form with its parts, such as {\"FORM\": {\"PART\": VALUE}}, and not ${v.encode()}")
+        wrong.push("${p.at}: a response is one form with its parts, such as {\"FORM\": {\"PART\": VALUE}}, and not ${in_message(v.encode())}")
         return .None
     }
     let .Some(form) = form_named(p.at, shape, name, mut wrong) else { return .None }
@@ -418,7 +418,7 @@ priv fn put_of(at: str, shape: Shape, target: Slot, v: std.json.Value, names: Na
 /// The place of this value in the type of `target`. If the type is refused already, nobody knows its values, and this says nothing.
 priv fn value_in(at: str, target: Slot, v: std.json.Value, mut wrong: Vec<str>) -> Option<u64> {
     let found = index_of(target.values, v.encode())
-    if found.is_none() && !target.values.is_empty() { wrong.push("$at: \"${target.name}\" can't be ${v.encode()}") }
+    if found.is_none() && !target.values.is_empty() { wrong.push("$at: \"${target.name}\" can't be ${in_message(v.encode())}") }
     found
 }
 /// What stands behind the only key of an object, if it is this key.
@@ -428,7 +428,7 @@ priv fn only(v: std.json.Value, key: str) -> Option<std.json.Value> {
 }
 /// The fact or the note behind "as" or "after".
 priv fn other_slot(at: str, shape: Shape, target: Slot, name: std.json.Value, names: Names, mut wrong: Vec<str>) -> Option<u64> {
-    let .Some(text) = name.as_str() else { wrong.push("$at: \"${target.name}\" needs the name of a fact${if names == .Facts { "" } else { " or a note" }}, and not ${name.encode()}"); return .None }
+    let .Some(text) = name.as_str() else { wrong.push("$at: \"${target.name}\" needs the name of a fact${if names == .Facts { "" } else { " or a note" }}, and not ${in_message(name.encode())}"); return .None }
     let .Some(other) = slot_named(at, shape, text, names, mut wrong) else { return .None }
     if same_values(at, target, shape.slot(other), mut wrong) { .Some(other) } else { .None }
 }

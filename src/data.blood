@@ -172,7 +172,7 @@ priv fn format_misfits(file: Part) -> Vec<str> {
 
 /// Checks one object of the format, and everything in it. `schema` is what `std.JsonSchema` says about its type.
 priv fn check_keys(p: Part, schema: std.json.Value, mut wrong: Vec<str>) {
-    if !p.v.is_object() { wrong.push("${p.at}: it can't be ${p.v.encode()}"); return }
+    if !p.v.is_object() { wrong.push("${p.at}: it can't be ${in_message(p.v.encode())}"); return }
     let known = schema.get("properties") ?? .Null
     let seen: Vec<str> = []
     for (key, v) in pairs(p.v) {
@@ -180,7 +180,7 @@ priv fn check_keys(p: Part, schema: std.json.Value, mut wrong: Vec<str>) {
         if seen.contains(key) { wrong.push("${p.at}: the key \"$key\" stands twice"); continue }
         seen.push(key.clone())
         let .Some(field) = known.get_view(key) else { wrong.push("${p.at}: the format has no key \"$key\""); continue }
-        if !is_kind(v, field) { wrong.push("${p.at}: \"$key\" can't be ${v.encode()}"); continue }
+        if !is_kind(v, field) { wrong.push("${p.at}: \"$key\" can't be ${in_message(v.encode())}"); continue }
         // A list brings the schema of its own lines. So a new list of the format is checked as soon as its type is there.
         let line = field.get("items") ?? .Null
         if kind(line) == "object" { for part in p.list(key) { check_keys(part, line, mut wrong) }; continue }
@@ -222,3 +222,33 @@ priv fn is_kind(v: std.json.Value, schema: std.json.Value) -> bool {
     }
 }
 priv fn kind(schema: std.json.Value) -> str { schema.get_view("type").and_then({ move t => t.as_str() }) ?? "" }
+
+/// Characters that nobody can see: they move the cursor, turn the reading direction, have no width, or look like a normal space. Each pair is the first and the last one of a range.
+priv const UNSEEN: Vec<(u32, u32)> = [
+    (0, 0x1f), (0x7f, 0xa0), (0xad, 0xad), (0x34f, 0x34f), (0x61c, 0x61c), (0x115f, 0x1160), (0x1680, 0x1680), (0x17b4, 0x17b5), (0x180b, 0x180f),
+    (0x2000, 0x200f), (0x2028, 0x202f), (0x205f, 0x206f), (0x2800, 0x2800), (0x3000, 0x3000), (0x3164, 0x3164), (0xfe00, 0xfe0f), (0xfeff, 0xfeff),
+    (0xffa0, 0xffa0), (0xfff0, 0xfffb), (0x13430, 0x1343f), (0x1bca0, 0x1bca3), (0x1d173, 0x1d17a), (0xe0000, 0xe0fff),
+]
+priv fn is_unseen(c: u32) -> bool { UNSEEN.any({ range => c >= range.0 && c <= range.1 }) }
+/// JSON of the data for a message. The message goes through `one_line`, which doubles a backslash in front of a `u` and writes the number of a character that nobody can see.
+/// So both stand here as they are before that, and people read the JSON as the data file writes it.
+priv fn in_message(json: str) -> str {
+    let text = ""
+    let backslashes: u64 = 0
+    // The number that a `\u` names, and how many of its four digits are still missing.
+    let (number, missing): (u32, u64) = (0, 0)
+    for c in json.chars() {
+        if missing > 0 {
+            number = number * 16 + if c <= 0x39 { c - 0x30 } else { (c | 0x20) - 0x57 }
+            missing -= 1
+            if missing == 0 { text.push_char(std.text.Char(number)) }
+            continue
+        }
+        if c == 0x5c { backslashes += 1; continue }
+        let numbered = c == 0x75 && backslashes % 2 == 1
+        text.push(std.text.repeat("\\", if c == 0x75 || is_unseen(c) { backslashes / 2 } else { backslashes }))
+        backslashes = 0
+        if numbered { number = 0; missing = 4 } else { text.push_char(c) }
+    }
+    text
+}

@@ -124,6 +124,23 @@ test "two values of a type never look the same in a trace" {
     let r = asked([an_island(Sample { types: .QuotedLook, file: "/small.json" })], [], ["schema"])?
     assert r.out.contains(r#""a\"\"b", "a\\b", "a\u007fb", "a\u0085b", "a\u200bb", "a\\u200bb", "a\udb40\udc01b""#)
 }
+test "the long list and a refusal show each value as the data file writes it" {
+    // Somebody changes the first value, and the product has to put it back. Each other value is a wrong answer that people hear.
+    let d = small([("Works", "'status': {'mark': 'FIRST'}"), ("Works", "'status': {'mark': {'not': 'FIRST'}}, 'next': {'mark': 'FIRST'}"), ("Shows", "'status': {'mark': 'FIRST'}, 'response': 'Beeps'"), ("Shows", "'status': {'mark': {'not': 'FIRST'}}")])
+    d = when_asked(d, "'next': {'mark': {'after': 'mark'}}")
+    d.flows[0].entries = [e.replace("FIRST", r#"a\"\"b"#) for e in d.flows[0].entries]
+    // Without a promise, no wrong answer is tried.
+    d.promises = [never("P1", "{'was_hot': true}", 30)]
+    let r = explored_within([(.QuotedLook, d)], .None, ["explore", "--long"])?
+    assert [h.wrong.to.clone() for h in r.told[0].heard if h.wrong.what == "mark"] == [r#""a\\b""#, r#""a\u007fb""#, r#""a\u0085b""#, r#""a\u200bb""#, r#""a\\u200bb""#, r#""a\udb40\udc01b""#, "as mark"]
+    for value in [r#""a\\u""#, r#""a\\\\u""#, r#""a\u001bu""#, r#""a\\\u001bu""#, r#""a\u200b""#, r#""a\\\u200b""#, r#""a\"\\é""#, r#"["\\u"]"#] {
+        let wrong = small([("Works", "'next': {'mark': 'VALUE'}")])
+        wrong.flows[0].entries = [e.replace("\"VALUE\"", value) for e in wrong.flows[0].entries]
+        let refused = explored([(.QuotedLook, wrong)])?
+        assert refused.code == 2
+        assert std.text.join(refused.err.lines(), " ").contains(value)
+    }
+}
 test "a long trace shows each of its steps, also behind the hundredth" {
     // No small twin has such a way, so this one is made by hand: somebody fills the kettle and pours it out, again and again.
     let m = a_machine(file_of(kettle_with([], [never("P1", "{'level': 'Empty'}", 30)])))?
