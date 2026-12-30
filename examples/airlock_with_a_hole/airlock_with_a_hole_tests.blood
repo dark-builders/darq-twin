@@ -15,7 +15,7 @@ priv fn explored(data: str) -> (u8, str) fails { std.sys.IoError, std.Malformed 
         (code, std.sys.Stdio.Capture.stdout_text()?)
     }
 }
-test "without a sentence for a cleared door beside an open one each door has a hole, and with that sentence the airlock holds" {
+test "without a sentence for a ready door beside an open one each door has a hole, and with that sentence the airlock holds" {
     let data = provide { std.sys.SystemFs } { own_data()? }
     let (code, out) = explored(data)?
     assert code == 1
@@ -23,8 +23,8 @@ test "without a sentence for a cleared door beside an open one each door has a h
     for door in ["Inner", "Outer"] { assert out.contains("SomebodyWorks${door}Door has no entry in 1 situation") }
     // The missing sentence, once for each door, behind the last entry of AC2.
     let source = "\"source\": {\"doc\": \"airlock.md\", \"number\": \"AC2\", \"line\": 14}"
-    let inner = "{\"n\": 3, \"step\": \"SomebodyWorksInnerDoor\", \"status\": {\"inner\": \"Cleared\", \"outer\": \"Open\"}, \"next\": {\"inner\": \"Cleared\"}, $source}"
-    let outer = "{\"n\": 4, \"step\": \"SomebodyWorksOuterDoor\", \"status\": {\"outer\": \"Cleared\", \"inner\": \"Open\"}, \"next\": {\"outer\": \"Cleared\"}, $source}"
+    let inner = "{\"n\": 3, \"step\": \"SomebodyWorksInnerDoor\", \"status\": {\"inner\": \"Ready\", \"outer\": \"Open\"}, \"next\": {\"inner\": \"Ready\"}, $source}"
+    let outer = "{\"n\": 4, \"step\": \"SomebodyWorksOuterDoor\", \"status\": {\"outer\": \"Ready\", \"inner\": \"Open\"}, \"next\": {\"outer\": \"Ready\"}, $source}"
     let end = "\n    ]},\n    {\"criterion\": \"AC3\""
     let copy = data.replace(end, ",\n      $inner,\n      $outer$end")
     assert copy != data

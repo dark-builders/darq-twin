@@ -1,11 +1,11 @@
-/// An example: the airlock from Blood's page, without its interlock. A cleared door opens, also if the other door is open. So P1 breaks, and that is what this example shows.
+/// An example: the airlock from Blood's page, without its interlock. A ready door opens, also if the other door is open. So P1 breaks, and that is what this example shows.
 /// The plan is `airlock.md`. Here are its types, and `airlock.json` has what each sentence says.
 /// P1: the two doors are never both open.
 /// Run it in this folder: `blood run airlock_without_interlock.main -- explore`
 namespace airlock_without_interlock
 
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
-pub enum Door { Shut, Cleared, Open }
+pub enum Door { Shut, Ready, Open }
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
 @std.Json(deny_unknown_fields)
 pub struct Airlock { pub inner: Door = .Shut, pub outer: Door = .Shut }

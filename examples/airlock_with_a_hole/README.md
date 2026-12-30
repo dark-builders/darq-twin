@@ -2,18 +2,18 @@
 
 The plan of [the airlock with its interlock](../airlock_with_interlock/), without one sentence. The same four steps, and now nobody knows what the outer door does.
 
-![Four steps. The inner door is cleared, the outer door is cleared, the inner door opens, and nobody says what the outer door does](../../docs/assets/airlock_with_a_hole.svg)
+![An airlock in space, with somebody inside. Four steps: the inner door is ready, the outer door is ready, the inner door opens, and nobody says what the outer door does: the plan has a hole](../../docs/assets/airlock_with_a_hole.svg)
 
 This sentence is missing:
 
 ```diff
-  If the door is cleared and the other door is not open, it becomes open.
-- If the door is cleared and the other door is open, it stays cleared.
+  If the door is ready and the other door is not open, it becomes open.
+- If the door is ready and the other door is open, it stays ready.
 ```
 
 ## What `explore` says
 
-![explore says HOLE for the airlock: each door has no entry in one situation, where it is cleared and the other door is open](../../docs/assets/explore_airlock_with_a_hole.svg)
+![explore says HOLE for the airlock: each door has no entry in one situation, where it is ready and the other door is open](../../docs/assets/explore_airlock_with_a_hole.svg)
 
 <details><summary>The same as text, to select and copy</summary>
 
@@ -23,21 +23,21 @@ This sentence is missing:
   SomebodyWorksOuterDoor has no entry in 1 situation
 
   trace: the way to the nearest one, 3 steps
-  1  SomebodyWorksInnerDoor  inner: Shut → Cleared
-  2  SomebodyWorksOuterDoor  outer: Shut → Cleared
-  3  SomebodyWorksInnerDoor  inner: Cleared → Open
+  1  SomebodyWorksInnerDoor  inner: Shut → Ready
+  2  SomebodyWorksOuterDoor  outer: Shut → Ready
+  3  SomebodyWorksInnerDoor  inner: Ready → Open
   ○  SomebodyWorksOuterDoor  no entry for
-                             outer: Cleared
+                             outer: Ready
                              inner: Open
 
   SomebodyWorksInnerDoor has no entry in 1 situation
 
   trace: the way to the nearest one, 3 steps
-  1  SomebodyWorksInnerDoor  inner: Shut → Cleared
-  2  SomebodyWorksOuterDoor  outer: Shut → Cleared
-  3  SomebodyWorksOuterDoor  outer: Cleared → Open
+  1  SomebodyWorksInnerDoor  inner: Shut → Ready
+  2  SomebodyWorksOuterDoor  outer: Shut → Ready
+  3  SomebodyWorksOuterDoor  outer: Ready → Open
   ○  SomebodyWorksInnerDoor  no entry for
-                             inner: Cleared
+                             inner: Ready
                              outer: Open
 
   8 situations
@@ -49,7 +49,7 @@ The exit code is 1, because this example is wrong on purpose.
 
 ## What to look at
 
-- **The question to the owner of the plan.** One door is open, the other one is cleared, and somebody works the cleared one. What happens? It could stay cleared, or it could open. The first answer holds, and the second one breaks P1. So the tool asks, and doesn't guess.
+- **The question to the owner of the plan.** One door is open, the other one is ready, and somebody works the ready one. What happens? It could stay ready, or it could open. The first answer holds, and the second one breaks P1. So the tool asks, and doesn't guess.
 - **Two holes, one sentence.** The missing sentence is about both doors, and each door has its own step. So the tool finds the place twice.
 
 ## Run it

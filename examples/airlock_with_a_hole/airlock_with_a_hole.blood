@@ -1,11 +1,11 @@
-/// An example: the airlock from Blood's page, with one sentence missing in its plan. The plan doesn't say what a cleared door does while the other door is open. So the twin has a hole, and that is what this example shows.
+/// An example: the airlock from Blood's page, with one sentence missing in its plan. The plan doesn't say what a ready door does while the other door is open. So the twin has a hole, and that is what this example shows.
 /// The plan is `airlock.md`. Here are its types, and `airlock.json` has what each sentence says.
 /// P1: the two doors are never both open.
 /// Run it in this folder: `blood run airlock_with_a_hole.main -- explore`
 namespace airlock_with_a_hole
 
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
-pub enum Door { Shut, Cleared, Open }
+pub enum Door { Shut, Ready, Open }
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
 @std.Json(deny_unknown_fields)
 pub struct Airlock { pub inner: Door = .Shut, pub outer: Door = .Shut }

@@ -28,7 +28,7 @@ Each line of this file ends with `\r\n`. Take the `\r` away, and don't commit th
 - **Letters:** 14px, in `ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace`. The first letter of a line stands at x = 24, and each letter is 8.43 wide. The first line stands at y = 38.5, and each next one 20 lower.
 - **Pieces:** each coloured piece is a `<text>` of its own, with its x and a `textLength` of 8.43 for each letter. So the columns stay straight in every font.
 - **The tag,** such as `[HOLDS]`, is a `<rect>` in its colour, 20 high, with bold letters in the colour of the ground.
-- **For people who can't see it:** `<title>` has the first line of the output, and `<desc>` has the whole output as text.
+- **For people who can't see it:** `<title>` has "What explore says: " and the first line of the output, and `<desc>` has the whole output as text.
 
 | In the output | In the picture |
 |---|---|
@@ -42,10 +42,15 @@ Each line of this file ends with `\r\n`. Take the `\r` away, and don't commit th
 
 ## The airlock pictures
 
-`airlocks.svg` and the three `airlock_*.svg` show the doors at the start and after each of the four steps. They have the same width, ground and letters. They only change if the plan of an airlock changes.
+The three `airlock_*.svg` show an airlock in space, and each one plays its four steps once. `airlocks.svg` shows the fourth step of the three plans, and doesn't move. They only change if the plan of an airlock changes.
 
-- A door is a bar in the wall: grey `#8c958a` if it is shut, cyan `#4cc9f0` if it is cleared. An open door is magenta `#d946ef`, with a gap in the middle. A door that the plan says nothing about is a dashed amber line.
-- The wall is `#2e3644`. At the last step it has the colour of the result: red, green or amber.
+- **Size:** 1600 wide, so that the words are large on a small screen, too. The three are 900 high, and `airlocks.svg` is 860 high. The ground is `#07090b`, and the letters are the ones of the other pictures.
+- **The station** is a thin grey outline with two walls. A door is a bar in its doorway: grey `#8c958a` if it is shut, white `#f2f5f2` if it is ready. An open door has swung aside. A door that the plan says nothing about is a dashed amber line.
+- **Inside** are small squares for the air, and a person of cyan squares, `#4cc9f0`. Outside, in the three that move, are stars and a large moon, and the air and the person move over it. None of this is in the plan: it shows why the promise is there.
+- **The words:** the first line says what the picture is about, and the rule in it is underlined. It has a `textLength`, so that the underline fits in every font. Each door has its name above it, and the name never changes: the door itself shows its state. Each step gets one short line below the station, such as "1 inner door ready", and these lines stay. To the right of them stands the result with its sign, in red, green or amber. It is the last thing that appears. In `airlocks.svg` the name of the plan, its fourth step and its result stand to the right of each station.
+- **The lowest part stays empty.** So nothing is hidden when the picture is shown as a video, and a player lays its controls over it.
+- **"blocked"** is a word of the picture only. In the twin, the outer door stays `Ready` and doesn't open. In the picture it tries, and goes back.
+- **It plays once and rests.** Only one thing changes at a time: a line appears, and then the picture moves. Nothing jumps: a line fades in, a door swings, and the air and the person speed up and slow down. What the file draws without its animations is the last moment, with every line. So a reader who asked for less motion sees the whole story, and `prefers-reduced-motion` only has to switch the animations off.
 
 ## Look at it
 
