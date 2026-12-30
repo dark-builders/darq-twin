@@ -1,0 +1,44 @@
+# The review agent
+
+An AI agent that reviews pull requests. While it reads, the author pushes, somebody merges, reading fails, or an answer of GitHub gets lost.
+
+This example also has what every twin of a real plan should have: a list of the rules of its plan, and a test that compares the plan, the list and the data.
+
+| File | What |
+|---|---|
+| `review.md` | The plan: eight criteria and five promises |
+| `review_agent.blood` | The types |
+| `review.json` | The rules |
+| `review.rules.json` | The list: for each rule of the plan its line, its first words, and its place |
+| `rules_tests.blood` | The test that compares them. Copy it for your own twin, and change the names at its top. |
+| `review_agent_tests.blood` | Tests that the twin holds, that each criterion counts, and that the test above sees each mistake |
+
+## Run it
+
+The example runs from a clone of this repository:
+
+```sh
+git clone https://github.com/dark-builders/darq-twin
+cd darq-twin/examples/review_agent
+blood run -- explore
+```
+
+```text
+✔ HOLDS       review agent
+╰ 37 situations, 0 where a type cut the walk, wrong answers tried: 1 that people would hear and no promise forbids, 1 more where the walk would find something else
+```
+
+## What to look at
+
+- **A push after a merge.** It is easy to forget. Line 6 of the plan says that nothing happens then, and entry 2 of `others` says the same. Without the two, `explore` says HOLE after `SomebodyMerges`.
+- **Time in between.** The fact `posted` is the time between a review and GitHub's answer to it. If the answer gets lost, the reviewer tries again, and AC5 says what happens then.
+- **The wrong answer that is left.** `blood run -- explore --long` shows it: an issue about a commit without a bug. The plan makes no promise about that. Would it hurt somebody? Then it needs one.
+
+## The list and its test
+
+In `review.rules.json`, each rule has a place: `Twin`, `LeftOut` with a reason, or `Open`. `blood test` fails and names the rule or the source if a line has moved, if a numbered rule is not on the list, if a rule is open, or if no source in the data names a rule that should be in the twin.
+
+It can't see two things, so look yourself:
+
+- A rule without a number that nobody wrote on the list.
+- A source that names the wrong line below the right heading. So give each rule a number.

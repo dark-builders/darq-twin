@@ -1,0 +1,47 @@
+/// An example: an AI agent that reviews pull requests, while people push and merge.
+/// The plan is `review.md`. Here are its types, `review.json` has what each sentence says, and `review.rules.json` says where each rule is.
+/// Run it in this folder: `blood run review_agent.main -- explore`
+namespace review_agent
+
+/// What the reviewer does with the one commit that it works on.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Work { None, Reading, FoundBug, FoundNoBug }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct PullRequest {
+    pub merged: bool = false,
+    /// The newest commit waits for the reviewer. A review that runs at the same time is about an older one.
+    pub waits: bool = true,
+    pub work: Work = .None,
+    /// The review of this commit is on GitHub.
+    pub posted: bool = false,
+    /// There is an issue about an earlier commit.
+    pub issue: bool = false,
+}
+
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Commit { None, Newest, Older }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum Found { Nothing, Bug, NoBug }
+/// What the promises remember, whatever the reviewer believes.
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+@std.Json(deny_unknown_fields)
+pub struct ReviewNotes {
+    /// The commit that the reviewer began with last.
+    pub in_work: Commit = .None,
+    pub newest_read: bool = false,
+    /// What the reviewer read and nobody got yet.
+    pub owed: Found = .Nothing,
+    pub wrong_commit: bool = false,
+    pub no_issue: bool = false,
+    pub twice: bool = false,
+}
+
+@derive(Copy, Eq, std.Variants, std.Json, std.JsonSchema)
+pub enum ReviewStep { AuthorPushes, SomebodyMerges, ReadingFails, GitHubAnswers, ReviewerReads, ReviewerFindsBug, ReviewerFindsNoBug, ReviewerPosts }
+@derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
+pub enum ReviewerSays { Nothing, Posts { on: Commit = .None, issue: bool = false } }
+
+pub fn islands() -> Vec<darq_twin.Island> { [darq_twin.island<PullRequest, ReviewNotes, ReviewStep, ReviewerSays>(PullRequest {}, ReviewNotes {}, "review.json")] }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } { darq_twin.run(islands(), std.os.args()) }

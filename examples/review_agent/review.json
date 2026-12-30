@@ -1,0 +1,75 @@
+{
+  "island": "review agent",
+  "steps": [
+    {"name": "AuthorPushes", "by": "Others", "source": {"doc": "review.md", "number": "Use", "line": 6}},
+    {"name": "SomebodyMerges", "by": "Others", "source": {"doc": "review.md", "number": "Use", "line": 7}},
+    {"name": "ReadingFails", "by": "Others", "source": {"doc": "review.md", "number": "Use", "line": 8}},
+    {"name": "GitHubAnswers", "by": "Others", "source": {"doc": "review.md", "number": "Use", "line": 9}},
+    {"name": "ReviewerReads", "by": "Product", "source": {"doc": "review.md", "number": "Use", "line": 10}},
+    {"name": "ReviewerFindsBug", "by": "Product", "source": {"doc": "review.md", "number": "Use", "line": 10}},
+    {"name": "ReviewerFindsNoBug", "by": "Product", "source": {"doc": "review.md", "number": "Use", "line": 10}},
+    {"name": "ReviewerPosts", "by": "Product", "answers": ["Posts"], "source": {"doc": "review.md", "number": "Use", "line": 10}}
+  ],
+  "others": [
+    {"n": 1, "step": "AuthorPushes", "status": {"merged": false, "work": "None"}, "next": {"waits": true}, "source": {"doc": "review.md", "number": "Use", "line": 6}},
+    {"n": 2, "step": "AuthorPushes", "status": {"merged": true}, "source": {"doc": "review.md", "number": "Use", "line": 6}},
+    {"n": 3, "step": "SomebodyMerges", "status": {"merged": false}, "next": {"merged": true}, "source": {"doc": "review.md", "number": "Use", "line": 7}},
+    {"n": 4, "step": "SomebodyMerges", "status": {"merged": true}, "source": {"doc": "review.md", "number": "Use", "line": 7}},
+    {"n": 5, "step": "ReadingFails", "status": {"work": {"not": "Reading"}}, "source": {"doc": "review.md", "number": "Use", "line": 8}},
+    {"n": 6, "step": "GitHubAnswers", "status": {"posted": true}, "next": {"work": "None", "posted": false}, "source": {"doc": "review.md", "number": "Use", "line": 9}},
+    {"n": 7, "step": "GitHubAnswers", "status": {"posted": false}, "source": {"doc": "review.md", "number": "Use", "line": 9}}
+  ],
+  "flows": [
+    {"criterion": "AC1", "promises": ["P1"], "entries": [
+      {"n": 1, "step": "ReviewerPosts", "status": {"work": ["FoundBug", "FoundNoBug"], "posted": false, "waits": false}, "response": {"Posts": {"on": "Newest"}}, "source": {"doc": "review.md", "number": "AC1", "line": 13}}
+    ]},
+    {"criterion": "AC2", "promises": ["P1"], "entries": [
+      {"n": 1, "step": "ReviewerPosts", "status": {"work": ["FoundBug", "FoundNoBug"], "posted": false, "waits": true}, "response": {"Posts": {"on": "Older"}}, "source": {"doc": "review.md", "number": "AC2", "line": 14}}
+    ]},
+    {"criterion": "AC3", "promises": ["P2"], "entries": [
+      {"n": 1, "step": "AuthorPushes", "status": {"merged": false, "work": {"not": "None"}}, "next": {"waits": true}, "source": {"doc": "review.md", "number": "AC3", "line": 15}}
+    ]},
+    {"criterion": "AC4", "promises": ["P3"], "entries": [
+      {"n": 1, "step": "ReviewerPosts", "status": {"work": "FoundBug", "posted": false, "merged": true, "issue": false}, "response": {"Posts": {"issue": true}}, "next": {"issue": true}, "source": {"doc": "review.md", "number": "AC4", "line": 16}}
+    ]},
+    {"criterion": "AC5", "promises": ["P4"], "entries": [
+      {"n": 1, "step": "ReviewerPosts", "status": {"work": ["FoundBug", "FoundNoBug"], "posted": false}, "next": {"posted": true}, "source": {"doc": "review.md", "number": "AC5", "line": 17}},
+      {"n": 2, "step": "ReviewerPosts", "status": {"posted": true}, "next": {"work": "None", "posted": false}, "source": {"doc": "review.md", "number": "AC5", "line": 18}}
+    ]},
+    {"criterion": "AC6", "promises": ["P3"], "entries": [
+      {"n": 1, "step": "ReviewerPosts", "status": {"work": "FoundBug", "posted": false, "merged": true, "issue": true}, "response": {"Posts": {"issue": true}}, "source": {"doc": "review.md", "number": "AC6", "line": 19}}
+    ]},
+    {"criterion": "AC7", "promises": ["P2"], "entries": [
+      {"n": 1, "step": "ReadingFails", "status": {"work": "Reading"}, "next": {"work": "None", "waits": true}, "source": {"doc": "review.md", "number": "AC7", "line": 20}}
+    ]},
+    {"criterion": "AC8", "promises": ["P2", "P5"], "entries": [
+      {"n": 1, "step": "ReviewerReads", "status": {"work": "None", "waits": true}, "next": {"work": "Reading", "waits": false}, "source": {"doc": "review.md", "number": "AC8", "line": 22}},
+      {"n": 2, "step": "ReviewerFindsBug", "status": {"work": "Reading"}, "next": {"work": "FoundBug"}, "source": {"doc": "review.md", "number": "AC8", "line": 23}},
+      {"n": 3, "step": "ReviewerFindsNoBug", "status": {"work": "Reading"}, "next": {"work": "FoundNoBug"}, "source": {"doc": "review.md", "number": "AC8", "line": 23}},
+      {"n": 4, "step": "ReviewerReads", "status": {"waits": false}, "source": {"doc": "review.md", "number": "AC8", "line": 24}},
+      {"n": 5, "step": "ReviewerReads", "status": {"work": {"not": "None"}}, "source": {"doc": "review.md", "number": "AC8", "line": 24}},
+      {"n": 6, "step": "ReviewerFindsBug", "status": {"work": {"not": "Reading"}}, "source": {"doc": "review.md", "number": "AC8", "line": 24}},
+      {"n": 7, "step": "ReviewerFindsNoBug", "status": {"work": {"not": "Reading"}}, "source": {"doc": "review.md", "number": "AC8", "line": 24}},
+      {"n": 8, "step": "ReviewerPosts", "status": {"work": ["None", "Reading"]}, "source": {"doc": "review.md", "number": "AC8", "line": 24}}
+    ]}
+  ],
+  "notes": [
+    {"steps": ["ReviewerReads"], "status": {"work": "None", "waits": true}, "next": {"in_work": "Newest"}, "source": {"doc": "review.md", "number": "P1", "line": 27}},
+    {"steps": ["AuthorPushes"], "status": {"merged": false, "in_work": "Newest"}, "next": {"in_work": "Older"}, "source": {"doc": "review.md", "number": "P1", "line": 27}},
+    {"steps": ["ReviewerPosts"], "response": {"Posts": {"on": {"not": {"as": "in_work"}}}}, "next": {"wrong_commit": true}, "source": {"doc": "review.md", "number": "P1", "line": 27}},
+    {"steps": ["ReviewerFindsBug", "ReviewerFindsNoBug"], "status": {"work": "Reading", "in_work": "Newest"}, "next": {"newest_read": true}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
+    {"steps": ["AuthorPushes"], "status": {"merged": false}, "next": {"newest_read": false}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
+    {"steps": ["ReviewerPosts"], "status": {"owed": "Bug", "merged": true}, "response": {"Posts": {"issue": false}}, "next": {"no_issue": true}, "source": {"doc": "review.md", "number": "P3", "line": 29}},
+    {"steps": ["ReviewerPosts"], "status": {"owed": "Nothing"}, "response": {"Posts": {}}, "next": {"twice": true}, "source": {"doc": "review.md", "number": "P4", "line": 30}},
+    {"steps": ["ReviewerFindsBug"], "status": {"work": "Reading"}, "next": {"owed": "Bug"}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
+    {"steps": ["ReviewerFindsNoBug"], "status": {"work": "Reading"}, "next": {"owed": "NoBug"}, "source": {"doc": "review.md", "number": "P5", "line": 31}},
+    {"steps": ["ReviewerPosts"], "response": {"Posts": {}}, "next": {"owed": "Nothing"}, "source": {"doc": "review.md", "number": "P5", "line": 31}}
+  ],
+  "promises": [
+    {"promise": "P1", "when": "Always", "never": {"wrong_commit": true}, "source": {"doc": "review.md", "number": "P1", "line": 27}},
+    {"promise": "P2", "when": "InTheEnd", "never": {"newest_read": false}, "source": {"doc": "review.md", "number": "P2", "line": 28}},
+    {"promise": "P3", "when": "Always", "never": {"no_issue": true}, "source": {"doc": "review.md", "number": "P3", "line": 29}},
+    {"promise": "P4", "when": "Always", "never": {"twice": true}, "source": {"doc": "review.md", "number": "P4", "line": 30}},
+    {"promise": "P5", "when": "Always", "never": {"work": "None", "owed": {"not": "Nothing"}}, "source": {"doc": "review.md", "number": "P5", "line": 31}}
+  ]
+}
