@@ -14,13 +14,13 @@ In the picture, a capability is a step, and the world is all facts at one moment
 
 ## A first look
 
-A plan says what the software does (its criteria, AC) and what must never be (its promises, P). This one is for [an airlock](examples/airlock_without_interlock/), with an inner door and an outer door. Both start shut. A cleared door is ready to open, but it is not open yet. It is the airlock from [Blood's page](https://blood-lang.org/#verify), written here as a plan:
+A plan says what the software does (its criteria, AC) and what must never be (its promises, P). This one is for [an airlock](examples/airlock_without_interlock/), with an inner door and an outer door. Both start shut. A ready door may open, but it is not open yet. It is the airlock from [Blood's page](https://blood-lang.org/#verify), written here as a plan:
 
-> - **AC1** A shut door is cleared. (P1)
->   - If the door is shut and the other door is not open, it becomes cleared.
+> - **AC1** A shut door gets ready. (P1)
+>   - If the door is shut and the other door is not open, it becomes ready.
 >   - If the door is shut and the other door is open, it stays shut.
-> - **AC2** A cleared door is opened.
->   - If the door is cleared, it becomes open.
+> - **AC2** A ready door is opened.
+>   - If the door is ready, it becomes open.
 > - **AC3** An open door is shut.
 >   - If the door is open, it becomes shut.
 > - **P1** The two doors are never both open.
@@ -50,10 +50,10 @@ darq-twin says:
   and    outer: Open
 
   trace: the shortest way, 4 steps
-  1  SomebodyWorksInnerDoor  inner: Shut → Cleared
-  2  SomebodyWorksOuterDoor  outer: Shut → Cleared
-  3  SomebodyWorksInnerDoor  inner: Cleared → Open
-  4  SomebodyWorksOuterDoor  outer: Cleared → Open
+  1  SomebodyWorksInnerDoor  inner: Shut → Ready
+  2  SomebodyWorksOuterDoor  outer: Shut → Ready
+  3  SomebodyWorksInnerDoor  inner: Ready → Open
+  4  SomebodyWorksOuterDoor  outer: Ready → Open
   ✖  now                     inner: Open
                              outer: Open
 
@@ -62,15 +62,19 @@ darq-twin says:
 
 </details>
 
-Both doors are cleared before either one opens. The inner door opens first. Then the outer door opens, because nobody checks the other door again. Now both doors stand open, and P1 breaks.
+The same four steps, as a picture:
 
-So the plan gets an interlock. Only AC2 changes: a cleared door checks the other door again before it opens.
+![An airlock in space, with somebody inside. Four steps: the inner door is ready, the outer door is ready, the inner door opens, and the outer door opens too. Both are open, and the air and the person are pulled out: broken after 4 steps](docs/assets/airlock_without_interlock.svg)
 
-> - **AC2** A cleared door is opened. (P1)
->   - If the door is cleared and the other door is not open, it becomes open.
->   - If the door is cleared and the other door is open, it stays cleared.
+Both doors are ready before either one opens. The inner door opens first. Then the outer door opens, because nobody checks the other door again. Now both doors stand open, and P1 breaks.
 
-With the same four steps, the outer door now stays cleared. [The airlock with its interlock](examples/airlock_with_interlock/) tries all 8 situations, and the word is HOLDS.
+So the plan gets an interlock. Only AC2 changes: a ready door checks the other door again before it opens.
+
+> - **AC2** A ready door is opened. (P1)
+>   - If the door is ready and the other door is not open, it becomes open.
+>   - If the door is ready and the other door is open, it stays ready.
+
+With the same four steps, the outer door now stays ready. [The airlock with its interlock](examples/airlock_with_interlock/) tries all 8 situations, and the word is HOLDS.
 
 The last lines of the output count what was tried. [What HOLDS means](docs/what-holds-means.md#what-the-numbers-say) explains each number.
 

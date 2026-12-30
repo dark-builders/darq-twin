@@ -1,15 +1,15 @@
 # The airlock with its interlock
 
-The repaired plan of [the airlock without its interlock](../airlock_without_interlock/). The same four steps, and now the outer door stays cleared, because the inner one is open.
+The repaired plan of [the airlock without its interlock](../airlock_without_interlock/). The same four steps, and now the outer door stays ready, because the inner one is open. The picture calls that blocked.
 
-![Four steps. The inner door is cleared, the outer door is cleared, the inner door opens, and the outer door stays cleared](../../docs/assets/airlock_with_interlock.svg)
+![An airlock in space, with somebody inside. Four steps: the inner door is ready, the outer door is ready, the inner door opens, and the outer door checks again and is blocked. The person and the air stay inside in this scene. Whatever the order of the steps, the two doors are never both open](../../docs/assets/airlock_with_interlock.svg)
 
-Only the rule for a cleared door, AC2, is different. That is the interlock:
+Only the rule for a ready door, AC2, is different. That is the interlock:
 
 ```diff
-- If the door is cleared, it becomes open.
-+ If the door is cleared and the other door is not open, it becomes open.
-+ If the door is cleared and the other door is open, it stays cleared.
+- If the door is ready, it becomes open.
++ If the door is ready and the other door is not open, it becomes open.
++ If the door is ready and the other door is open, it stays ready.
 ```
 
 ## What `explore` says
@@ -31,7 +31,7 @@ Only the rule for a cleared door, AC2, is different. That is the interlock:
 ## What to look at
 
 - **One situation less.** Without the interlock there are 9 situations, and in one of them both doors are open. Now no order leads there.
-- **"It stays shut" and "it stays cleared".** The plan says that the door stays as it is, so the entry says it too, such as `"next": {"inner": "Cleared"}`. Without these four values the word is UNSURE: no wrong answer breaks P1, so P1 proves nothing. [The guide](../../docs/new-twin.md#6-what-each-word-asks-of-you) has the same with a garage door.
+- **"It stays shut" and "it stays ready".** The plan says that the door stays as it is, so the entry says it too, such as `"next": {"inner": "Ready"}`. Without these four values the word is UNSURE: no wrong answer breaks P1, so P1 proves nothing. [The guide](../../docs/new-twin.md#6-what-each-word-asks-of-you) has the same with a garage door.
 - **A product that says nothing.** `AirlockSays` has only `Nothing`. The doors move, and nobody hears an answer.
 
 ## Run it
@@ -53,4 +53,4 @@ If your Blood is newer than the version that this repository names, it asks once
 | `airlock.md` | The plan: three criteria and one promise |
 | `airlock_with_interlock.blood` | The types |
 | `airlock.json` | The rules |
-| `airlock_with_interlock_tests.blood` | A test that the twin holds, and that a cleared door that opens beside an open one breaks P1 |
+| `airlock_with_interlock_tests.blood` | A test that the twin holds, and that a ready door that opens beside an open one breaks P1 |

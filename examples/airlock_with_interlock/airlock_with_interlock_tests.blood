@@ -15,14 +15,14 @@ priv fn explored(data: str) -> (u8, str) fails { std.sys.IoError, std.Malformed 
         (code, std.sys.Stdio.Capture.stdout_text()?)
     }
 }
-test "with the interlock the airlock holds with 8 situations, and a cleared door that opens beside an open one breaks P1" {
+test "with the interlock the airlock holds with 8 situations, and a ready door that opens beside an open one breaks P1" {
     let data = provide { std.sys.SystemFs } { own_data()? }
     let (code, out) = explored(data)?
     assert code == 0
     assert out.contains(" [HOLDS] ")
     // Each of the three states of one door with each of the other, but for both doors open.
     assert out.contains(" 8 situations\n")
-    let copy = data.replace("\"status\": {\"inner\": \"Cleared\", \"outer\": \"Open\"}, \"next\": {\"inner\": \"Cleared\"}", "\"status\": {\"inner\": \"Cleared\", \"outer\": \"Open\"}, \"next\": {\"inner\": \"Open\"}")
+    let copy = data.replace("\"status\": {\"inner\": \"Ready\", \"outer\": \"Open\"}, \"next\": {\"inner\": \"Ready\"}", "\"status\": {\"inner\": \"Ready\", \"outer\": \"Open\"}, \"next\": {\"inner\": \"Open\"}")
     assert copy != data
     let (wrong, text) = explored(copy)?
     assert wrong == 1

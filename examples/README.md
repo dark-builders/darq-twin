@@ -12,7 +12,9 @@ Each folder is a complete twin: a plan, its types, its data, a test, and a page 
 
 ## One airlock, three plans
 
-![The same four steps in three plans. Without the interlock both doors are open at the end. With the interlock the outer door stays cleared. With a hole in the plan nobody says what the outer door does](../docs/assets/airlocks.svg)
+![The fourth step in three plans. Before it, the inner door is open and the outer door is ready. Without the interlock the outer door opens, and the air and the person are pulled out: the promise is broken. With the interlock the outer door is blocked from opening, so it stays ready: the promise is kept. With a hole in the plan nobody says what the outer door does](../docs/assets/airlocks.svg)
+
+Before the fourth step, the inner door is open and the outer door is ready. The interlock blocks the outer door from opening, so it stays ready.
 
 The three airlocks have the same types, so compare their plans and their data. Two of them are wrong on purpose, so that you can see what the tool says then.
 
