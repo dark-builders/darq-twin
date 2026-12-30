@@ -1,5 +1,5 @@
 /// What all tests share: the small twins, how a test writes a data file, and how it runs the tool.
-/// Only the functions of the seam know the tool, but for one test of the highest exit code. A test says what it wants with `Draft`, `Run`, `Told` and `Seen`.
+/// Most tests reach the tool only through the functions of the seam, and a few call `run` or the core themselves. A test says what it wants with `Draft`, `Run`, `Told` and `Seen`.
 namespace darq_twin
 
 // ---------- The kettle: a small twin that is right

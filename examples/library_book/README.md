@@ -2,7 +2,7 @@
 
 The shortest complete twin in this repository: a library that reminds a member about a late book.
 
-Here the software does a step by itself: the library looks for a late book and sends a reminder. In [the parcel locker](../parcel_locker/), the software only answers what people do.
+Here the software does a step by itself: the library looks for a late book and sends a reminder. In [the parcel locker](../parcel_locker/), the door only answers what people do.
 
 | File | What |
 |---|---|
@@ -20,6 +20,8 @@ git clone https://github.com/dark-builders/darq-twin
 cd darq-twin/examples/library_book
 blood run -- explore
 ```
+
+If your Blood is newer than the version that this repository names, it asks once if it may download that one. Answer `y`.
 
 ```text
 ✔ HOLDS       library book

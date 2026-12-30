@@ -47,8 +47,7 @@ test "work that goes round through the first step of the types never ends" {
 /// The same lamp, and `steps` has no line for this step.
 priv fn without_line(step: str) -> str {
     let kept: Vec<str> = [l.clone() for l in blinking().split("\n") if !l.starts_with("{\"name\":\"$step\"")]
-    let text = std.text.join(kept, "\n")
-    text.replace("},\n\"others\"", "}],\n\"others\"").replace("}]],", "}],")
+    std.text.join(kept, "\n")
 }
 test "the first step of the types without a line in steps is refused" {
     let r = first_said(island<FirstLamp, FirstNotes, FirstStep, FirstSays>(FirstLamp {}, FirstNotes {}, "/lamp.json"), without_line("LampLights"))?

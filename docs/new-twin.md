@@ -58,7 +58,7 @@ Go through your plan with these questions:
 | What does a promise have to remember that is no fact of the product? | **note** | if the person knows about the empty tank |
 
 - **A step is `Product` only if the product does it by itself.** What a person, the weather or another system starts is `Others`, also if the product answers it. A timer inside the product is `Product`, such as "after a while the door closes by itself". A day that passes is `Others`.
-- **Write a promise about what people get, and not about what the product believes.** `asked` is what the pot believes, and `knows` is what the person heard. If P2 looks at `asked`, the plan with the first mistake below HOLDS.
+- **Write a promise about what people get, and not about what the product believes.** `asked` is what the pot believes, and `knows` is what the person heard. If P2 looks at `asked`, the tool doesn't find the first mistake below.
 - **An answer where no order matters is a single case.** It is tried once, alone, at the start. The greeting in [the parcel locker](../examples/parcel_locker/) is one. If something can change the answer later, it belongs in a flow.
 
 ## 3. The types
@@ -236,7 +236,7 @@ A wrong answer changes a value that an entry gives in its `response` or its `nex
 
 - **Let the product say what it did.** Give the response a part, such as `Handles { posted: bool }`. Now the entry says `"response": {"Handles": {"posted": false}}`, and the note looks for `{"Handles": {"posted": true}}` after the member has left. The tool tries `true`, and the promise breaks. The locked door of [the parcel locker](../examples/parcel_locker/) does the same with `counted`.
 - **Let a fact change earlier, if the plan says so.** "When a member leaves, the app deletes the message" is an entry with `"next": {"message": "None"}`. The tool keeps the message there, the app sends it, and the promise breaks. Name the promise at this criterion, and not at the one that sends.
-- **Let the note remember what people heard.** Try it with the flower pot. Put this one in the place of P2: "The pot never asks again while the person knows." First add `pub asked_again: bool = false` to `PotNotes`. The promise is `{"promise": "P2", "when": "Always", "never": {"asked_again": true}}`, and its note is `{"steps": ["PotAsks"], "status": {"knows": true}, "response": {"Asks": {}}, "next": {"asked_again": true}}`. The pot sets `asked` itself, so the tool tries a copy with `false` there. In this copy the pot asks again, and the promise breaks. But the note has to look at `knows`. If it looks at `asked`, the promise stays UNSURE.
+- **Let the note remember what people heard.** Try it with the flower pot. Put this one in the place of P2: "The pot never asks again while the person knows." First add `pub asked_again: bool = false` to `PotNotes`. The promise is `{"promise": "P2", "when": "Always", "never": {"asked_again": true}}`, and its note is `{"steps": ["PotAsks"], "status": {"knows": true}, "response": {"Asks": {}}, "next": {"asked_again": true}}`. Both also need their source, `"source": {"doc": "pot.md", "number": "P2", "line": 15}`. The pot sets `asked` itself, so the tool tries a copy with `false` there. In this copy the pot asks again, and the promise breaks. But the note has to look at `knows`. If it looks at `asked`, the promise stays UNSURE.
 
 If none of them fits your plan, leave the sentence to a criterion: its entry "nothing happens" disagrees with every entry that speaks there.
 

@@ -1,4 +1,4 @@
-# Runs the checks of AGENTS.md on Linux, with the version of Blood that workspace.blood names.
+# Runs the checks of AGENTS.md on Linux. BLOOD_VERSION below has to be the version in workspace.blood.
 name: check
 
 on:
@@ -20,11 +20,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      BLOOD_VERSION: "0.0.26"
+      BLOOD_VERSION: "0.0.27"
       # From SHA256SUMS.txt of that release of anomalyco/blood.
-      BLOOD_SHA256: "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6"
-      # Use the Blood that this job installs, and ask nobody.
-      BLOOD_TOOLCHAIN: "local"
+      BLOOD_SHA256: "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a"
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

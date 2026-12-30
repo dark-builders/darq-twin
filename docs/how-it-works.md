@@ -7,7 +7,7 @@ This page goes from a plan to one word, with the door of [the parcel locker](../
 1. **The plan** says in sentences what the software does, and what must never happen.
 2. **The twin** says the same as types and data. You or your coding agent write it, before the software exists.
 3. **`explore`** tries everything that can happen in the twin, in every order.
-4. **One word** comes back for each part of the software. If something is wrong, it comes with the line of the plan.
+4. **One word** comes back for each part of the software. If something is wrong, it says where: the way to it, or the line of the plan.
 
 ## The plan
 
@@ -162,12 +162,12 @@ The last line counts what was tried. The tool made up 12 wrong answers that peop
 
 The tool says HOLDS only if all of this is true:
 
-- **Every order was tried.** If a search stops at its limit, the word is UNSURE.
+- **Every order was tried.** If a search stops at its limit, the word is never HOLDS.
 - **The plan has no hole, and nothing disagrees.**
 - **No promise breaks.**
 - **Every criterion is needed.** The tool takes each one away, and then it has to find something.
 - **Everything is used.** For each entry, some order comes to the place where it fits.
-- **Every promise can break.** The tool plants **wrong answers** itself: it changes one value that the software says or does, one at a time and only in memory. Each promise has to notice at least one. A promise that can't break proves nothing.
+- **Every promise can break.** The tool plants **wrong answers** itself: it changes one value that the software says or does, one at a time and only in memory. Each promise has to break at least once: for a wrong answer, or when one criterion is gone. A promise that can't break proves nothing.
 - **The software's own work ends.**
 
 So "not checked" never looks like HOLDS. [What HOLDS means](what-holds-means.md) explains each number of the last line, and [the tool's own spec](../twin_tests/spec.md) has the exact list.
@@ -178,7 +178,7 @@ So "not checked" never looks like HOLDS. [What HOLDS means](what-holds-means.md)
 - **Your finished software.** A way that broke the plan is a good test for it, and you write that test yourself.
 - **What nobody wrote down.** [What HOLDS means](what-holds-means.md) shows nine kinds of plans that hold although something is missing.
 - **Numbers and time.** A fact is yes or no, or one value of a short list. The door counts to three with a list. "Before the reminder" can be said, and "within ten seconds" can't.
-- **Very big plans.** It tries up to 200,000 situations. Above that the word is UNSURE.
+- **Very big plans.** It tries up to 200,000 situations. Above that the word is never HOLDS.
 
 ## The words
 

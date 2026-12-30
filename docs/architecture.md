@@ -40,7 +40,7 @@ An arrow from A to B says: something in A names a function, a type or a value of
 
 - **The world is at the top only.** Nothing uses `commands.blood`, and only `commands.blood` uses `layout.blood`. No other file has `needs`, so nothing below reads a file or writes a line.
 - **The way in has one direction.** `shape.blood` uses no other file, and `data.blood` uses only `shape.blood`.
-- **Five files are one group, without layers.** All files but `holds.blood` share the namespace `darq_twin`, and Blood has no imports, so a file can name everything in its namespace. `Machine` has methods in five files, each one in the file of its topic: 37 in `machine.blood`, 12 in `walk.blood` and 10 in `wrong.blood`. Four pairs use each other:
+- **Five files are one group, without layers.** All files but `holds.blood` share the namespace `darq_twin`, and Blood has no imports, so a file can name everything in its namespace, but for a `priv fn` on a type. `Machine` has methods in five files, each one in the file of its topic: 37 in `machine.blood`, 12 in `walk.blood` and 10 in `wrong.blood`. Four pairs use each other:
   - `walk.blood` and `wrong.blood`: `Machine.explore` ends with `Machine.try_wrong_answers`. That one walks each wrong answer with `Machine.other_walk`, and it names its doubts with `Doubt`.
   - `wrong.blood` and `search.blood`: `Machine.way_to_hear` asks `Machine.search_both`. The model there, `SideBySide`, asks `Machine.both` what two products do in one step. So only `search.blood` names `verify`.
   - `wrong.blood` and `machine.blood`: `Machine.with` puts a `Wrong` into a copy of the machine. It stands next to `Machine.without`, which also makes a changed copy.
@@ -83,7 +83,7 @@ flowchart TD
 3. **"Nobody knows" is a failure, and never a value.** A walk that stopped, a proof that differs and a twin that doesn't fit are types in `fails { ... }`. No function gives back `true`, an empty text or a default for one of them. A value can get lost on its way, and Blood doesn't compile a failure that nobody handles.
 4. **Only `holds.blood` makes a HOLDS.** `explore` collects each reason against HOLDS in one list of `Doubt`. `src/holds.blood::without_doubt` is the only function that gives back a `Holds`, and `src/layout.blood::Verdict.shown` says HOLDS only for that value. So there is one place to look at, and not one in each check.
 5. **One limit.** `src/commands.blood::LIMIT` is 200,000 situations, and each walk and each search has all of it. A run has to end, and one number is easy to explain. Behind the limit nobody knows.
-6. **A proof is played again.** Before anybody sees a way, a case or a circle, `Machine.finds` goes through it step by step with `Machine.place`. If something else comes out, that is a doubt. So no proof rests only on the way that the search gave. In a run the second machine is the same one, and the tests pass another one.
+6. **A proof is played again.** Before anybody sees a way, a case or a circle, `Machine.finds` plays it again: a way step by step with `Machine.place`, and a single case with `Machine.tried`. If something else comes out, that is a doubt. So no proof rests only on the way that the search gave. In a run the second machine is the same one, and the tests pass another one.
 7. **The tool tests its own check.** A check that never fails proves nothing. So a criterion that nobody would miss is a doubt, and so is a line of a promise that breaks for no wrong answer.
 
 ## What keeps "not checked" from looking like HOLDS

@@ -58,7 +58,7 @@ Each part of the software is an **island**, such as the door and the screen of t
 | UNSURE | Nothing wrong was found, but HOLDS would say too much. It names the reason, such as a sentence that nothing uses. |
 | HOLDS | Every order was tried, and none of the five was found. |
 
-"Not checked" never looks like HOLDS. The exit code is 0 only if every island holds. It is 1 if something is wrong or nobody knows, and 2 if nothing was checked, such as when the data doesn't fit the types. [How it works](docs/how-it-works.md) shows each word on the locker.
+"Not checked" never looks like HOLDS. The exit code is 0 only if every island holds, or if you asked for the schema. It is 1 if something is wrong or nobody knows, and 2 if nothing was checked, such as when the data doesn't fit the types. [How it works](docs/how-it-works.md) shows each word on the locker.
 
 ## What it asks of you, and what it can't do
 

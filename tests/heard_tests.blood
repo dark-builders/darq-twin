@@ -215,7 +215,7 @@ test "a way to hear a wrong answer that gives another result when it is played a
 }
 
 test "explore asks on which way of the right product people hear it, also if a type stops a step only in the wrong one" {
-    // Somebody asks three times at most. With the wrong answer "Often" nobody can ask any more, so that product stays silent, and the right one beeps after the first question.
+    // Somebody can ask twice, and the type stops a third question. With the wrong answer "Often" nobody can ask any more, so that product stays silent, and the right one beeps after the first question.
     let d = when_asked(works_once("'a': 'Never'", [("Shows", "'status': {'a': 'Once'}, 'response': 'Beeps'"), ("Shows", "'status': {'a': {'not': 'Once'}}")]), "'next': {'a': {'after': 'a'}}")
     d.promises = [in_the_end("P1", "{'done': false}", 30)]
     let r = explored_within([(.Small, d)], .None, ["explore", "--long"])?

@@ -19,6 +19,8 @@ cd darq-twin/twin_tests
 blood run -- explore
 ```
 
+If your Blood is newer than the version that this repository names, it asks once if it may download that one. Answer `y`.
+
 ```text
 ✔ HOLDS       darq-twin
 ╰ 360 situations, 0 where a type cut the walk, 30 cases, wrong answers tried: 190 that people would hear and no promise forbids, 16 more where the walk would find something else

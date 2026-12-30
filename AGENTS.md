@@ -1,6 +1,6 @@
 # For coding agents
 
-darq-twin is a tool written only in Blood 0.0.26. It tries every order of the steps in a twin, which is a model of planned software as types and data, and says if its promises hold. People trust its HOLDS, so **a false pass is the worst mistake here**.
+darq-twin is a tool written only in Blood 0.0.27. It tries every order of the steps in a twin, which is a model of planned software as types and data, and says if its promises hold. People trust its HOLDS, so **a false pass is the worst mistake here**.
 
 **To make a twin of your own software, read [docs/new-twin.md](docs/new-twin.md).** The rest of this file is for a change to the tool.
 
@@ -28,7 +28,7 @@ darq-twin is a tool written only in Blood 0.0.26. It tries every order of the st
 4. Change the code.
 
 ```sh
-export BLOOD_TOOLCHAIN=0.0.26                          # only if your Blood refuses the version in workspace.blood
+blood toolchain install 0.0.27                         # once, if your Blood is another version. Your default stays as it is
 blood pkg fetch                                        # once in a fresh clone, while you are online
 blood test                                             # while you work. It runs the tests of every folder
 blood check && blood lint                              # at the end, both without a finding
@@ -40,15 +40,16 @@ blood check && blood lint                              # at the end, both withou
 - **Run a twin in its own folder,** because it reads its data from the folder where you are. From the root it ends with exit code 2.
 - **The lines of the spec are cited.** A new line in the middle moves all lines below it, and then the sources in `plan.json` are wrong. Put a new criterion at the end.
 - **GitHub runs the same commands** for each push to `main` and each pull request: `.github/workflows/check.yml`.
-- **A new version of Blood has four places:** `workspace.blood`, `package.lock` (with `blood pkg update`), the version and its checksum in `.github/workflows/check.yml`, and the lines of this file that name it.
+- **A newer Blood asks by itself** if it may download the version in `workspace.blood`. Without a terminal it stops and names the command, unless `BLOOD_TOOLCHAIN_AUTO=1` is set.
+- **A new version of Blood has five places:** `workspace.blood`, `package.lock` (with `blood pkg update`), the version and its checksum in `.github/workflows/check.yml`, the lines of this file that name it, and the first lines of `docs/blood.md`.
 - **Two numbers in `twin_tests/twin_tests.blood` count wrong answers.** If they change, look at each new one with `explore --long` before you write the new number.
 
 ## Rules for the code
 
 "Not checked" must never look like HOLDS. Blood's types take care of most of that, but only the tests see a wrong word in `layout.blood`. Keep both so.
 
-- **No verdict is a failure.** `NoProof`, `Refused`, `Stopped` and `Differs` stand in `fails { ... }`. Never give back an empty text, `true` or a default when nobody knows. A new reason is a new variant, and then the compiler shows every place that has to deal with it.
-- **`Refused` and `NoProof` end in `commands.blood`:** the first in `run_within`, with its line and exit code 2, and the second in `walked`, as the UNSURE of its island. Don't catch one earlier only to make the compiler quiet. `Stopped` and `Differs` end in `walk.blood` and `wrong.blood`. Who catches one has to turn it into a doubt, or keep the limit in the counts.
+- **No verdict is a failure.** `NoProof`, `Refused`, `Stopped`, `StoppedHearing` and `Differs` stand in `fails { ... }`. Never give back an empty text, `true` or a default when nobody knows. A new reason is a new variant, and then the compiler shows every place that has to deal with it.
+- **`Refused` and `NoProof` end in `commands.blood`:** the first in `run_within`, with its line and exit code 2, and the second in `walked`, as the UNSURE of its island. Don't catch one earlier only to make the compiler quiet. `Stopped`, `StoppedHearing` and `Differs` end in `walk.blood` and `wrong.blood`. Who catches one has to turn it into a doubt, or keep the limit in the counts.
 - **Only `holds.blood` makes a `Holds`.** Never add a second file with the namespace `darq_twin.holds`: it could make one, too, and the compiler doesn't mind.
 - **The core is pure.** Only `commands.blood` has `needs`. A rule of a twin is data, and never a function.
 - **Name the smallest service** that a function uses, such as `std.sys.Stdio`, and never `std.sys.Host`.
