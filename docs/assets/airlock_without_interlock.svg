@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 216" width="760" height="216" role="img" aria-labelledby="t d">
+<title id="t">The airlock, without the interlock</title>
+<desc id="d">An airlock with an inner and an outer door, at the start and after each of four steps. Both doors are shut. 1: the inner door is cleared. 2: the outer door is cleared. 3: the inner door opens. 4: somebody works the outer door. Without the interlock, the outer door opens too, and both doors are open: the promise is broken.</desc>
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}</style>
+<rect width="760" height="216" fill="#07090b"/>
+<text x="24.0" y="38.5" fill="#8c958a" textLength="42.1">start</text>
+<path fill="none" stroke="#2e3644" d="M54.0 74.5H124.0M54.0 137.5H124.0"/>
+<text x="32.9" y="65.0" fill="#8c958a" textLength="42.1">inner</text>
+<path fill="#8c958a" d="M47.0 74h13v64h-13z"/>
+<text x="37.1" y="158.0" fill="#8c958a" textLength="33.7">Shut</text>
+<text x="102.9" y="65.0" fill="#8c958a" textLength="42.1">outer</text>
+<path fill="#8c958a" d="M117.0 74h13v64h-13z"/>
+<text x="107.1" y="158.0" fill="#8c958a" textLength="33.7">Shut</text>
+<text x="166.4" y="38.5" fill="#4cc9f0" textLength="8.4">1</text>
+<text x="183.3" y="38.5" fill="#f2f5f2" textLength="84.3">inner door</text>
+<path fill="none" stroke="#2e3644" d="M196.4 74.5H266.4M196.4 137.5H266.4"/>
+<text x="175.3" y="65.0" fill="#8c958a" textLength="42.1">inner</text>
+<path fill="#4cc9f0" d="M189.4 74h13v64h-13z"/>
+<text x="166.9" y="158.0" fill="#4cc9f0" textLength="59.0" class="b">Cleared</text>
+<text x="245.3" y="65.0" fill="#8c958a" textLength="42.1">outer</text>
+<path fill="#8c958a" d="M259.4 74h13v64h-13z"/>
+<text x="249.5" y="158.0" fill="#8c958a" textLength="33.7">Shut</text>
+<text x="308.8" y="38.5" fill="#4cc9f0" textLength="8.4">2</text>
+<text x="325.7" y="38.5" fill="#f2f5f2" textLength="84.3">outer door</text>
+<path fill="none" stroke="#2e3644" d="M338.8 74.5H408.8M338.8 137.5H408.8"/>
+<text x="317.7" y="65.0" fill="#8c958a" textLength="42.1">inner</text>
+<path fill="#4cc9f0" d="M331.8 74h13v64h-13z"/>
+<text x="309.3" y="158.0" fill="#4cc9f0" textLength="59.0">Cleared</text>
+<text x="387.7" y="65.0" fill="#8c958a" textLength="42.1">outer</text>
+<path fill="#4cc9f0" d="M401.8 74h13v64h-13z"/>
+<text x="379.3" y="158.0" fill="#4cc9f0" textLength="59.0" class="b">Cleared</text>
+<text x="451.2" y="38.5" fill="#4cc9f0" textLength="8.4">3</text>
+<text x="468.1" y="38.5" fill="#f2f5f2" textLength="84.3">inner door</text>
+<path fill="none" stroke="#2e3644" d="M481.2 74.5H551.2M481.2 137.5H551.2"/>
+<text x="460.1" y="65.0" fill="#8c958a" textLength="42.1">inner</text>
+<path fill="#d946ef" d="M474.2 74h13v12h-13zM474.2 126h13v12h-13z"/>
+<text x="464.3" y="158.0" fill="#d946ef" textLength="33.7" class="b">Open</text>
+<text x="530.1" y="65.0" fill="#8c958a" textLength="42.1">outer</text>
+<path fill="#4cc9f0" d="M544.2 74h13v64h-13z"/>
+<text x="521.7" y="158.0" fill="#4cc9f0" textLength="59.0">Cleared</text>
+<text x="593.6" y="38.5" fill="#4cc9f0" textLength="8.4">4</text>
+<text x="610.5" y="38.5" fill="#f2f5f2" textLength="84.3">outer door</text>
+<path fill="none" stroke="#f04d4d" d="M623.6 74.5H693.6M623.6 137.5H693.6"/>
+<text x="602.5" y="65.0" fill="#8c958a" textLength="42.1">inner</text>
+<path fill="#d946ef" d="M616.6 74h13v12h-13zM616.6 126h13v12h-13z"/>
+<text x="606.7" y="158.0" fill="#d946ef" textLength="33.7">Open</text>
+<text x="672.5" y="65.0" fill="#8c958a" textLength="42.1">outer</text>
+<path fill="#d946ef" d="M686.6 74h13v12h-13zM686.6 126h13v12h-13z"/>
+<text x="676.7" y="158.0" fill="#d946ef" textLength="33.7" class="b">Open</text>
+<text x="593.6" y="184.0" fill="#f04d4d" textLength="126.4" class="b">✖ both are open</text>
+</svg>

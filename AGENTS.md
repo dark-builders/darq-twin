@@ -18,7 +18,7 @@ darq-twin is a tool written only in Blood 0.0.27. It tries every order of the st
 | `src/` | The tool |
 | `tests/` | Normal tests of the code, by topic. `kit_tests.blood` has what they share. The folders are small twins, each with one thing to show. |
 | `twin_tests/` | The tool's own spec, `spec.md`, and the same as a twin: the types in `twin.blood`, the rules in `plan.json` |
-| `examples/` | Two twins to learn from, each with its plan |
+| `examples/` | Five twins to learn from, each with its plan. Two of the three airlocks are wrong on purpose. A new example also goes into `examples/README.md`, `workspace.blood` and `tests/examples_tests.blood` |
 
 ## Change something
 
@@ -35,9 +35,11 @@ blood check && blood lint                              # at the end, both withou
 (cd twin_tests && blood run -- explore)                # has to say HOLDS
 (cd examples/library_book && blood run -- explore)     # has to say HOLDS
 (cd examples/parcel_locker && blood run -- explore)    # has to say HOLDS, twice
+(cd examples/airlock_with_interlock && blood run -- explore)   # has to say HOLDS
 ```
 
 - **Run a twin in its own folder,** because it reads its data from the folder where you are. From the root it ends with exit code 2.
+- **The output of `explore` stands in the docs.** If it changes, take each block from a new run. In the README and in `examples/`, each block also has a picture with the same text, `docs/assets/explore_*.svg`. [The pictures](docs/pictures.md) says how to make one.
 - **The lines of the spec are cited.** A new line in the middle moves all lines below it, and then the sources in `plan.json` are wrong. Put a new criterion at the end.
 - **GitHub runs the same commands** for each push to `main` and each pull request: `.github/workflows/check.yml`.
 - **A newer Blood asks by itself** if it may download the version in `workspace.blood`. Without a terminal it stops and names the command, unless `BLOOD_TOOLCHAIN_AUTO=1` is set.
@@ -60,6 +62,7 @@ blood check && blood lint                              # at the end, both withou
 ## Rules for the work
 
 - Test what a command says and its exit code, and not how it looks: no tests for colours or columns.
+- No counts of tests, lines or calls in the docs. They go stale with each change, and help no reader.
 - Use plain, short English, in texts and in what the tool prints. The README stays below 150 lines.
 - Never make a promise, a criterion or a test weaker so that something passes.
 - Ask before you add a dependency.

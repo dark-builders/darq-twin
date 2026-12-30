@@ -39,7 +39,11 @@ priv fn of_example(file: str) -> str needs { std.sys.Fs } fails { std.sys.IoErro
 
 test "each source in the data of the examples names a line of the plan, and the number that this line belongs to" {
     let none: Vec<str> = []
-    for (folder, file, doc) in [("library_book", "book.json", "book.md"), ("parcel_locker", "door.json", "locker.md"), ("parcel_locker", "screen.json", "locker.md")] {
+    let examples: Vec<(str, str, str)> = [
+        ("library_book", "book.json", "book.md"), ("parcel_locker", "door.json", "locker.md"), ("parcel_locker", "screen.json", "locker.md"),
+        ("airlock_without_interlock", "airlock.json", "airlock.md"), ("airlock_with_interlock", "airlock.json", "airlock.md"), ("airlock_with_a_hole", "airlock.json", "airlock.md"),
+    ]
+    for (folder, file, doc) in examples {
         let (data, plan) = provide { std.sys.SystemFs } { (of_example("$folder/$file")?, of_example("$folder/$doc")?) }
         assert !sources_in(std.json.Value.parse(data)?)?.is_empty()
         assert misplaced(data, doc, plan)? == none

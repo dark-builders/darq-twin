@@ -27,7 +27,9 @@ test "the long list names the part or the fact that is wrong, its value, and the
     assert t.heard.len() == named.len()
     for (who, what, to) in named { assert t.heard.any({ h => h.wrong == ToldWrong { who: who.clone(), what: what.clone(), to: to.clone() } }) }
 }
-test "the long list changes neither the word, nor the reasons, nor the last line, nor the exit code" {
+/// The lines that say something, without the long list and its title.
+priv fn without_list(r: Run) -> Vec<str> { [l.clone() for l in r.flat.lines() if l.trim() != "" && !l.starts_with("  ▸ ") && !l.contains(LIST)] }
+test "the long list changes neither the word, nor the reasons, nor the last lines, nor the exit code" {
     let unsure = bell_with_gaps()
     unsure.promises.push(never("P4", CANT_BREAK, 33))
     let broken = bell()
@@ -43,7 +45,7 @@ test "the long list changes neither the word, nor the reasons, nor the last line
         assert long.told[0].last == short.told[0].last
         assert long.code == short.code
         // Without the list, the text is the same.
-        assert [l.clone() for l in long.out.lines() if !l.contains(LISTED.0)] == [l.clone() for l in short.out.lines()]
+        assert without_list(long) == without_list(short)
     }
 }
 test "each island has its own long list" {

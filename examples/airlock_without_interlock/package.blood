@@ -1,0 +1,8 @@
+/// An example to learn from: the airlock from Blood's page, without its interlock. It breaks its promise on purpose. Its plan is `airlock.md`.
+Package {
+    name: "airlock_without_interlock"
+    version: "0.1.0"
+    entry: "airlock_without_interlock.main"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "darq_twin", source: .Path { path: "../.." }, caps: [.Fs, .Stdio] }]
+}

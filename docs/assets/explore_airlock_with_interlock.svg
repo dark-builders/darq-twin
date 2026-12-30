@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 148" width="760" height="148" role="img" aria-labelledby="t d">
+<title id="t">What explore says: ✓ [HOLDS] airlock: each promise is kept, in every order of the steps</title>
+<desc id="d">✓ [HOLDS] airlock: each promise is kept, in every order of the steps
+
+  P1 ✓ kept
+
+  8 situations</desc>
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}</style>
+<rect width="760" height="148" fill="#07090b"/>
+<text x="24.0" y="38.5" fill="#a0ce29" textLength="8.4">✓</text>
+<rect x="40.9" y="24" width="59.0" height="20" fill="#a0ce29"/>
+<text x="40.9" y="38.5" fill="#07090b" textLength="59.0" class="b">[HOLDS]</text>
+<text x="108.3" y="38.5" fill="#f2f5f2" textLength="59.0" class="b">airlock</text>
+<text x="167.3" y="38.5" fill="#f2f5f2" textLength="429.9">: each promise is kept, in every order of the steps</text>
+<text x="40.9" y="78.5" fill="#f2f5f2" textLength="16.9" class="b">P1</text>
+<text x="66.2" y="78.5" fill="#a0ce29" textLength="50.6">✓ kept</text>
+<text x="40.9" y="118.5" fill="#8c958a" textLength="101.2">8 situations</text>
+</svg>

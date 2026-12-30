@@ -1,0 +1,30 @@
+/// The test runs the same island as `main`, with its own data file and with a copy of it in memory.
+namespace airlock_with_interlock
+
+/// Its own data file.
+priv fn own_data() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text("${up()?}examples/airlock_with_interlock/airlock.json")? }
+/// The way from the folder where `blood test` runs to the one of the workspace. In the folder of a member it runs the tests of all members.
+priv fn up() -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    for way in ["", "../"] { if std.sys.Fs.exists("${way}workspace.blood")? { return way.clone() } }
+    "../../"
+}
+priv fn explored(data: str) -> (u8, str) fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("airlock.json", data)?
+        let code = darq_twin.run(islands(), ["explore"])
+        (code, std.sys.Stdio.Capture.stdout_text()?)
+    }
+}
+test "with the interlock the airlock holds with 8 situations, and a cleared door that opens beside an open one breaks P1" {
+    let data = provide { std.sys.SystemFs } { own_data()? }
+    let (code, out) = explored(data)?
+    assert code == 0
+    assert out.contains(" [HOLDS] ")
+    // Each of the three states of one door with each of the other, but for both doors open.
+    assert out.contains(" 8 situations\n")
+    let copy = data.replace("\"status\": {\"inner\": \"Cleared\", \"outer\": \"Open\"}, \"next\": {\"inner\": \"Cleared\"}", "\"status\": {\"inner\": \"Cleared\", \"outer\": \"Open\"}, \"next\": {\"inner\": \"Open\"}")
+    assert copy != data
+    let (wrong, text) = explored(copy)?
+    assert wrong == 1
+    assert text.contains(" [BREAKS] ") && text.contains("P1")
+}

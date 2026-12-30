@@ -16,11 +16,13 @@ priv fn explored(door: str, screen: str) -> (u8, str) fails { std.sys.IoError, s
         (code, std.sys.Stdio.Capture.stdout_text()?)
     }
 }
-/// The line with the word of this island, and the line below it. If the island holds, that one has its counts.
+/// What the result says about this island: from its first line to the one of the next island.
 priv fn about(out: str, island: str) -> str {
     let lines = out.lines()
-    let .Some(i) = lines.find_index({ l => l.ends_with(" $island") }) else { return "nothing about $island" }
-    if i + 1 < lines.len() { "${lines[i]}\n${lines[i + 1]}" } else { lines[i].clone() }
+    let .Some(first) = lines.find_index({ l => l.contains("] $island: ") }) else { return "nothing about $island" }
+    let block: Vec<str> = [lines[first].clone()]
+    for l in lines[first + 1..] { if l != "" && !l.starts_with(" ") { break }; block.push(l.clone()) }
+    std.text.join(block, "\n")
 }
 test "the door only answers and holds with 5 situations, the screen holds with its case, and a locked door that counts a code breaks P2" {
     let (door, screen) = provide { std.sys.SystemFs } { (own_data("door.json")?, own_data("screen.json")?) }
@@ -29,13 +31,13 @@ test "the door only answers and holds with 5 situations, the screen holds with i
     assert code == 0
     // The closed door after 0, 1, 2 and 3 wrong codes, and the open one.
     let of_door = about(out, "door")
-    assert of_door.contains(" HOLDS ") && of_door.contains(" 5 situations, 0 where a type cut the walk")
+    assert of_door.contains(" [HOLDS] ") && of_door.contains(" 5 situations\n")
     let of_screen = about(out, "screen")
-    assert of_screen.contains(" HOLDS ") && of_screen.contains(" 1 situation, 0 where a type cut the walk, 1 case")
+    assert of_screen.contains(" [HOLDS] ") && of_screen.contains(" 1 situation, 1 case")
     let copy = door.replace("\"counted\": false", "\"counted\": true")
     assert copy != door
     let (wrong, text) = explored(copy, screen)?
     assert wrong == 1
-    assert about(text, "door").contains(" BREAKS ") && text.contains("P2")
-    assert about(text, "screen").contains(" HOLDS ")
+    assert about(text, "door").contains(" [BREAKS] ") && text.contains("P2")
+    assert about(text, "screen").contains(" [HOLDS] ")
 }

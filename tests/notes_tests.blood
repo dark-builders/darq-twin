@@ -5,7 +5,7 @@ namespace darq_twin
 /// The shortest way on which the kettle breaks a promise that forbids this, with these lines of the notes. If nothing breaks: the word of the island.
 priv fn first_break(notes: Vec<str>, forbidden: str) -> str needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
     let t = told_of(.Logged, kettle_with(notes, [never("P1", forbidden, 30)]))?
-    if t.breaks.is_empty() { t.word.clone() } else { breaks_at(t, promise_at("P1", 1, 30)) }
+    if t.breaks.is_empty() { t.word.clone() } else { breaks_at(t, broken_at("P1", 30)) }
 }
 priv const NOTED: str = "{'noted': true}"
 
@@ -105,7 +105,7 @@ test "a note stays at its last value, and its step still happens" {
     // The third time, the note is at its end already, and there it stays.
     d.notes.push(a_note(["SomebodyPours"], "'status': {'times': 'Often'}", NOTED, 21))
     d.promises = [never("P1", "{'noted': true, 'times': 'Often'}", 30)]
-    assert breaks_at(told_of(.Logged, d)?, promise_at("P1", 1, 30)) == "SomebodyPours · SomebodyPours · SomebodyPours"
+    assert breaks_at(told_of(.Logged, d)?, broken_at("P1", 30)) == "SomebodyPours · SomebodyPours · SomebodyPours"
 }
 
 // ---------- Lines that disagree
@@ -163,7 +163,7 @@ test "a line that writes the value after the one of the note disagrees with anot
 test "behind a step where two lines of the notes disagree the walk doesn't go on, and the other steps are still tried" {
     let hot = never("P1", "{'hot': true}", 30)
     let first = heats_and_writes("{'told': 'Half'}", 20)
-    assert breaks_at(told_of(.Logged, kettle_with([first.clone()], [hot.clone()]))?, promise_at("P1", 1, 30)) == "SomebodyFills · KettleHeats"
+    assert breaks_at(told_of(.Logged, kettle_with([first.clone()], [hot.clone()]))?, broken_at("P1", 30)) == "SomebodyFills · KettleHeats"
     // Now the kettle never gets hot. The 9 cold situations are left.
     let t = told_of(.Logged, kettle_with([first, heats_and_writes("{'told': 'Full'}", 21)], [hot]))?
     assert t.word == "DISAGREE"

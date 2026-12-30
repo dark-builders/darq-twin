@@ -492,10 +492,10 @@ test "a walk without a criterion that stops at its limit is a reason of its own,
         assert [t.word.clone() for t in r.told] == ["UNSURE"]
         assert r.told[0].stopped_without == ["AC3"]
         assert r.told[0].not_noticed.is_empty()
-        // The walk of the data didn't stop, and the last line is about this walk.
+        // The walk of the data didn't stop, and the last lines are about this walk.
         assert !r.told[0].whys.contains(.Stopped) && !r.told[0].stopped
         assert counts(r.told[0])[0] == 6
-        let line = r.out.lines().find({ l => l.contains(STOPPED_WITHOUT.0) }) ?? ""
+        let line = r.flat.lines().find({ l => l.contains(STOPPED_WITHOUT.0) }) ?? ""
         assert line.contains("7")
         // The hole stays true, so nobody may say that it is unknown if AC3 counts. Only the rest of the walk is.
         assert !line.contains("counts")

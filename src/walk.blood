@@ -23,7 +23,7 @@ pub enum Proof {
 @derive(Eq)
 pub struct Circle { pub way: Vec<u64>, pub steps: Vec<u64> }
 
-/// The last line of an island. `cut`: the situations where a type cut the walk. `cases`: the single cases, which are no situations. `limit`: the walk stopped there.
+/// The last lines of an island. `cut`: the situations where a type cut the walk. `cases`: the single cases, which are no situations. `limit`: the walk stopped there.
 @derive(Copy, Eq)
 pub struct Counts { pub situations: u64, pub cut: u64, pub cases: u64, pub limit: Option<u64> }
 
@@ -259,6 +259,19 @@ priv fn Machine.played(m: Machine, way: Vec<u64>) -> Option<Vec<u64>> {
         now = after.clone()
     }
     .Some(now)
+}
+/// One step of a way: the situation before it, and what it does there.
+pub struct Moment { pub step: u64, pub now: Vec<u64>, pub place: Place }
+/// Plays a way from the start, and gives back each of its steps. Behind a step that goes nowhere, the situation stays.
+pub fn Machine.moments(m: Machine, way: Vec<u64>) -> Vec<Moment> {
+    let all: Vec<Moment> = []
+    let now = m.start()
+    for step in way {
+        let place = m.place(now, step)
+        all.push(Moment { step, now: now.clone(), place: place.clone() })
+        if place is .Goes { after, .. } { now = after.clone() }
+    }
+    all
 }
 /// Plays the way of this hole. True: at its end, the step has no entry.
 pub fn Machine.has_hole(m: Machine, h: Hole) -> bool { m.played(h.way).map_or(false, { move now => m.place(now, h.step) is .Hole }) }

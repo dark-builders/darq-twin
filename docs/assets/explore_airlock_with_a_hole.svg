@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 508" width="760" height="508" role="img" aria-labelledby="t d">
+<title id="t">What explore says: ○ [HOLE] airlock: the plan doesn&#x27;t say what happens here</title>
+<desc id="d">○ [HOLE] airlock: the plan doesn&#x27;t say what happens here
+
+  SomebodyWorksOuterDoor has no entry in 1 situation
+
+  trace: the way to the nearest one, 3 steps
+  1  SomebodyWorksInnerDoor  inner: Shut → Cleared
+  2  SomebodyWorksOuterDoor  outer: Shut → Cleared
+  3  SomebodyWorksInnerDoor  inner: Cleared → Open
+  ○  SomebodyWorksOuterDoor  no entry for
+                             outer: Cleared
+                             inner: Open
+
+  SomebodyWorksInnerDoor has no entry in 1 situation
+
+  trace: the way to the nearest one, 3 steps
+  1  SomebodyWorksInnerDoor  inner: Shut → Cleared
+  2  SomebodyWorksOuterDoor  outer: Shut → Cleared
+  3  SomebodyWorksOuterDoor  outer: Cleared → Open
+  ○  SomebodyWorksInnerDoor  no entry for
+                             inner: Cleared
+                             outer: Open
+
+  8 situations</desc>
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}</style>
+<rect width="760" height="508" fill="#07090b"/>
+<text x="24.0" y="38.5" fill="#ffb000" textLength="8.4">○</text>
+<rect x="40.9" y="24" width="50.6" height="20" fill="#ffb000"/>
+<text x="40.9" y="38.5" fill="#07090b" textLength="50.6" class="b">[HOLE]</text>
+<text x="99.9" y="38.5" fill="#f2f5f2" textLength="59.0" class="b">airlock</text>
+<text x="158.9" y="38.5" fill="#f2f5f2" textLength="337.2">: the plan doesn&#x27;t say what happens here</text>
+<text x="40.9" y="78.5" fill="#f2f5f2" textLength="185.5" class="b">SomebodyWorksOuterDoor</text>
+<text x="234.8" y="78.5" fill="#f2f5f2" textLength="227.6">has no entry in 1 situation</text>
+<text x="40.9" y="118.5" fill="#8c958a" textLength="354.1">trace: the way to the nearest one, 3 steps</text>
+<text x="40.9" y="138.5" fill="#4cc9f0" textLength="8.4">1</text>
+<text x="66.2" y="138.5" fill="#f2f5f2" textLength="252.9">SomebodyWorksInnerDoor  inner:</text>
+<text x="327.5" y="138.5" fill="#8c958a" textLength="50.6">Shut →</text>
+<text x="386.5" y="138.5" fill="#f2f5f2" textLength="59.0" class="b">Cleared</text>
+<text x="40.9" y="158.5" fill="#4cc9f0" textLength="8.4">2</text>
+<text x="66.2" y="158.5" fill="#f2f5f2" textLength="252.9">SomebodyWorksOuterDoor  outer:</text>
+<text x="327.5" y="158.5" fill="#8c958a" textLength="50.6">Shut →</text>
+<text x="386.5" y="158.5" fill="#f2f5f2" textLength="59.0" class="b">Cleared</text>
+<text x="40.9" y="178.5" fill="#4cc9f0" textLength="8.4">3</text>
+<text x="66.2" y="178.5" fill="#f2f5f2" textLength="252.9">SomebodyWorksInnerDoor  inner:</text>
+<text x="327.5" y="178.5" fill="#8c958a" textLength="75.9">Cleared →</text>
+<text x="411.8" y="178.5" fill="#f2f5f2" textLength="33.7" class="b">Open</text>
+<text x="40.9" y="198.5" fill="#ffb000" textLength="8.4">○</text>
+<text x="66.2" y="198.5" fill="#f2f5f2" textLength="185.5">SomebodyWorksOuterDoor</text>
+<text x="268.5" y="198.5" fill="#ffb000" textLength="101.2">no entry for</text>
+<text x="268.5" y="218.5" fill="#ffb000" textLength="118.0">outer: Cleared</text>
+<text x="268.5" y="238.5" fill="#ffb000" textLength="92.7">inner: Open</text>
+<text x="40.9" y="278.5" fill="#f2f5f2" textLength="185.5" class="b">SomebodyWorksInnerDoor</text>
+<text x="234.8" y="278.5" fill="#f2f5f2" textLength="227.6">has no entry in 1 situation</text>
+<text x="40.9" y="318.5" fill="#8c958a" textLength="354.1">trace: the way to the nearest one, 3 steps</text>
+<text x="40.9" y="338.5" fill="#4cc9f0" textLength="8.4">1</text>
+<text x="66.2" y="338.5" fill="#f2f5f2" textLength="252.9">SomebodyWorksInnerDoor  inner:</text>
+<text x="327.5" y="338.5" fill="#8c958a" textLength="50.6">Shut →</text>
+<text x="386.5" y="338.5" fill="#f2f5f2" textLength="59.0" class="b">Cleared</text>
+<text x="40.9" y="358.5" fill="#4cc9f0" textLength="8.4">2</text>
+<text x="66.2" y="358.5" fill="#f2f5f2" textLength="252.9">SomebodyWorksOuterDoor  outer:</text>
+<text x="327.5" y="358.5" fill="#8c958a" textLength="50.6">Shut →</text>
+<text x="386.5" y="358.5" fill="#f2f5f2" textLength="59.0" class="b">Cleared</text>
+<text x="40.9" y="378.5" fill="#4cc9f0" textLength="8.4">3</text>
+<text x="66.2" y="378.5" fill="#f2f5f2" textLength="252.9">SomebodyWorksOuterDoor  outer:</text>
+<text x="327.5" y="378.5" fill="#8c958a" textLength="75.9">Cleared →</text>
+<text x="411.8" y="378.5" fill="#f2f5f2" textLength="33.7" class="b">Open</text>
+<text x="40.9" y="398.5" fill="#ffb000" textLength="8.4">○</text>
+<text x="66.2" y="398.5" fill="#f2f5f2" textLength="185.5">SomebodyWorksInnerDoor</text>
+<text x="268.5" y="398.5" fill="#ffb000" textLength="101.2">no entry for</text>
+<text x="268.5" y="418.5" fill="#ffb000" textLength="118.0">inner: Cleared</text>
+<text x="268.5" y="438.5" fill="#ffb000" textLength="92.7">outer: Open</text>
+<text x="40.9" y="478.5" fill="#8c958a" textLength="101.2">8 situations</text>
+</svg>

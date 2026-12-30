@@ -138,5 +138,5 @@ priv fn refuse(lines: Vec<str>) -> u8 needs { std.sys.Stdio } {
 /// Writes the whole result at once. A reader who is gone is a failure here, and not the signal that ends a program.
 priv fn say(answers: Vec<Answer>) needs { std.sys.Stdio } fails { std.sys.IoError } {
     let blocks: Vec<str> = [painted(a.text, std.sys.Stdio.is_tty(1)) for a in answers]
-    std.sys.Stdio.write_out_no_sigpipe(std.bytes.of_str("${std.text.join(blocks, "\n")}\n").view_of())?
+    std.sys.Stdio.write_out_no_sigpipe(std.bytes.of_str("${std.text.join(blocks, "\n\n")}\n").view_of())?
 }

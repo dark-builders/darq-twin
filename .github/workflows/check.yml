@@ -57,3 +57,4 @@ jobs:
           (cd twin_tests && blood run -- explore)
           (cd examples/library_book && blood run -- explore)
           (cd examples/parcel_locker && blood run -- explore)
+          (cd examples/airlock_with_interlock && blood run -- explore)

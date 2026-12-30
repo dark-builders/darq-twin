@@ -40,8 +40,8 @@ priv fn first_said(move i: Island, text: str) -> (u8, str) fails { std.sys.IoErr
 test "work that goes round through the first step of the types never ends" {
     let first = first_said(island<FirstLamp, FirstNotes, FirstStep, FirstSays>(FirstLamp {}, FirstNotes {}, "/lamp.json"), blinking())?
     let last = first_said(island<FirstLamp, FirstNotes, LastStep, FirstSays>(FirstLamp {}, FirstNotes {}, "/lamp.json"), blinking())?
-    assert first.0 == 1 && first.1.contains(" NEVER ENDS ")
-    assert last.0 == 1 && last.1.contains(" NEVER ENDS ")
+    assert first.0 == 1 && first.1.contains(" [NEVER ENDS] ")
+    assert last.0 == 1 && last.1.contains(" [NEVER ENDS] ")
 }
 
 /// The same lamp, and `steps` has no line for this step.

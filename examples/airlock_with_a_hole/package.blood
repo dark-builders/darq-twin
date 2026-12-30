@@ -1,0 +1,8 @@
+/// An example to learn from: the airlock from Blood's page, with one sentence missing in its plan. It has a hole on purpose. Its plan is `airlock.md`.
+Package {
+    name: "airlock_with_a_hole"
+    version: "0.1.0"
+    entry: "airlock_with_a_hole.main"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "darq_twin", source: .Path { path: "../.." }, caps: [.Fs, .Stdio] }]
+}

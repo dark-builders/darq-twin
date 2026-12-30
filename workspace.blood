@@ -1,1 +1,1 @@
-Workspace { members: [".", "examples/library_book", "examples/parcel_locker", "tests/two_islands", "tests/beeping_kettle", "tests/restless_kettle", "tests/forgotten_kettle", "tests/right_bell", "twin_tests"], toolchain: "0.0.27" }
+Workspace { members: [".", "examples/library_book", "examples/parcel_locker", "examples/airlock_without_interlock", "examples/airlock_with_interlock", "examples/airlock_with_a_hole", "tests/two_islands", "tests/beeping_kettle", "tests/restless_kettle", "tests/forgotten_kettle", "tests/right_bell", "twin_tests"], toolchain: "0.0.27" }

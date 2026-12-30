@@ -518,7 +518,7 @@ test "a line of the notes with an empty list of steps is refused, and without th
     d.notes[0] = d.notes[0].replace("\"steps\":[\"KettleBeeps\"]", "\"steps\":[]")
     assert not_refused_new(d, [note_at(1, 20), "\"steps\"", "empty list"])? == ""
     d.notes[0] = a_note([], "'response': {'Shows': {'hot': true}}", "{'noted': true}", 20)
-    assert breaks_at(told_of(.Cased, d)?, promise_at("P1", 1, 30)) == "SomebodyFills · KettleHeats · KettleShows"
+    assert breaks_at(told_of(.Cased, d)?, broken_at("P1", 30)) == "SomebodyFills · KettleHeats · KettleShows"
 }
 test "a name that stands twice in what a promise forbids, or in the notes that a line writes, is refused" {
     assert not_refused_new(other_never("{'noted': true, 'noted': false}"), [promise_at("P1", 1, 30), "noted"])? == ""
