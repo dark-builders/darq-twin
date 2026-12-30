@@ -55,3 +55,23 @@ test "a source is wrong if its line isn't there, is empty, or belongs to another
         assert misplaced("{\"steps\": [{\"source\": ${a_source("bell.md", number, line)}}]}", "bell.md", plan)?.is_empty() == right
     }
 }
+/// The test beside a twin, without what its four lines about the twin say.
+priv fn unnamed(text: str) -> Vec<str> {
+    let lines: Vec<str> = []
+    for line in text.lines() {
+        let kept = line.clone()
+        for start in ["namespace ", "priv fn plans() ", "priv fn data() ", "priv const FOLDER: "] { if line.starts_with(start) { kept = "$start..." } }
+        lines.push(kept)
+    }
+    lines
+}
+test "the test that the skill brings along is the one of the review agent, apart from the four lines that name the twin" {
+    let (copy, example) = provide { std.sys.SystemFs } { (std.sys.Fs.read_text("${up()?}skills/darq-twin/rules_tests.blood.txt")?, of_example("review_agent/rules_tests.blood")?) }
+    assert unnamed(copy) == unnamed(example)
+    assert !copy.contains("review")
+    // The check itself sees a line that changed, a line that is gone, and one more.
+    for (old, new) in [("is not on the list", "is on no list"), ("    lines\n", ""), ("namespace ", "\nnamespace ")] {
+        assert copy.contains(old)
+        assert unnamed(copy.replace(old, new)) != unnamed(example)
+    }
+}

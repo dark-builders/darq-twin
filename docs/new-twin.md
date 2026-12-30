@@ -13,6 +13,8 @@ If the plan says nothing about something, ask me, and don't make up a rule.
 Show me each change to the plan before you write it.
 ```
 
+If your agent can use skills, there is also [a skill](../skills/darq-twin/SKILL.md) that goes through this guide with you. It lists the rules of your plan, asks you for the promises and for what the plan leaves open, writes the types and the data, and runs `explore`. Then a second agent compares each entry with its sentence, if yours can start one. [The README](../README.md#start) has the command to get it. Then say: "Make a darq-twin of PLAN.md." The skill can be wrong, and HOLDS is about the plan, so read the twin next to your plan.
+
 ## 1. Set up
 
 You need [Blood](https://github.com/anomalyco/blood#get-started), the programming language that darq-twin is written in. These two lines make a folder for your twin and add the tool to it:
@@ -156,7 +158,7 @@ Run `blood run -- schema` now. It needs no data file. It prints every key of the
 - **A value can be written in more ways**, and `schema` lists all of them. In a `status`, `["Wet", "Dry"]` fits each of these values, and `{"not": "Wet"}` fits every other one. In a `next`, `{"after": "tries"}` is the value after the one that `tries` has now, and `{"as": "soil"}` is the value of another fact. A response without a part is only its name, such as `"response": "Rings"`.
 - **`answers`** in a step names every form of the response that this step can give.
 
-[The library book](../examples/library_book/) is a second complete example, with its plan, its types and its data. Both examples have more than a twin needs, such as `Eq`, `Hash`, `deny_unknown_fields`, `pub fn islands()` for their tests, and more lines in the package file. The short form of this guide is enough, and `blood run -- explore` works there, too.
+[The library book](../examples/library_book/) is a second complete example, with its plan, its types and its data. [The review agent](../examples/review_agent/) is a third one, and it also has a list of its rules and a test that compares the list with the plan and the data. All three have more than a twin needs, such as `Eq`, `Hash`, `deny_unknown_fields`, `pub fn islands()` for their tests, and more lines in the package file. The short form of this guide is enough, and `blood run -- explore` works there, too.
 
 ## 5. Run it, and repair the plan
 
@@ -259,7 +261,7 @@ A plan that forgets something can still hold. Go through these after each HOLDS:
 
 ## 8. When the plan changes
 
-1. Change the plan, and then each entry whose sentence changed. If lines moved, change the `line` in the sources, too: the tool never opens your document. [This test](../tests/examples_tests.blood) shows how to check the sources.
+1. Change the plan, and then each entry whose sentence changed. If lines moved, change the `line` in the sources, too: the tool never opens your document. [This test](../examples/review_agent/rules_tests.blood) checks the sources, and you can copy it.
 2. If there is a new value, step or answer, add it to the types first, and then to the data. When a step leads to a new value, `explore` shows a HOLE for each step that has no entry for it yet.
 3. If a criterion goes, delete its flows and its cases. If a promise goes, delete its lines, its notes and its name in the flows and the cases.
 4. Run `explore` again. Keep the twin next to the plan, and let your build run it: every exit code but 0 stops it.

@@ -1,0 +1,8 @@
+/// An example to learn from: the twin of an AI agent that reviews pull requests, with a list of the rules of its plan. Its plan is `review.md`.
+Package {
+    name: "review_agent"
+    version: "0.1.0"
+    entry: "review_agent.main"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "darq_twin", source: .Path { path: "../.." }, caps: [.Fs, .Stdio] }]
+}
