@@ -1,6 +1,7 @@
 /// Does the twin fit its plan? The tool never opens a plan, so only this test sees a source with a wrong line, and a rule that nobody wrote down.
 /// For another twin, copy this file. Change the namespace and the names of the files below it, and nothing else.
 /// Every line of the plan that the data names needs its line on the list, and so does every number: in bold as `**AC1**`, in a heading as `### AC1`, or first in the row of a table. Each point below a number needs its own. A number in a heading goes on below a deeper heading.
+/// A rule with a number is in the twin if an entry, a case or a promise names its line. For a number in a heading, a line below it is enough.
 namespace plan_twin
 
 /// Each plan with the list of its rules. Write the way from the folder of the twin, such as "../docs/plan.md", and the same text as "doc" in the data.
@@ -32,7 +33,13 @@ priv fn own(file: str) -> str needs { std.sys.Fs, std.test.Asserts } fails { std
 /// One sentence for each source, each rule on a list and each number of a plan that doesn't fit. A plan is its name, its text and its list.
 priv fn misfits(plans: Vec<(str, str, str)>, data: Vec<str>) -> Vec<str> fails { std.json.Bad } {
     let sources: Vec<darq_twin.Source> = []
-    for file in data { sources.append_move(sources_in(std.json.Value.parse(file)?)?) }
+    // Only these say what a rule does. A step only has its name, and a note only remembers.
+    let telling: Vec<darq_twin.Source> = []
+    for file in data {
+        let value = std.json.Value.parse(file)?
+        sources.append_move(sources_in(value)?)
+        for part in ["flows", "others", "cases", "promises"] { if value.get_first_view(part) is .Some(inside) { telling.append_move(sources_in(inside)?) } }
+    }
     let found: Set<str> = Set.new()
     for s in sources { if !plans.any({ p => p.0 == s.doc }) { found.insert("The source ${s.number} (${s.doc}:${s.line}) is wrong: this test doesn't know its document") } }
     for (doc, text, list) in plans {
@@ -49,21 +56,22 @@ priv fn misfits(plans: Vec<(str, str, str)>, data: Vec<str>) -> Vec<str> fails {
                 else { "" }
             if wrong == "" { placed.push(r.line) } else { found.insert("The rule ${r.number} ($doc:${r.line}) $wrong") }
         }
-        // The lines that the data names, and the ones where their rules begin.
+        // The lines that the data names.
         let named: Vec<u64> = []
-        let begun: Vec<u64> = []
         for s in sources {
             if s.doc != doc { continue }
             let line = misplaced(lines, s.number, s.line)
             let wrong = if line != "" { line } else if !placed.contains(s.line) { "belongs to no line of the list" } else { "" }
             if wrong != "" { found.insert("The source ${s.number} ($doc:${s.line}) $wrong") }
             named.push(s.line)
-            begun.push(rule_at(lines, s.line).1)
         }
         for r in rules {
             if !placed.contains(r.line) { continue }
+            let numbered = number_in(lines[rule_at(lines, r.line).1 - 1]).is_some()
+            let heading = lines[r.line - 1].starts_with("#")
+            let told = telling.any({ s => s.doc == doc && (s.line == r.line || heading && rule_at(lines, s.line).1 == r.line) })
             let wrong = match r.place {
-                .Twin => if named.contains(r.line) || begun.contains(r.line) { "" } else { "is not in the twin: no source in the data names it" },
+                .Twin => if told || !numbered && named.contains(r.line) { "" } else { "is not in the twin: no ${if numbered { "entry, case or promise" } else { "source in the data" }} names it" },
                 .LeftOut => if r.why.trim().is_empty() { "is left out without a reason" } else if named.contains(r.line) && !rules.any({ o => o.line == r.line && o.place == .Twin }) { "is left out, but a source in the data names it" } else { "" },
                 .Open => if r.why.trim().is_empty() { "is open without a question: write it into \"why\"" } else { "is open" },
             }

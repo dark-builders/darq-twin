@@ -20,7 +20,14 @@ pub struct PullRequest {
 }
 
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
-pub enum Commit { None, Newest, Older }
+pub enum Commit {
+    None,
+    Newest,
+    /// One that the reviewer began with before the last push.
+    Older,
+    /// One that nobody read, because a newer one came first.
+    Unread,
+}
 @derive(Copy, Eq, Hash, std.Json, std.JsonSchema)
 pub enum Found { Nothing, Bug, NoBug }
 /// What the promises remember, whatever the reviewer believes.

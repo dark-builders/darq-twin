@@ -261,7 +261,7 @@ A plan that forgets something can still hold. Go through these after each HOLDS:
 
 ## 8. When the plan changes
 
-1. Change the plan, and then each entry whose sentence changed. If lines moved, change the `line` in the sources, too: the tool never opens your document. [This test](../tests/examples_tests.blood) shows how to check the sources.
+1. Change the plan, and then each entry whose sentence changed. If lines moved, change the `line` in the sources, too: the tool never opens your document. [This test](../examples/review_agent/rules_tests.blood) checks the sources, and you can copy it.
 2. If there is a new value, step or answer, add it to the types first, and then to the data. When a step leads to a new value, `explore` shows a HOLE for each step that has no entry for it yet.
 3. If a criterion goes, delete its flows and its cases. If a promise goes, delete its lines, its notes and its name in the flows and the cases.
 4. Run `explore` again. Keep the twin next to the plan, and let your build run it: every exit code but 0 stops it.

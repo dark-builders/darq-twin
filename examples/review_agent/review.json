@@ -47,7 +47,7 @@
       {"n": 2, "step": "ReviewerFindsBug", "status": {"work": "Reading"}, "next": {"work": "FoundBug"}, "source": {"doc": "review.md", "number": "AC8", "line": 23}},
       {"n": 3, "step": "ReviewerFindsNoBug", "status": {"work": "Reading"}, "next": {"work": "FoundNoBug"}, "source": {"doc": "review.md", "number": "AC8", "line": 23}},
       {"n": 4, "step": "ReviewerReads", "status": {"waits": false}, "source": {"doc": "review.md", "number": "AC8", "line": 24}},
-      {"n": 5, "step": "ReviewerReads", "status": {"work": {"not": "None"}}, "source": {"doc": "review.md", "number": "AC8", "line": 24}},
+      {"n": 5, "step": "ReviewerReads", "status": {"work": {"not": "None"}}, "source": {"doc": "review.md", "number": "AC8", "line": 21}},
       {"n": 6, "step": "ReviewerFindsBug", "status": {"work": {"not": "Reading"}}, "source": {"doc": "review.md", "number": "AC8", "line": 24}},
       {"n": 7, "step": "ReviewerFindsNoBug", "status": {"work": {"not": "Reading"}}, "source": {"doc": "review.md", "number": "AC8", "line": 24}},
       {"n": 8, "step": "ReviewerPosts", "status": {"work": ["None", "Reading"]}, "source": {"doc": "review.md", "number": "AC8", "line": 24}}

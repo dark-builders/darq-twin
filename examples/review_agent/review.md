@@ -12,7 +12,7 @@ An AI agent reads each pull request and posts what it has found. It only gives a
 ## Criteria
 - **AC1** Given a new commit, when it has been read, then GitHub shows the review on this commit.
 - **AC2** Given a running review, when the author pushes, then the review still stands on the old commit. (P1)
-- **AC3** Given a running review, when the author pushes, then the new commit gets a review, too. (P2)
+- **AC3** Given a running review, when the author pushes, then the new commit gets a review, too, unless a newer one comes first. (P2)
 - **AC4** Given a running review, when somebody merges and the review finds a bug, then there is an issue. The same is true if it found the bug first, and somebody merges before the review is on GitHub. (P3)
 - **AC5** Given a posted review, when GitHub's answer gets lost, then the next try posts nothing again. (P4)
   - When GitHub answers, or when the next try finds the review there, the reviewer is done with this commit.
@@ -35,3 +35,4 @@ An AI agent reads each pull request and posts what it has found. It only gives a
 - How well the AI model reads, and the words of its review.
 - A pull request that is closed without a merge, and several pull requests at once.
 - A reviewer that crashes and forgets its work.
+- Reading that fails each time. P2 counts on it that reading works at some time.
